@@ -19,10 +19,12 @@ MapLab.generate=(()=>{
     if(terrain?.w!==width*64||terrain?.h!==height*64)throw Error('外部地形尺寸與世界設定不符。');
     const {latitude}=MapLab.insular.settings({latitude:input.latitude});
     const environment=MapLab.biomes.validate(input.environment,terrain.w,terrain.h);
-    return {version,...common,latitude,environment,terrain};
+    return {version,...common,latitude,environment,terrain,
+      ...(input.divisions!==undefined?{divisions:input.divisions}:{})};
   }
   function settings(input){
     if(input.terrain!==undefined)return sourceSettings(input);
+    if(input.divisions!==undefined)throw Error('陸塊分區只適用於外部地形。');
     const latest=MapLab.styles&&(modern(input)||input.version===MapLab.styles.version);
     if(input.adjust!==undefined&&input.version!=='0.6.11')throw Error('此版本無法重現局部重算設定。');
     if(!latest&&(!MapLab.biomes||input.version!==MapLab.biomes.version))return core.config(input);
@@ -33,7 +35,8 @@ MapLab.generate=(()=>{
     if(input.adjust!==undefined)result.adjust=MapLab.adjust.validate(result,input.adjust);
     return result;
   }
-  const stages=c=>c.terrain?{terrain:MapLab.terrain.version,rain:core.revisions.rain,latitude:1,...MapLab.biomes.revisions}:
+  const stages=c=>c.terrain?{terrain:MapLab.terrain.version,rain:core.revisions.rain,latitude:1,...MapLab.biomes.revisions,
+    ...(c.divisions!==undefined?{divisions:MapLab.divisions.version}:{})}:
     c.environment?{...core.revisions,...MapLab.biomes.revisions,...(c.adjust?{adjust:1}:{}),...(c.style?{profile:1,regions:1,scoring:1}:{}),
     ...(regional(c)?MapLab.atlas.stages(c.version):modern(c)?{shoreline:1,ridges:1,drainage:1,form:1}:{})}:core.revisions;
   const worldName=(c,id)=>'WB-'+c.width+'x'+c.height+'-'+core.seed(c,'layout').toString(36)+'-'+
@@ -106,13 +109,15 @@ MapLab.generate=(()=>{
   }
   function external(c){
     const resolved=MapLab.terrain.resolve(c.terrain),{w,h,land}=resolved.surface;
+    const divisions=MapLab.divisions.build(resolved.surface,c.seed,c.divisions);
+    if(c.divisions!==undefined)c.divisions=divisions.overrides();
     // Copy only validated keys. Encoded strings are immutable, the input object isn't.
     c.terrain={...c.terrain,layers:{...c.terrain.layers}};
     const b={w,h,s:Math.min(w,h),stages:stages(c)};
     const v={id:'natural',land,protect:new Uint8Array(w*h)};
     const map=populate(c,b,v,resolved,hydro.rainfall(c,b));
     const pick=measure(c,b,map,null);
-    return {c,b,shore:land,list:[pick],pick};
+    return {c,b,shore:land,list:[pick],pick,divisions};
   }
   function measure(c,b,v,points,maps){
     const {land,types,before,walk,water,wet,q,id}=v,{w,h}=b;
@@ -257,13 +262,19 @@ MapLab.generate=(()=>{
     return {key,c,b,shore,model,rain,list,pick};
   }
   function snapshot(result,selected){
-    const c=result.c;
-    return {settings:c.terrain?structuredClone(c):c,stages:stages(c),variant:selected.id};
+    const c=result.c.terrain?structuredClone(result.c):result.c;
+    // Pre-division settings round-trip unchanged until a user assigns a count.
+    if(c.terrain){
+      const rules=result.divisions.overrides();
+      if(rules.length||c.divisions!==undefined)c.divisions=rules;
+    }
+    return {settings:c,stages:stages(c),variant:selected.id};
   }
   function restore(json,cache){
     if(!json?.settings||!json.stages||!Object.hasOwn(names,json.variant))throw Error('設定檔缺少方案或階段版本。');
     const expected=stages(json.settings),hasTerrain=json.settings.terrain!==undefined;
     if(hasTerrain!==Object.hasOwn(json.stages,'terrain')||
+      Object.hasOwn(expected,'divisions')!==Object.hasOwn(json.stages,'divisions')||
       (hasTerrain&&(json.variant!=='natural'||Object.keys(json.stages).length!==Object.keys(expected).length))||
       !Object.entries(expected).every(([k,v])=>json.stages[k]===v))
       throw Error('設定檔缺少方案或階段版本不相容。');

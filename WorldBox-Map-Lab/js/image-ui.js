@@ -300,9 +300,9 @@ MapLab.imageUI=({job,accept,notify,size})=>{
       let id=0;
       for(const bit of land)id=(Math.imul(id,31)+bit)>>>0;
       const seed='圖片世界 '+id.toString(36).toUpperCase();
-      const result=generate.run({...generate.defaults,seed,width:w/64,height:h/64,terrain:surface});
+      const result=generate.run({...generate.defaults,seed,width:w/64,height:h/64,terrain:surface,divisions:[]});
       accept(result);
-      notify('已建立圖片世界，可儲存設定或匯出 ZIP');
+      notify('已建立圖片世界，可在「大陸分區」查看輪廓與分區');
     });
   };
   return {drop:load};

@@ -1,0 +1,58 @@
+/* 外部海陸與分區共用主地圖的縮放、定位與鍵盤操作。 */
+body:not(.generating) #divisionDock{display:none}
+#divisionDock{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 18px 15px}
+#divisionDock .switch{margin:0;gap:2px;background:#0b1621;flex-shrink:0}
+#divisionDock button{min-height:32px;padding:4px 15px;color:#b1c6d9;white-space:nowrap}
+#divisionDock button[aria-pressed=true]{color:var(--accent);background:#1d403f}
+#divisionKey{font-size:12.5px;color:#aac1d5;text-align:right}
+#divisionKey b{font-weight:500;white-space:nowrap}
+#divisionKey .axis{color:#ffd273}
+#divisionKey .cape{color:#90dffe}
+#divisionKey .heart{color:#90f1c4}
+#divisionKey .neck{color:#ff998c}
+#terrainInfo h2 svg{color:var(--accent)}
+#divisionStats{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #2d4457;background:#0f1c29;border-radius:10px;margin-top:13px;padding:10px 0;text-align:center;color:#adc3d8;font-size:12px}
+#divisionStats div+div{border-left:1px solid #2d4457}
+#divisionStats b{display:block;font:600 20px/1.35 "Segoe UI",sans-serif;color:#f1f7fb;margin-top:2px}
+#divisionStats #zoneTotal{color:var(--accent)}
+#scrollArea #divisionGuide{margin-top:11px;color:#c2d4e5}
+#divisionControls .divisionLabel{margin:11px 0 4px}
+#divisionControls .divisionLabel label{margin:0;font-weight:600}
+#divisionControls #massSelect,#divisionControls #divisionCount{margin:0}
+#divisionStepper{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:8px}
+#divisionStepper button{background:#1b323c;border:1px solid #3b5a66;color:var(--accent);padding:5px}
+#divisionStepper button:hover:not(:disabled){background:#24494b;border-color:#578d85}
+#divisionStepper select{text-align:center}
+#zoneList,#spineReading{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:12px}
+#zoneList button,#spineReading button{border:1px solid #324758;background:#192939;gap:7px;padding:7px 10px;font-size:13px;min-width:0}
+#zoneList button:hover,#spineReading button:hover:not(:disabled){background:#20384b;border-color:#56788d}
+#zoneList button[aria-pressed=true]{border-color:var(--region);background:#22394a}
+#zoneList span,#spineReading b{margin-left:auto;font-size:12px;color:#c3d4e4;font-weight:400;white-space:nowrap}
+#zoneList i,#spineReading i{flex-shrink:0;display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--region)}
+#spineReading .axis i{height:3px;background:#ffd273}
+#spineReading .heart i{background:#90f1c4;border-radius:50%}
+#spineReading .cape i{background:#90dffe;clip-path:polygon(50% 0,0 100%,100% 100%)}
+#spineReading .neck i{background:#ff998c;transform:rotate(45deg);border-radius:1px}
+#sourceReport{border-top:1px solid var(--line);margin-top:16px;padding:11px 0 0}
+#sourceReport summary{font-weight:600;color:#ccdae9;cursor:pointer;font-size:14px}
+#sourceReport #terrainSummary{border-top:0;margin-top:0;padding-top:2px}
+@media(min-width:961px) and (max-width:1120px),(max-width:740px){
+ #divisionDock{padding:0 10px 10px;justify-content:center;align-items:stretch;flex-direction:column}
+ #divisionDock button{flex:1;padding:3px 5px}
+ #divisionKey{font-size:11px;text-align:center}
+}
+@media(max-width:700px){
+ .generating:not(.expanded) .mapPanel:has(#divisionDock:not([hidden])){height:clamp(440px,70dvh,580px)}
+ .generating .mapPanel:has(#divisionDock:not([hidden])) #map{height:calc(100% - 47px)}
+ .generating .mapPanel:has(#divisionDock:not([hidden])) .zoom{left:50%;transform:translateX(-50%);bottom:4px}
+ #divisionDock{gap:4px}
+ #divisionDock button{min-height:30px}
+ #divisionControls .divisionLabel{margin-top:8px}
+ #divisionStats{padding-block:7px;margin-top:8px}
+ #divisionStats b{font-size:18px}
+}
+@media(max-width:380px){
+ #zoneList button,#spineReading button{padding-inline:6px;gap:4px;font-size:12px}
+ #divisionStats b{font-size:15px}
+ #divisionKey{font-size:10px}
+}

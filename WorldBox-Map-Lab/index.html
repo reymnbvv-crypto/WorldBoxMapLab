@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="./geography.css">
 <link rel="stylesheet" href="./workshop.css">
 <link rel="stylesheet" href="./image.css">
+<link rel="stylesheet" href="./divisions.css">
 <link rel="icon" href="./island.svg">
 <script defer src="./js/archive.js"></script>
 <script defer src="./js/world.js"></script>
@@ -41,6 +42,9 @@
 <script defer src="./js/probes.js"></script>
 <script defer src="./js/adjust.js"></script>
 <script defer src="./js/terrain.js"></script>
+<script defer src="./js/spine.js"></script>
+<script defer src="./js/landmasses.js"></script>
+<script defer src="./js/divisions.js"></script>
 <script defer src="./js/generate.js"></script>
 <script defer src="./js/view.js"></script>
 <script defer src="./js/environment-ui.js"></script>
@@ -51,12 +55,14 @@
 <script defer src="./js/raster.js"></script>
 <script defer src="./js/image.js"></script>
 <script defer src="./js/image-ui.js"></script>
+<script defer src="./js/division-view.js"></script>
+<script defer src="./js/division-ui.js"></script>
 <script defer src="./js/studio.js"></script>
 <script defer src="./js/app.js"></script>
 </head>
 <body>
 <header>
-  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.8.0</small></div>
+  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.9.0</small></div>
   <div class="actions"><span class="offline"><i></i>本機離線</span>
     <button id="openImage"><i data-icon="image"></i>匯入圖片</button>
     <button id="openBatch"><i data-icon="batch"></i>批量生成</button>
@@ -72,6 +78,9 @@
       <div class="actions">
         <select id="view" aria-label="生成圖層" hidden>
           <option value="relief">地勢著色</option><option value="terrain" selected>遊戲地格</option>
+          <optgroup id="divisionViews" label="輪廓分析" hidden disabled>
+            <option value="divisions">大陸分區</option><option value="spine">輪廓骨架</option>
+          </optgroup>
           <option value="skeleton">大陸骨架</option><option value="outline">半島與海灣</option>
           <option value="shore">岸線細節</option><option value="land">河湖前海陸</option>
           <option value="height">連續高度</option><option value="flow">流量與河湖</option>
@@ -108,6 +117,14 @@
       <span class="hint" id="mapHint">滾輪縮放　·　拖曳平移　·　點選定位</span>
     </div>
     <div id="variants" hidden></div>
+    <div id="divisionDock" hidden>
+      <div class="switch" role="group" aria-label="輪廓分析圖層">
+        <button data-division-view="terrain" aria-pressed="true">遊戲地格</button>
+        <button data-division-view="divisions" aria-pressed="false">大陸分區</button>
+        <button data-division-view="spine" aria-pressed="false">輪廓骨架</button>
+      </div>
+      <span id="divisionKey"></span>
+    </div>
   </section>
   <aside id="studio" class="panel" hidden>
     <div id="tabs">
@@ -120,10 +137,41 @@
     </div>
     <div id="scrollArea">
       <section id="terrainInfo" hidden>
-        <h2>外部地形</h2>
-        <p class="muted">這份設定固定了海陸輪廓。可切換地圖上方的圖層，檢查河湖生成前的海陸、連續高度及遊戲地格。</p>
-        <div id="terrainSummary"></div>
-        <p class="muted">目前只提供原貌預覽與匯出。儲存設定會保留來源圖層，匯出 ZIP 則保存遊戲地格。</p>
+        <div class="row">
+          <h2><i data-icon="map"></i>大陸分區</h2>
+          <button class="link" id="divisionJump">查看分區 <i data-icon="right"></i></button>
+        </div>
+        <div id="divisionStats">
+          <div>陸塊<b id="massTotal"></b></div>
+          <div title="占河湖前總陸地至少 10% 的陸塊">主要大陸<b id="majorTotal"></b></div>
+          <div title="包含所有島嶼，每塊陸地至少一區">全圖分區<b id="zoneTotal"></b></div>
+        </div>
+        <p id="divisionGuide" class="muted"></p>
+        <div id="divisionControls">
+          <div class="row divisionLabel">
+            <label for="massSelect">選取陸塊</label>
+            <button id="massLocate" class="link"><i data-icon="target"></i>定位</button>
+          </div>
+          <select id="massSelect" aria-describedby="massNote"></select>
+          <p id="massNote" class="muted"></p>
+          <div class="row divisionLabel">
+            <label for="divisionCount">分區數量</label>
+            <button id="divisionAuto" class="link">恢復自動</button>
+          </div>
+          <div id="divisionStepper">
+            <button id="divisionLess" aria-label="減少一區"><i data-icon="minus"></i></button>
+            <select id="divisionCount"></select>
+            <button id="divisionMore" aria-label="增加一區"><i data-icon="plus"></i></button>
+          </div>
+          <p id="divisionStatus" class="muted" role="status"></p>
+          <div id="zoneList" aria-label="分區中心與面積"></div>
+          <div id="spineReading" hidden></div>
+        </div>
+        <details id="sourceReport">
+          <summary>外部地形與統計</summary>
+          <div id="terrainSummary"></div>
+          <p class="muted">在河湖生成前，按上下左右相連的陸格分組。占全部陸地至少 10% 的陸塊計為主要大陸。每個島嶼至少有一個分區。</p>
+        </details>
       </section>
       <section id="geography">
         <div class="row"><h2>地理風格</h2><button class="link" id="jumpScores">比較評分 →</button></div>
@@ -377,7 +425,7 @@
       <p class="muted" id="imageAdvice"></p>
       <div class="imageDivider"></div>
       <label id="imageLockField"><input type="checkbox" id="imageLock" checked>忠實保留海陸，不另生成河湖</label>
-      <p class="muted">使用距岸坡度生成地形。儲存設定只保留地格圖層與生成參數，原圖不會寫入。</p>
+      <p class="muted">使用距岸坡度生成地形。生成後可在「大陸分區」調整每塊陸地的區數。儲存設定不含原圖。</p>
     </form>
   </div>
   <p id="imageError" role="alert" hidden></p>

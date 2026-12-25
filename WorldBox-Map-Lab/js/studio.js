@@ -1,5 +1,5 @@
 'use strict';
-MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
+MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,redraw})=>{
   const $=id=>document.getElementById(id),{generate,core,view}=MapLab;
   const pct=v=>v==null?'不適用':(v*100).toFixed(1)+'%';
   const count=n=>n.toLocaleString('en-US');
@@ -38,6 +38,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
   MapLab.batch({current:()=>result,dirty:()=>dirty,accept,job,notify,dice});
   const images=MapLab.imageUI({job,accept,notify,size:()=>result.c.terrain?result.c:
     {width:+fields.width.value,height:+fields.height.value}});
+  const divisions=MapLab.divisionUI({setView,locate,clearFocus,notify,job});
   function read(){
     const c={version:core.version};
     for(const [key,f] of Object.entries(fields))c[key]=f.type==='checkbox'?f.checked:typeof generate.defaults[key]==='number'?Number(f.value):f.value;
@@ -120,6 +121,13 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
   }
   function canvas(){
     const key=$('view').value,legend=$('legend');
+    if(result.divisions){
+      divisions.sync(key);
+      if(divisions.analysing(key)){
+        legend.hidden=true;
+        return divisions.canvas(key);
+      }
+    }
     legend.hidden=['relief','terrain'].includes(key);legend.innerHTML=view.legends[key];
     return view.render(result,v,key);
   }
@@ -241,6 +249,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
     const reset=change||!result||result.b.w!==r.b.w||result.b.h!==r.b.h||result.c.seed!==r.c.seed;
     adjustments.reset();
     result=r;v=sel||r.pick;
+    divisions.load(r.divisions);
     // External surfaces never rebuild from the random-world form.
     if(change){
       environment.cancel();
@@ -280,7 +289,10 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
     }else run();
   };
   $('saveConfig').onclick=()=>{
-    const body=JSON.stringify(generate.snapshot(result,v),null,2);
+    const snapshot=generate.snapshot(result,v);
+    let body=JSON.stringify(snapshot,null,2);
+    // 大量自訂區數的設定可能接近讀取上限，避免因加入縮排而無法再載入。
+    if(body.length>MapLab.terrain.fileLimit-4096)body=JSON.stringify(snapshot);
     const a=document.createElement('a');a.download=v.data.name+'.json';
     a.href=URL.createObjectURL(new Blob([body],{type:'application/json'}));a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),60000);
@@ -302,6 +314,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
   $('distribution').onclick=()=>$('all').click();
   function detail(i){
     const key=$('view').value;
+    if(result.divisions&&divisions.analysing(key))return divisions.detail(i);
     if(key==='relief'&&v.terrain?.depth&&!v.land[i])return '水深 '+count(v.terrain.depth[i])+' 公尺';
     const mask={skeleton:result.b.skeleton,outline:result.b.outline,shore:result.shore,land:v.land}[key];
     if(mask)return mask[i]?'陸地':'水域';
@@ -317,8 +330,11 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
     if(key==='routes'&&v.t.port.ports[i])return '通海候選岸格';
     return '';
   }
-  return {init:()=>accept(generate.run(generate.defaults)),images,canvas,detail,place:pt=>adjustments.place(pt)||environment.place(pt),cancel:adjustments.cancel,
+  return {init:()=>accept(generate.run(generate.defaults)),images,canvas,detail,
+    marker:divisions.marker,analysing:()=>divisions.analysing($('view').value),
+    place:pt=>divisions.place(pt)||adjustments.place(pt)||environment.place(pt),cancel:adjustments.cancel,
     draw:(ctx,x,y,s)=>{
+      divisions.overlay(ctx,x,y,s);
       if($('view').value==='routes')view.overlay(ctx,v,x,y,s);
       if($('view').value==='regions'&&v.analysis)view.network(ctx,v,x,y,s);
       if($('view').value==='skeleton')view.labels(ctx,result,x,y,s);

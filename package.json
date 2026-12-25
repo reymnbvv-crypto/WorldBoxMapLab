@@ -1,14 +1,14 @@
 {
   "name": "worldbox-map-lab",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "description": "Offline WorldBox map generator and developer regression tests",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "test": "node tests/verify.cjs && node tests/check610.cjs --v611 && node tests/adjust70.cjs && node tests/source.cjs && node tests/segment.cjs && node tests/raster.cjs",
-    "test:browser": "node tests/export612.cjs && node tests/release66.cjs && node tests/workshop70.cjs && node tests/source-browser.cjs && node tests/image-browser.cjs",
+    "test": "node tests/verify.cjs && node tests/check610.cjs --v611 && node tests/adjust70.cjs && node tests/source.cjs && node tests/segment.cjs && node tests/raster.cjs && node tests/spine.cjs && node tests/divisions.cjs",
+    "test:browser": "node tests/export612.cjs && node tests/release66.cjs && node tests/workshop70.cjs && node tests/source-browser.cjs && node tests/image-browser.cjs && node tests/division-browser.cjs",
     "test:replay": "node tests/phase66.cjs --v612",
     "test:coast": "node tests/coast611.cjs",
     "test:terrain": "node tests/terrain66.cjs --v611 && node tests/terrain610.cjs --v611",

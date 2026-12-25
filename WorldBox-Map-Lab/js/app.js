@@ -72,10 +72,12 @@
  $('open').onclick=choose;
  $('guide').onclick=()=>modal('使用說明',
   '<h3>1　生成與比較</h3><p>選擇「風格」，在「世界」設定尺寸與種子，再按「套用並生成」。自訂混合按權重配置海岸與地勢，主構圖可手動指定。大陸差異會依同一種子調整各核心。主要大陸以河湖生成前的陸地計算。</p>'+
-  '<p>「儲存設定」保留種子、演算法版本與選定方案。每邊 2–23 區塊，共最多 299 區塊。v0.8.0 沿用 v0.6.11 地形，內建存檔範本尚未在遊戲中測試。</p>'+
+  '<p>「儲存設定」保留種子、演算法版本與選定方案。每邊 2–23 區塊，共最多 299 區塊。v0.9.0 沿用 v0.6.11 地形，內建存檔範本尚未在遊戲中測試。</p>'+
   '<h3>圖片生成地圖</h3><p>按「匯入圖片」或拖入單張 PNG、JPEG。用「取海色」或「取陸色」點選原圖，調整色彩容差。透明剪影可用「透明度」。手繪圖選「線稿」會填滿封閉區域，湖泊也會填滿。缺口修補可能接合狹窄海峽，請用疊合預覽確認。</p>'+
   '<p>拖曳或按方向鍵移動圖片，設定縮放及區塊尺寸。擴圖預設補海，貼邊大陸可選「延伸邊緣」。保留小島會嘗試替消失的島嶼補一格。生成前請儲存原世界設定。</p>'+
   '<p>圖片只辨識海陸，採用距岸坡度。預設不新增河湖。儲存設定保留地格及可信度，可離線載入，若要重新辨識請保留原圖。按「回預設世界」返回隨機生成器。</p>'+
+  '<h3>大陸分區與輪廓骨架</h3><p>圖片生成後，按地圖下方「大陸分區」，點選相連的陸地或用清單切換。也可用方向鍵移動後按 Enter 選取。每塊陸地可獨立指定 1 到 16 區，以陸格數為上限。「恢復自動」只影響目前選取的陸塊。</p>'+
+  '<p>按分區編號可定位中心。切到「輪廓骨架」後，可依序查看主軸兩端、腹地、地峽與半島候選。未滿 32 格的陸塊保留分區，略過骨架分析。分區會隨設定儲存，目前不改變遊戲地格與匯出預覽。</p>'+
   '<h3>局部重算與加島</h3><p>使用 v0.6.11 地形，到「調整」選擇重算類別，或按「新增島嶼」點選海面。調整半徑或重抽輪廓，確認後會更新三案，可復原最近一次調整。換種子、尺寸或演算法會清除手動島嶼，建議先儲存設定。</p>'+
   '<h3>批量生成</h3><p>依相同參數生成 2 至 6 個不同種子的世界。點縮圖放大，保留喜歡的候選圖，再重抽其餘位置。選用後仍能比較三種地形方案。</p>'+
   '<h3>2　探索地圖</h3><p>滑鼠滾輪縮放，拖曳平移，點一下鎖定座標，再點同一格或按 Esc 解除。可用方向鍵移動、＋／－縮放、0 重設。左下角為 (0, 0)。地形圖按地格代表色繪製，原圖另外包含植被與建物。</p>'+
@@ -324,7 +326,7 @@
    const s=Math.min(sw/world.w,sh/world.h)*ratio;
    return {s,x:(sw-world.w*s)/2+dx,y:(sh-world.h*s)/2+dy};
  }
- function fitView(){ratio=1;dx=dy=0;hover=null;queue();}
+ function fitView(){ratio=1;dx=dy=0;hover=null;if(world?.generated&&studio.analysing())pin=null;queue();}
  function zoom(f,x=sw/2,y=sh/2){
    const old=ratio;
    ratio=clamp(f,.5,Math.max(32,world.w/8));
@@ -374,10 +376,14 @@
    set('tile',desc||details(idx).label+(world.ice.has(i)?' ❄':''));
    $('tile').title=t;
    if(pin){
-     const r=Math.max(6,s);
+     const ring=world.generated&&studio.marker(i);
+     const r=Math.max(6,s,ring||0);
      const X=xx+(s-r)/2,Y=yy+(s-r)/2;
-     ctx.strokeStyle='#142437';ctx.lineWidth=4;ctx.strokeRect(X,Y,r,r);
-     ctx.strokeStyle='white';ctx.lineWidth=1.8;ctx.strokeRect(X,Y,r,r);
+     ctx.beginPath();
+     if(ring)ctx.arc(X+r/2,Y+r/2,r/2,0,Math.PI*2);
+     else ctx.rect(X,Y,r,r);
+     ctx.strokeStyle='#142437';ctx.lineWidth=4;ctx.stroke();
+     ctx.strokeStyle='white';ctx.lineWidth=1.8;ctx.stroke();
      if(xx+s>=0&&yy+s>=0&&xx<sw&&yy<sh){
        const el=$('pointerTip');el.textContent=desc||t;el.hidden=false;
        el.style.left=clamp(X+r+9,4,sw-el.offsetWidth-5)+'px';el.style.top=clamp(Y-42,6,sh-el.offsetHeight-5)+'px';
@@ -447,6 +453,7 @@
  }).observe($('stage'));
  const studio=MapLab.studio({job,modal,notify,redraw:queue,show:(data,reset)=>start(data,null,reset),
    changeLayer:img=>{terrain=img;refresh();},exportMap:()=>generatedExport(),
+   clearFocus:i=>{pin=hover=null;if(i!=null&&ratio>1)center(i%world.w,Math.floor(i/world.w));else queue();},
    locate:i=>{pin={x:i%world.w,y:Math.floor(i/world.w)};ratio=Math.max(ratio,5);center(pin.x,pin.y);canvas.focus();}});
  studio.init();
 })();

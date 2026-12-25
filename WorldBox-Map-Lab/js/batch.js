@@ -24,7 +24,7 @@
     importScripts('world.js','palette.js','core.js','coast.js','relief.js','hydro.js','routes.js',
       'climate.js','biomes.js','ecology.js','styles.js','strategy.js','littoral.js','ridges.js',
       'drainage.js','morphology.js','landforms.js','atlas.js','insular.js','coast-budget.js',
-      'straits.js','archipelago.js','geography.js','probes.js','adjust.js','terrain.js','generate.js','view.js');
+      'straits.js','archipelago.js','geography.js','probes.js','adjust.js','terrain.js','spine.js','landmasses.js','divisions.js','generate.js','view.js');
     self.onmessage=({data})=>{
       try{
         const item=candidate(data);
