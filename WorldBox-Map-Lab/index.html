@@ -318,13 +318,16 @@
         <button id="imageCenter" class="link"><i data-icon="fit"></i>重設位置</button>
       </div>
       <div id="imageStage">
-        <canvas id="imageCanvas" tabindex="0" aria-label="圖片預覽。可拖曳或按方向鍵移動圖片。" aria-describedby="imageHint"></canvas>
+        <canvas id="imageCanvas" tabindex="0" aria-label="圖片預覽。可拖曳或按方向鍵移動圖片。" aria-describedby="imageHint imageModeTip"></canvas>
       </div>
       <div class="row imageBar">
         <label class="imageRange" for="imageZoom">縮放 <input type="range" id="imageZoom" min="25" max="400" value="100"><output id="imageZoomValue"></output></label>
         <span id="imageMetrics"></span>
       </div>
-      <p id="imageHint" class="muted"></p>
+      <div class="imageGuide">
+        <p id="imageHint" class="muted"></p>
+        <p id="imageModeTip">預覽不如預期？試試<button type="button" id="imageModeLink" aria-controls="imageMode">切換辨識模式</button>。<span>「線稿」可填滿封閉輪廓。</span></p>
+      </div>
     </div>
     <form id="imageSettings" autocomplete="off">
       <div class="row"><h3>地圖範圍</h3><span id="imageResolution"></span></div>

@@ -254,6 +254,11 @@ MapLab.imageUI=({job,accept,notify,size})=>{
   };
   new ResizeObserver(resize).observe(stage);
   $('openImage').onclick=open;
+  $('imageModeLink').onclick=()=>{
+    mode.focus();
+    // Embedded browsers may only allow focusing the native selector.
+    try{mode.showPicker?.();}catch{}
+  };
   $('closeImage').onclick=()=>dialog.close();
   dialog.onclose=()=>{if(!dialog.open)clear();};
   $('changeImage').onclick=$('chooseImage').onclick=()=>$('imageFile').click();

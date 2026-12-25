@@ -29,6 +29,9 @@ body:not(.generating) #openImage{display:none}
 #imageCanvas.picking{cursor:crosshair;outline:2px solid var(--accent)}
 #imageHint{min-height:20px}
 #imageHint.picking{color:var(--accent)}
+#imageModeTip{color:#d0dfea;font-size:13px}
+#imageModeTip span{display:inline-block}
+#imageModeLink{padding:0 2px;min-height:26px;color:var(--accent);font-size:inherit;text-decoration:underline;text-underline-offset:3px}
 #imageSettings{overflow:auto;min-width:0;padding:16px 20px 20px;border-left:1px solid var(--line);scrollbar-width:thin;scrollbar-color:#42576a transparent;overscroll-behavior:contain}
 #imageSettings h3{margin:0;font-size:15px}
 #imageDialog .imageRange,#imageSettings label{font-size:13px;color:#c1d0e0}
@@ -74,7 +77,7 @@ body:has(#imageDialog[open]){overflow:hidden}
  .imageHeader .actions{gap:8px}
  #imagePreview{padding:7px 12px;gap:6px}
  #imageSettings{border:0;border-top:1px solid var(--line);padding:12px 16px 20px}
- #imageHint,#imageMetrics,#imageSize,#imageStatus,.imageBar .switch button,#imageCenter{font-size:12px}
+ #imageHint,#imageModeTip,#imageMetrics,#imageSize,#imageStatus,.imageBar .switch button,#imageCenter{font-size:12px}
  #imageHint{min-height:18px}
  #imageFooter{padding:8px 12px max(8px,env(safe-area-inset-bottom));gap:6px}
  #imageFooter .actions{gap:4px}
@@ -105,4 +108,9 @@ body:has(#imageDialog[open]){overflow:hidden}
  #imageWork{display:block}
  #imagePreview{height:325px}
  #imageFooter{position:sticky;bottom:0;background:var(--panel)}
+}
+@media(max-height:480px){
+ #imagePreview{gap:6px;height:clamp(215px,calc(94dvh - 95px),325px)}
+ .imageGuide{display:contents}
+ #imageModeTip{order:-1}
 }
