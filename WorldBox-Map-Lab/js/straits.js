@@ -378,6 +378,7 @@ MapLab.straits=(()=>{
       };
       let total=size*width*(.022+.11*(Math.abs(left)+Math.abs(right))+.08*Math.abs(left+right));
       stamp++;
+      if(c.adjust?.bridgeLine===stamp)return {line,index:stamp};
       sweep(b,line,-size,size,width,i=>{
         if(seen[i]===stamp)return;
         seen[i]=stamp;
@@ -387,7 +388,7 @@ MapLab.straits=(()=>{
         total+=.027+.16*clamp((reference.z[i]-4650)/2400);
         if(flow>.35)total+=.42*Math.log1p(flow)+.21*flow;
       });
-      if(total<cost){cost=total;best=line;}
+      if(total<cost){cost=total;best={line,index:stamp};}
     }
     return best;
   }
@@ -396,7 +397,8 @@ MapLab.straits=(()=>{
     const runoff=MapLab.hydro.threshold({density:55},b)*.6;
     const size=g.inner?Math.max(g.span,width,Math.ceil(g.W*.7)+3):g.A;
     let cost=Infinity,selected;
-    if(b.stages.drainage>=3)selected=alignment(c,b,g,size,reference);
+    let index=0;
+    if(b.stages.drainage>=3)({line:selected,index}=alignment(c,b,g,size,reference));
     else for(const bias of [0,.09,-.09,.18,-.18]){
       const line=t=>g.at(t,size*Math.sin(Math.PI*t/size)*(.053*noise(k,t*5/size,2)+bias));
       let total=size*Math.abs(bias);
@@ -414,6 +416,7 @@ MapLab.straits=(()=>{
       const [X,Y]=xy(b,selected(side*size)),n=Math.max(1,Math.ceil(Math.hypot(X-x,Y-y)));
       sweep(b,t=>point(b,x+(X-x)*t/n,y+(Y-y)*t/n),0,n,width,i=>{land[i]=1;protect[i]=1;});
     }
+    return index;
   }
   function variant(c,b,shore,id,reference){
     const land=shore.slice(),protect=new Uint8Array(shore.length),g=b.gate,cut=id==='channel';
@@ -448,12 +451,12 @@ MapLab.straits=(()=>{
         }
       }
     }
-    if(id==='bridge')bridge(c,b,g,land,protect,reference);
+    const bridgeLine=id==='bridge'?bridge(c,b,g,land,protect,reference):0;
     // Sea-only boundary conditions override attempted land corrections.
     for(let i=0;i<land.length;i++)if(b.excluded[i]===2){
       land[i]=0;if(protect[i]===1)protect[i]=0;
     }
-    return {id,land,protect,points:g.points,vertical:Math.abs(g.u)>.707};
+    return {id,land,protect,bridgeLine,points:g.points,vertical:Math.abs(g.u)>.707};
   }
   function section(b,v){
     const f=b.gate,ground=!!v.walk[f.at(0,0)];

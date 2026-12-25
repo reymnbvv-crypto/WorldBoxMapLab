@@ -98,7 +98,7 @@ MapLab.insular=(()=>{
     const taken=new Set();
     for(let k=0;k<target;k++){
       const {i,X,Y}=cells[k];
-      if(X<2||Y<2||X>=w-2||Y>=h-2||!ctx.sea[i]||ctx.room[i]<gap)return;
+      if(X<2||Y<2||X>=w-2||Y>=h-2||ctx&&(!ctx.sea[i]||ctx.room[i]<gap))return;
       taken.add(i);
     }
     const body=[f.i];if(!taken.delete(f.i))return;
@@ -108,7 +108,7 @@ MapLab.insular=(()=>{
     }
     if(body.length<target*.984)return;
     let nearest=Infinity;
-    for(const i of body)nearest=Math.min(nearest,ctx.coast[i]);
+    if(ctx)for(const i of body)nearest=Math.min(nearest,ctx.coast[i]);
     return {body,nearest,phase,bow};
   }
   // Legacy v0.6.10 only. Removing a boundary tile is safe only when its dry neighbours are
@@ -193,11 +193,11 @@ MapLab.insular=(()=>{
   }
   // Offset a broken spine to one side. The other flank can sustain a
   // continuous lowland. Heights are still routed through normal drainage.
-  function elevation(c,b,model){
-    if(!b.big?.length)return;
+  function elevation(c,b,model,islands=b.big,mask=b.bigMask){
+    if(!islands?.length)return;
     const {floor,ridge,crest,runoff,grade}=model,k=seed(c,'ridge');
-    for(let i=0;i<b.bigMask.length;i++)if(b.bigMask[i]){
-      const f=b.big[b.bigMask[i]-1],dx=i%b.w-f.x,dy=Math.floor(i/b.w)-f.y;
+    for(let i=0;i<mask.length;i++)if(mask[i]){
+      const f=islands[mask[i]-1],dx=i%b.w-f.x,dy=Math.floor(i/b.w)-f.y;
       const u=(dx*f.co+dy*f.si)/f.major,v=(dy*f.co-dx*f.si)/f.minor;
       const bend=f.bow*(u*u-.25)+.13*Math.sin(4*u+f.phase);
       const shift=Math.sin(f.phase)>0?1:-1;
@@ -253,5 +253,5 @@ MapLab.insular=(()=>{
     if(c.islandCount>0&&valid<c.islandCount)
       t.violations.push('符合指定規模且面向外海的大島 '+valid+' / '+c.islandCount+' 座，請減少數量、規模或陸地率');
   }
-  return {defaults,bands,settings,intentions,place,elevation,inspect};
+  return {defaults,bands,settings,intentions,place,shape,elevation,inspect};
 })();

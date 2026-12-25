@@ -33,6 +33,9 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
     display();
     notify('已更新推薦，保留選定方案');
   }});
+  const dice=()=>crypto.getRandomValues(new Uint32Array(1))[0];
+  const adjustments=MapLab.adjustUI({current:()=>result,selected:()=>v,accept,job,notify,setView,locate,redraw,dice});
+  MapLab.batch({current:()=>result,dirty:()=>dirty,accept,job,notify,dice});
   function read(){
     const c={version:core.version};
     for(const [key,f] of Object.entries(fields))c[key]=f.type==='checkbox'?f.checked:typeof generate.defaults[key]==='number'?Number(f.value):f.value;
@@ -41,7 +44,14 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
     else for(const k of Object.keys(atlas.defaults))delete c[k];
     if(style&&atlas.hasIslands($('terrainVersion').value))c.latitude=$('latitude').value;
     else for(const k of Object.keys(MapLab.insular.defaults))delete c[k];
-    return env?{...c,version:style?$('terrainVersion').value:MapLab.biomes.version,environment:env,...(style?{style}:{})}:c;
+    const input=env?{...c,version:style?$('terrainVersion').value:MapLab.biomes.version,environment:env,...(style?{style}:{})}:c;
+    const old=result?.c;
+    if(old?.adjust&&['seed','width','height','version'].every(k=>input[k]===old[k])){
+      const crossing=['count','distribution','focus','bridge','bay','lock','depth','coastSeed','detail','shape','arms','land','boundary'];
+      const keep=crossing.every(k=>input[k]===old[k])&&JSON.stringify(old.style)===JSON.stringify(input.style);
+      input.adjust={...old.adjust,bridgeLine:keep?old.adjust.bridgeLine:0};
+    }
+    return input;
   }
   function update(){
     geography.sync();
@@ -68,6 +78,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
     $('sizeHelp').textContent=c.width*64+' × '+c.height*64+' 格　·　'+count(n*4096)+' 格';
     fields.depth.disabled=c.bay==='none';
     dirty=!result||Object.keys(c).some(k=>typeof c[k]==='object'?JSON.stringify(result.c[k])!==JSON.stringify(c[k]):result.c[k]!==c[k]);
+    if(result)adjustments.sync(dirty);
     if($('adjustScore'))$('adjustScore').disabled=dirty;
     $('submitMap').textContent=dirty?'套用並生成':'換種子生成';
     $('generatorExport').disabled=dirty||!!v?.reasons.length;
@@ -89,14 +100,15 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
     update();
   }
   function setTab(key){
-    environment.cancel();
+    environment.cancel();adjustments.cancel();
     tab=key;
     for(const btn of document.querySelectorAll('[data-tab]')){
       const active=key===btn.dataset.tab;
       btn.setAttribute('aria-pressed',active);$(btn.dataset.tab).hidden=!active;
     }
     $('scrollArea').scrollTop=0;
-    if(key==='traffic')setView(v.analysis?'regions':'routes');
+    if(key==='adjustments')setView('terrain');
+    else if(key==='traffic')setView(v.analysis?'regions':'routes');
     else if(key==='environment'&&v.climate)setView('biomes');
     else if(['routes','regions'].includes($('view').value)||$('ecoViews').contains($('view').selectedOptions[0]))setView(result.b.atlas?'terrain':'relief');
     redraw();
@@ -208,9 +220,9 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
   }
   function accept(r,sel){
     const reset=!result||result.b.w!==r.b.w||result.b.h!==r.b.h||result.c.seed!==r.c.seed;
+    adjustments.reset();
     result=r;v=sel||r.pick;populate(r.c);display(reset);
   }
-  const dice=()=>crypto.getRandomValues(new Uint32Array(1))[0];
   $('dice').onclick=()=>{fields.seed.value='島嶼 '+dice();update();};
   $('resetConfig').onclick=()=>{populate(generate.defaults);redraw();notify('已填入預設值');};
   for(const form of forms){
@@ -222,12 +234,18 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
   });
   document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>setTab(btn.dataset.tab));
   $('submitMap').onclick=()=>{
-    if(!dirty)$('dice').click();
+    const fresh=!dirty;
     for(const f of forms)if(!f.checkValidity()){setTab(f.id);f.reportValidity();return;}
-    job('正在計算地勢、水系、群系與路線…',()=>{
-      const next=generate.run(read(),result);
+    const input=read();
+    if(fresh){input.seed='島嶼 '+dice();delete input.adjust;}
+    const run=()=>job('正在計算地勢、水系、群系與路線…',()=>{
+      const next=generate.run(input,result);
       accept(next,next.list.find(m=>m.id===v.id&&m.q===v.q));
     });
+    if(result.c.adjust?.islands.length&&!input.adjust){
+      modal('更換世界','<p>更換世界種子、尺寸或演算法會清除手動新增的島嶼。若想保留目前的世界，請先儲存設定。</p><button class="wide primary" id="confirmWorld">清除並生成</button>');
+      $('confirmWorld').onclick=run;
+    }else run();
   };
   $('saveConfig').onclick=()=>{
     const body=JSON.stringify(generate.snapshot(result,v),null,2);
@@ -264,11 +282,12 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
     if(key==='routes'&&v.t.port.ports[i])return '通海候選岸格';
     return '';
   }
-  return {init:()=>accept(generate.run(generate.defaults)),canvas,detail,place:environment.place,
+  return {init:()=>accept(generate.run(generate.defaults)),canvas,detail,place:pt=>adjustments.place(pt)||environment.place(pt),cancel:adjustments.cancel,
     draw:(ctx,x,y,s)=>{
       if($('view').value==='routes')view.overlay(ctx,v,x,y,s);
       if($('view').value==='regions'&&v.analysis)view.network(ctx,v,x,y,s);
       if($('view').value==='skeleton')view.labels(ctx,result,x,y,s);
       environment.draw(ctx,x,y,s,v.data.h);
+      adjustments.draw(ctx,x,y,s);
     }};
 };

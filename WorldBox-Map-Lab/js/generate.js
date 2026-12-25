@@ -8,13 +8,16 @@ MapLab.generate=(()=>{
     style:MapLab.styles.defaults,bay:'none',...(MapLab.atlas?.defaults||{}),...(MapLab.insular?.defaults||{})}:previous;
   function settings(input){
     const latest=MapLab.styles&&(modern(input)||input.version===MapLab.styles.version);
+    if(input.adjust!==undefined&&input.version!=='0.6.11')throw Error('此版本無法重現局部重算設定。');
     if(!latest&&(!MapLab.biomes||input.version!==MapLab.biomes.version))return core.config(input);
     const c=core.config({...input,version:core.version},regional(input));
     const environment=MapLab.biomes.validate(input.environment,c.width*64,c.height*64);
-    return {...c,version:input.version,environment,...(latest?{style:MapLab.styles.validate(input.style)}:{}),
+    const result={...c,version:input.version,environment,...(latest?{style:MapLab.styles.validate(input.style)}:{}),
       ...(regional(input)?MapLab.atlas.settings(input):{})};
+    if(input.adjust!==undefined)result.adjust=MapLab.adjust.validate(result,input.adjust);
+    return result;
   }
-  const stages=c=>c.environment?{...core.revisions,...MapLab.biomes.revisions,...(c.style?{profile:1,regions:1,scoring:1}:{}),
+  const stages=c=>c.environment?{...core.revisions,...MapLab.biomes.revisions,...(c.adjust?{adjust:1}:{}),...(c.style?{profile:1,regions:1,scoring:1}:{}),
     ...(regional(c)?MapLab.atlas.stages(c.version):modern(c)?{shoreline:1,ridges:1,drainage:1,form:1}:{})}:core.revisions;
   const worldName=(c,id)=>'WB-'+c.width+'x'+c.height+'-'+core.seed(c,'layout').toString(36)+'-'+
     (c.style?(c.style.mix.filter(Boolean).length>1?'mix':'')+MapLab.styles.ids[MapLab.styles.lead(c.style)]+'-':'')+id+(regional(c)?'-r'+c.version.slice(2).replace('.',''):modern(c)?'-r65':'');
@@ -55,11 +58,17 @@ MapLab.generate=(()=>{
     return reasons;
   }
   function candidate(c,b,shore,model,rain,id,reference){
-    const v=coast.variant(c,b,shore,id,reference),{land}=v,{w,h}=b;
+    const v=coast.variant(c,b,b.originalShore||shore,id,reference),{land}=v,{w,h}=b;
+    // Run crossings on the original shore so a new island never changes
+    // the bridge footprint or gets erased by a variant's bay carving.
+    if(b.manual)for(const f of b.manual){
+      MapLab.adjust.check(b,f.body,land,v.protect);
+      for(const i of f.body)land[i]=1;
+    }
     const {z,inland}=relief.heights(b,model,v);
     if(c.environment)rain=MapLab.climate.precipitation(b,land,z,rain,c.environment);
     const flow=b.modern?MapLab.drainage.route(c,b,v,z,rain,model.runoff):hydro.drain(land,w,h,z,rain,model.runoff);
-    const lakeDepth=b.atlas?MapLab.drainage.lakeDepth(b,z,flow):440;
+    const lakeDepth=b.atlas?MapLab.drainage.lakeDepth(b,z,flow,c.adjust?.riverSeed):440;
     const threshold=hydro.threshold(c,b)*(b.atlas?MapLab.drainage.riverScale(b,z,flow,lakeDepth):1);
     const {water:wet,suppressed,omitted}=hydro.rivers(b,v,z,flow,threshold,c.riverWidth,lakeDepth);
     if(b.atlas)flow.omitted=omitted;
@@ -151,7 +160,7 @@ MapLab.generate=(()=>{
       }
     }
     const key=JSON.stringify([c.version,c.seed,c.width,c.height,c.count,c.land,c.distribution,c.shape,c.arms,c.lock==='split',c.bay,c.depth,c.focus,
-      c.style&&[{...c.style,weights:null},c.channel],regional(c)&&[{...MapLab.atlas.settings(c),latitude:undefined},c.lock]]);
+      c.adjust?.shelfSeed||0,c.adjust?.islands||[],c.style&&[{...c.style,weights:null},c.channel],regional(c)&&[{...MapLab.atlas.settings(c),latitude:undefined},c.lock]]);
     const same=cache&&cache.key===key;
     const base=same?cache.b:regional(c)?MapLab.atlas.base(c):coast.base(c);
     const reuse=same&&cache.c.detail===c.detail&&cache.c.coastSeed===c.coastSeed;

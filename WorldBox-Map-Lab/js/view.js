@@ -35,7 +35,7 @@ MapLab.view=(()=>{
   function render(result,v,mode){
     if(mode==='terrain')return MapLab.palette.render(v.data);
     const {b}=result,{w,h,s}=b,{z,types,t,land,wet}=v;
-    const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+    const canvas=typeof document==='undefined'?new OffscreenCanvas(w,h):document.createElement('canvas');canvas.width=w;canvas.height=h;
     const ctx=canvas.getContext('2d'),img=ctx.createImageData(w,h);
     const depth=mode==='relief'?coastDistance(land.map(a=>1-a),w,h):null;
     const mask={skeleton:b.skeleton,outline:b.outline,shore:result.shore,land}[mode];

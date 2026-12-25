@@ -3,6 +3,7 @@
  const $=id=>document.getElementById(id);
  const {world:codec,archive,palette}=MapLab;
  const paths={
+  batch:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   folder:'M3 7V5q0-1 1-1h6l3 3h7q1 0 1 1v2M2 10h20l-2 10H4z',
   help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3q-1 0-1 2M12 17h.01',
   map:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17',
@@ -69,7 +70,9 @@
  $('open').onclick=choose;
  $('guide').onclick=()=>modal('使用說明',
   '<h3>1　生成與比較</h3><p>選擇「風格」，在「世界」設定尺寸與種子，再按「套用並生成」。自訂混合按權重配置海岸與地勢，主構圖可手動指定。大陸差異會依同一種子調整各核心。主要大陸以河湖生成前的陸地計算。</p>'+
-  '<p>「儲存設定」保留種子、演算法版本與選定方案。每邊 2–23 區塊，共最多 299 區塊。v0.6.12 沿用 v0.6.11 地形，內建存檔範本尚未在遊戲中測試。</p>'+
+  '<p>「儲存設定」保留種子、演算法版本與選定方案。每邊 2–23 區塊，共最多 299 區塊。v0.7.0 沿用 v0.6.11 地形，內建存檔範本尚未在遊戲中測試。</p>'+
+  '<h3>局部重算與加島</h3><p>使用 v0.6.11 地形，到「調整」選擇重算類別，或按「新增島嶼」點選海面。調整半徑或重抽輪廓，確認後會更新三案，可復原最近一次調整。換種子、尺寸或演算法會清除手動島嶼，建議先儲存設定。</p>'+
+  '<h3>批量生成</h3><p>依相同參數生成 2 至 6 個不同種子的世界。點縮圖放大，保留喜歡的候選圖，再重抽其餘位置。選用後仍能比較三種地形方案。</p>'+
   '<h3>2　探索地圖</h3><p>滑鼠滾輪縮放，拖曳平移，點一下鎖定座標，再點同一格或按 Esc 解除。可用方向鍵移動、＋／－縮放、0 重設。左下角為 (0, 0)。地形圖按地格代表色繪製，原圖另外包含植被與建物。</p>'+
   '<h3>3　匯出 ZIP</h3><p>生成器內建版本 17 空白範本。可改世界名稱並輸入空槽號碼，或選「五個檔案平放」。匯出選項不會寫入地形設定。自選相容空白範本會沿用法則、鏡頭縮放與空白統計庫。</p>'+
   '<p>開啟既有存檔後，A 原樣往返保留原資料，可能包含玩家資訊。B 在全深海範本的 (3, 7)、(25, 9)、(8, 31) 放入沙地、低土、山地。空白模式保留全深海。這三種驗證輸出都平放五檔。</p>'+
@@ -397,12 +400,14 @@
      e.preventDefault();const p=pin||hover||{x:Math.floor(world.w/2),y:Math.floor(world.h/2)};
      pin={x:clamp(p.x+delta[0],0,world.w-1),y:clamp(p.y+delta[1],0,world.h-1)};
      center(pin.x,pin.y);
-   }else if(e.key==='+'||e.key==='=')zoom(ratio*1.4);
+   }else if(e.key==='Enter'&&world.generated&&pin&&studio.place(pin)){pin=null;queue();}
+   else if(e.key==='+'||e.key==='=')zoom(ratio*1.4);
    else if(e.key==='-')zoom(ratio/1.4);
    else if(e.key==='0')fitView();
  };
  document.addEventListener('keydown',e=>{
-   if(e.key!=='Escape'||$('modal').open)return;
+   if(e.key!=='Escape'||document.querySelector('dialog[open]'))return;
+   if(world.generated&&studio.cancel())return;
    if(pin){pin=null;queue();}
    else if(document.body.classList.contains('expanded'))$('full').click();
  });

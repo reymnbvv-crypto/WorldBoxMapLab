@@ -419,6 +419,7 @@ MapLab.atlas=(()=>{
       }
     }
     MapLab.archipelago.place(c,b,shore);
+    if(c.adjust)MapLab.adjust.place(c,b);
     return b;
   }
   return {version,supports,hasIslands,defaults,stages,settings,edge,length,sides,project,base,finish};

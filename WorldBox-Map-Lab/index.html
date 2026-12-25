@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>WorldBox 地圖工坊 · 地形生成器</title>
 <link rel="stylesheet" href="./styles.css">
 <link rel="stylesheet" href="./studio.css">
 <link rel="stylesheet" href="./environment.css">
 <link rel="stylesheet" href="./geography.css">
+<link rel="stylesheet" href="./workshop.css">
 <link rel="icon" href="./island.svg">
 <script defer src="./js/archive.js"></script>
 <script defer src="./js/world.js"></script>
@@ -37,17 +38,21 @@
 <script defer src="./js/archipelago.js"></script>
 <script defer src="./js/geography.js"></script>
 <script defer src="./js/probes.js"></script>
+<script defer src="./js/adjust.js"></script>
 <script defer src="./js/generate.js"></script>
 <script defer src="./js/view.js"></script>
 <script defer src="./js/environment-ui.js"></script>
 <script defer src="./js/style-ui.js"></script>
+<script defer src="./js/adjust-ui.js"></script>
+<script defer src="./js/batch.js"></script>
 <script defer src="./js/studio.js"></script>
 <script defer src="./js/app.js"></script>
 </head>
 <body>
 <header>
-  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.6.12</small></div>
+  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.7.0</small></div>
   <div class="actions"><span class="offline"><i></i>本機離線</span>
+    <button id="openBatch"><i data-icon="batch"></i>批量生成</button>
     <button id="guide" class="plain" title="使用說明" aria-label="使用說明"><i data-icon="help"></i><span>使用說明</span></button>
     <button id="returnStudio" class="link" hidden>回生成器</button>
     <button id="open"><i data-icon="folder"></i>開啟存檔</button>
@@ -103,6 +108,7 @@
       <button data-tab="settings" aria-pressed="false">世界</button>
       <button data-tab="geology" aria-pressed="false">山川</button>
       <button data-tab="environment" aria-pressed="false">環境</button>
+      <button data-tab="adjustments" aria-pressed="false">調整</button>
       <button data-tab="traffic" aria-pressed="false">評分</button>
     </div>
     <div id="scrollArea">
@@ -220,6 +226,25 @@
           <p class="muted">冰雪只套用於山地與山峰。植被使用有樣本記錄的土壤與物件搭配，結果可在面積報告中查看。</p>
         </div>
       </div>
+      <section id="adjustments" hidden>
+        <div class="row"><h2>局部重算</h2><button class="link" id="undoAdjust" disabled>復原上一步</button></div>
+        <p class="muted" id="adjustHint">保留世界種子和選定方案。點選類別即可重算。</p>
+        <div id="adjustTools">
+          <div id="rerolls"></div>
+          <div class="row"><h2>指定位置新增島嶼</h2><span id="islandCount" class="tag"></span></div>
+          <p class="muted">在海面點選中心，調整大小。新島會增加陸地，並更新降雨、河湖、生態和交通評分。</p>
+          <button class="wide" id="addIsland"><i data-icon="pin"></i>新增島嶼</button>
+          <div id="islandEditor" hidden>
+            <div class="row"><b id="centerLabel">請點選海面</b><button class="link" id="islandAgain">重抽輪廓</button></div>
+            <label class="slider"><span>島嶼半徑<output id="islandRadiusValue"></output></span>
+              <input type="range" id="islandRadius" min="4" max="64" value="14"></label>
+            <p class="muted" role="status" id="islandStatus"></p>
+            <div class="row"><button id="cancelIsland">取消</button><button class="primary" id="confirmIsland" disabled>確認新增</button></div>
+          </div>
+          <div id="addedIslands"></div>
+          <p class="muted" id="adjustStatus" role="status"></p>
+        </div>
+      </section>
       <div id="traffic" hidden></div>
     </div>
     <div id="studioActions">
@@ -255,6 +280,36 @@
 </main>
 <footer><span><i data-icon="shield"></i>檔案只在這台裝置處理，原檔不會被覆寫。</span><span>地形生成版　·　WorldBox 非官方工具</span></footer>
 
+<dialog id="batch" aria-labelledby="batchTitle">
+  <div class="row"><h2 id="batchTitle"><i data-icon="batch"></i>批量生成</h2>
+    <button id="closeBatch" class="icon" aria-label="關閉候選圖"><i data-icon="close"></i></button></div>
+  <p class="muted" id="batchInfo"></p>
+  <div id="batchFilters">
+    <label>張數<select id="batchCount">
+      <option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option>
+    </select></label>
+    <label>圖層<select id="batchLayer">
+      <option value="terrain">遊戲地格</option><option value="relief">地勢著色</option><option value="biomes">群系分布</option>
+    </select></label>
+    <label>排序<select id="batchSort">
+      <option value="index">生成順序</option><option value="total">綜合評分</option>
+      <option value="land">陸路交通</option><option value="water">水路交通</option><option value="nature">地理自然</option>
+    </select></label>
+    <button class="primary" id="generateBatch">開始生成</button>
+    <button id="stopBatch" hidden>停止生成</button>
+  </div>
+  <div id="batchGrid"></div>
+  <div class="row" id="batchFooter"><span id="batchStatus" role="status"></span>
+    <button id="clearBatch" class="link" hidden>清空候選圖</button></div>
+</dialog>
+<template id="candidateCard">
+  <article>
+    <div class="row"><h3></h3><button class="keep" aria-pressed="false">☆ 保留</button></div>
+    <button class="enlarge"><canvas></canvas></button>
+    <div class="summary"></div>
+    <div class="row"><b class="rating"></b><button class="choose">選用</button></div>
+  </article>
+</template>
 <dialog id="modal" aria-labelledby="dialogTitle">
   <div class="row"><h2 id="dialogTitle"></h2><button id="close" class="icon" aria-label="關閉"><i data-icon="close"></i></button></div>
   <div id="content"></div>

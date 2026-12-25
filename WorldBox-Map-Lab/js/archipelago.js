@@ -3,9 +3,9 @@
 // a headland may emerge several times, with changing strike, width and spacing.
 MapLab.archipelago=(()=>{
   const {seed,random,noise,clamp,coastDistance,groups}=MapLab.core;
-  function place(c,b,land){
+  function place(c,b,land,shelfSeed=0){
     const {w,h,s,budget,fixed,gate}=b,n=w*h,level=c.islands/100;
-    const key=seed(c,'shelf')+seed(c,'coast'),rand=random(key);
+    const key=seed({...c,shelfSeed},'shelf')+seed(c,'coast'),rand=random(key);
     const label=groups(land,w,h),large=label.sizes.map(x=>x>=.1*label.total);
     const offshore=coastDistance(land.map(x=>1-x),w,h);
     const inland=coastDistance(land,w,h);
@@ -96,6 +96,7 @@ MapLab.archipelago=(()=>{
       if(added)chosen.push(site);
     }
     b.clusters=chosen;b.added=area;
+    if(shelfSeed)return;
     // Debit new islands against broad, unprotected shores. Leave narrow
     // isthmuses, the crop, gates and river-independent parts of the base intact.
     const debt=label.total+area-budget;

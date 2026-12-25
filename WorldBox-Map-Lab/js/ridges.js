@@ -207,6 +207,7 @@ MapLab.ridges=(()=>{
       }
     }
     if(b.stages?.islands>=2)MapLab.insular.elevation(c,b,result);
+    if(b.manual)MapLab.insular.elevation(c,b,result,b.manual,b.manualMask);
     return result;
   }
   function heights(b,model,v){
@@ -225,8 +226,8 @@ MapLab.ridges=(()=>{
           (b.islet[i] ? .16*clamp((inland[i]-1)/(.025*s)):0);
       }
       // Plateaus can be high. Summit tiles require a distinct crest.
-      if(b.bigMask?.[i]){
-        const f=b.big[b.bigMask[i]-1];
+      if(b.bigMask?.[i]||b.manualMask?.[i]){
+        const f=b.manualMask?.[i]?b.manual[b.manualMask[i]-1]:b.big[b.bigMask[i]-1];
         const beach=clamp(inland[i]/Math.max(2,.33*f.minor));
         e=floor[i]*(.33+.67*beach)+.084*clamp(inland[i]/f.minor)+ridge[i]*beach*saddle;
       }

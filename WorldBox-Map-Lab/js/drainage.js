@@ -184,19 +184,29 @@ MapLab.drainage=(()=>{
       }
     }
     for(const i of sequence)z[i]=Math.max(20,Math.round(z[i]-cut[i]));
+    // Reroute on the finished surface. Do not feed the new route back into
+    // the incision pass, which would alter elevations and mountain passes.
+    if(c.adjust?.riverSeed){
+      const river=seed({...c,riverSeed:c.adjust.riverSeed},'river');
+      for(const i of sequence)
+        resistance[i]*=Math.exp(2.1*noise(river,i%w/scale,Math.floor(i/w)/scale));
+    }
     return survey();
   }
   // Flood levels are for routing. In an enclosed basin only the deepest
   // fraction has standing water. Flow and all tributary discharges are kept.
-  function lakeDepth(b,z,{filled,sequence}){
+  function lakeDepth(b,z,{filled,sequence},riverSeed){
+    // Vary the minimum standing depth within closed basins. The existing
+    // lake area cap and the downhill spill levels remain in force.
+    const minimum=riverSeed?440+Math.round(MapLab.core.random(riverSeed)()*340):440;
     const histogram=new Uint32Array(65536);
     const cap=Math.round(sequence.length*(.018-.011*clamp((b.landGoal-62)/30)));
-    for(const i of sequence)if(filled[i]!==divide&&filled[i]-z[i]>440)histogram[filled[i]-z[i]]++;
+    for(const i of sequence)if(filled[i]!==divide&&filled[i]-z[i]>minimum)histogram[filled[i]-z[i]]++;
     let sum=0;
-    for(let d=histogram.length-1;d>440;d--){
+    for(let d=histogram.length-1;d>minimum;d--){
       sum+=histogram[d];if(sum>cap)return d;
     }
-    return 440;
+    return minimum;
   }
   // In very dry *map budgets*, estimate how many tiles the default pen
   // would paint, including elbows. Calibrate source density independently

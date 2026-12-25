@@ -1,0 +1,76 @@
+#tabs{grid-template-columns:repeat(6,minmax(0,1fr));padding-inline:7px}
+#tabs button{padding-inline:2px}
+body:not(.generating) #openBatch{display:none}
+#openBatch{background:#1b3939;color:var(--accent);border:1px solid #35605e}
+#openBatch:hover{background:#24504c}
+#rerolls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:14px 0 20px}
+#rerolls button{display:grid;grid-template-columns:1fr auto;text-align:left;gap:4px;padding:10px 11px;border:1px solid #34465a;background:#1a2939;font-size:14px}
+#rerolls button:hover:not(:disabled){border-color:#4ca18c;background:#1b3939}
+#rerolls svg{width:16px;height:16px;color:var(--accent)}
+#rerolls span{grid-column:1/-1;font-weight:400;color:#a6bacf;font-size:12px}
+#addIsland{margin-top:12px}
+#islandEditor{border-radius:10px;background:#0e1c29;margin-top:12px;padding:12px 14px;border:1px solid #385169;font-size:13px}
+#islandEditor .primary{flex:1;min-height:36px}
+#islandEditor p{margin:8px 0 13px}
+#scrollArea #islandStatus.invalid{color:#ffcb86}
+#addedIslands{margin-top:10px}
+#addedIslands button{display:flex;justify-content:space-between;width:100%;padding:5px 8px;font-size:13px;color:var(--accent)}
+#addedIslands span{font-weight:400;color:var(--muted)}
+#scrollArea #adjustStatus{color:var(--accent)}
+#studioActions[inert]{opacity:.45}
+#stage.placing #pointerTip{display:none}
+@media(max-width:700px){
+ #openBatch{padding:5px 7px;font-size:12px;white-space:nowrap}
+ #openBatch svg{display:none}
+ header{padding-inline:8px}
+}
+@media(max-width:380px){
+ .generating header .brand img{display:none}
+ .generating header h1,.generating header h1 span{font-size:14px}
+}
+#batch{width:min(1040px,96vw);max-height:94dvh;padding:20px 24px}
+#batch h2 svg,#batchStatus{color:var(--accent)}
+#batchInfo{margin:6px 0 16px}
+#batchFilters{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:16px}
+#batchFilters label{display:flex;align-items:center;gap:8px;color:#b6cbdc;font-size:13px}
+#batchFilters select{width:auto}
+#batchFilters button{margin-left:auto}
+#stopBatch{color:#ffca95;border:1px solid #875e41}
+#batchGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#batchGrid article{border-radius:12px;background:var(--soft);padding:6px 12px 10px;border:1px solid #324659;min-width:0;position:relative}
+#batchGrid article.kept{border-color:#4dc39e}
+#batchGrid h3{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+#batchGrid .keep{font-size:13px;color:#bdcddc;padding-inline:0;flex-shrink:0}
+#batchGrid .keep[aria-pressed=true]{color:#ffda8d}
+#batchGrid .enlarge{position:relative;display:block;padding:0;width:100%;height:clamp(125px,19vh,210px);background:#0d1926;overflow:hidden;cursor:zoom-in}
+#batchGrid canvas{display:block;object-fit:contain;width:100%;height:100%}
+#batchGrid:has(.zoomed){grid-template-columns:1fr}
+#batchGrid:has(.zoomed) article:not(.zoomed){display:none}
+#batchGrid .zoomed .enlarge{height:min(55dvh,650px);cursor:zoom-out}
+#batchGrid .zoomed .enlarge:after{content:"點圖縮小";position:absolute;right:8px;top:8px;background:#101923cc;border-radius:6px;font-size:12px;padding:5px}
+#batchGrid .summary{font-size:12.5px;color:#bed1df;margin:9px 0 6px;line-height:1.7}
+#batchGrid .rating{font-size:13px;font-weight:600;color:var(--accent)}
+#batchGrid .choose{border:1px solid #3b655f;color:var(--accent);background:#1a3838;font-size:13px;min-height:32px}
+#batchGrid .choose:hover{background:#28605b}
+#batchGrid .waiting{display:grid;place-items:center;min-height:146px;font-size:13px;color:var(--muted);border-style:dashed;background:#111c29}
+#batchGrid .current{color:var(--accent);border-color:#40726e}
+#batchGrid .problem{color:#ffcb86}
+#batchFooter{margin-top:12px;font-size:13px}
+#clearBatch{color:#b6cbdc;white-space:nowrap}
+@media(max-width:820px){
+ #batchGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #batchFilters{gap:8px}
+ #batch{padding:14px}
+}
+@media(max-width:580px){
+ #batchGrid{grid-template-columns:1fr}
+ #batchFilters{display:grid;grid-template-columns:1fr 1fr}
+ #batchFilters label{display:grid;gap:4px}
+ #batchFilters button{align-self:end;width:100%;padding-inline:4px}
+ #batchGrid .enlarge{height:25dvh}
+}
+#adjustments:has(#islandEditor:not([hidden])) #adjustHint{display:none}
+#adjustments:has(#islandEditor:not([hidden]))>.row{display:none}
+@media(min-width:821px){
+ #batchGrid .enlarge{height:clamp(115px,calc(47dvh - 255px),225px)}
+}

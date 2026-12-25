@@ -38,7 +38,7 @@ MapLab.palette=(()=>{
   function render(world){
     const {w,h,map,tiles}=world;
     const colors=map.map((s,i)=>parseInt((world.colors?.[i]||info(s).color).slice(1),16));
-    const canvas=document.createElement('canvas');
+    const canvas=typeof document==='undefined'?new OffscreenCanvas(w,h):document.createElement('canvas');
     canvas.width=w;canvas.height=h;
     const ctx=canvas.getContext('2d'),img=ctx.createImageData(w,h);
     for(let y=h-1,k=0;y>=0;y--)for(let i=y*w;i<(y+1)*w;i++){

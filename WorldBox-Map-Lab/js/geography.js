@@ -151,7 +151,7 @@ MapLab.geography=(()=>{
     let islandSoil=0;
     for(let i=0;i<w*h;i++)if(v.land[i]&&g.sizes[g.labels[i]]<g.total*.1){
       const id=g.labels[i];
-      if(b.islet[i]||b.bigMask?.[i])manmade.add(id);
+      if(b.islet[i]||b.bigMask?.[i]||b.manualMask?.[i])manmade.add(id);
       if(edgeIds.has(id))continue;
       if(outer[i-1]||outer[i+1]||outer[i-w]||outer[i+w])real.add(id);
       if(v.types[i]===4||v.types[i]===5)islandSoil++;
