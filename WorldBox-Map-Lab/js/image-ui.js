@@ -48,6 +48,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
   }
   function defaults(){
     form.reset();
+    buildMode();
     const {width,height}=size();
     $('imageWidth').value=width;
     $('imageHeight').value=height;
@@ -266,8 +267,15 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     const list=[...e.target.files];e.target.value='';
     if(list.length)load(list);
   };
+  function buildMode(){
+    const sculpt=$('imageBuild').value==='contour';
+    $('imageLock').checked=!sculpt;
+    $('imageBuildNote').textContent=sculpt?'依海陸輪廓生成山系、平原與河湖。生成後可單獨重算一塊陸地。':
+      '依距岸遠近設定高度。生成後仍可改用「依輪廓生成」。';
+  }
   form.onsubmit=e=>e.preventDefault();
   form.oninput=e=>{
+    if(e.target===$('imageBuild'))return buildMode();
     if(e.target===$('imageLock'))return;
     if(e.target===mode){
       const line=mode.value==='line';
@@ -292,7 +300,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
   $('resetImage').onclick=defaults;
   apply.onclick=()=>{
     if(!grid||picking)return;
-    const {w,h,land,confidence}=grid,locked=$('imageLock').checked;
+    const {w,h,land,confidence}=grid,locked=$('imageLock').checked,sculpt=$('imageBuild').value==='contour';
     dialog.close();
     job('正在依照圖片輪廓生成世界…',()=>{
       const surface=terrain.pack({w,h,land,confidence,...(locked?{locked:land}:{})});
@@ -300,9 +308,10 @@ MapLab.imageUI=({job,accept,notify,size})=>{
       let id=0;
       for(const bit of land)id=(Math.imul(id,31)+bit)>>>0;
       const seed='圖片世界 '+id.toString(36).toUpperCase();
-      const result=generate.run({...generate.defaults,seed,width:w/64,height:h/64,terrain:surface,divisions:[]});
+      const base={...generate.defaults,seed,width:w/64,height:h/64,terrain:surface,divisions:[]};
+      const result=generate.run(sculpt?MapLab.contour.start(base):base);
       accept(result);
-      notify('已建立圖片世界，可在「大陸分區」查看輪廓與分區');
+      notify(sculpt?'已依輪廓生成，可調整山川、環境或選取陸塊重算':'已建立圖片世界，可在「大陸分區」查看輪廓與分區');
     });
   };
   return {drop:load};

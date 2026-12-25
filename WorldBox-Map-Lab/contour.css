@@ -1,0 +1,41 @@
+/* 匯入圖片與依輪廓生成 */
+#imageSettings label[for=imageBuild]{margin-top:0;font-size:15px;color:var(--text);font-weight:600}
+#imageSettings #imageBuild{border-color:#426666}
+#contourTabs{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--line);padding:0 9px}
+#contourTabs button{border-radius:0;min-height:50px;padding:6px 2px;font-size:14px;color:var(--muted)}
+#contourTabs button[aria-pressed=true]{box-shadow:0 3px var(--accent);color:var(--accent)}
+#contourEntry{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+#contourStart{background:#1a3939;color:var(--accent);border:1px solid #37625e}
+#contourStart:hover{background:#254d48}
+#contourTools{margin-bottom:8px}
+#contourTools span{color:var(--accent);font-size:12.5px;font-weight:600;white-space:nowrap}
+#contourDice{font-size:13px;border:1px solid #364d61;white-space:nowrap;height:38px;margin-top:5px}
+#contourMix{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#scrollArea #contourMix label{font-size:12px;text-align:center}
+#scrollArea #contourMix input{padding-inline:2px;text-align:center;appearance:textfield}
+#contourMix input::-webkit-inner-spin-button{appearance:none}
+.contourSection{border-top:1px solid var(--line);padding-top:12px;margin-top:16px}
+#contourScope{margin:12px 0 7px;padding:4px}
+#contourScope button{flex:1;min-height:32px}
+#contourScope button[aria-pressed=true]{background:#1d403f;color:var(--accent)}
+#massChooser .divisionLabel label{margin:0;font-weight:600}
+#massChooser .divisionLabel{margin:11px 0 4px}
+#massChooser #massSelect{margin:0}
+#contourRolls{display:grid;gap:7px;margin-top:13px}
+#contourRolls button{justify-content:space-between;min-height:43px;background:#1c2b3b;border:1px solid #34495d;font-weight:500}
+#contourRolls button:hover:enabled{background:#243b4f;border-color:#56869b}
+#contourRolls button:last-child{color:var(--accent)}
+#contourRolls small{background:none;color:#adc0d3;border:0;padding:0;font-weight:400;letter-spacing:0}
+#contourCounts{white-space:pre-line;font-variant-numeric:tabular-nums}
+.surveyLine{color:#afc3d8;margin-top:7px;font-size:13px}
+.surveyLine b{font-variant-numeric:tabular-nums;color:var(--text);font-weight:500}
+#surveyDetails .link{min-width:28px}
+#surveyDetails h3{white-space:nowrap}
+#surveyDetails .contourSection>div{display:flex;gap:6px}
+@media(max-width:450px){
+ #contourTabs button{min-height:44px;font-size:13px}
+ #contourTools{gap:5px}
+ #contourTools .link{font-size:12px}
+ #contourRolls button{padding-inline:8px}
+ #contourRolls small{font-size:11.5px}
+}

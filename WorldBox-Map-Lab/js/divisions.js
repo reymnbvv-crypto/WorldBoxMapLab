@@ -101,15 +101,19 @@ MapLab.divisions=(()=>{
   }
 
   function build(source,seed,rules=[]){
+    return allocate(MapLab.landmasses.analyse(source),seed,rules);
+  }
+  // 只有輪廓完全相同時才沿用既有骨架。另建區號與統計，避免改寫前一版地圖。
+  function allocate(physical,seed,rules,prior){
     if(typeof seed!=='string'||!seed.trim()||seed.length>64)throw Error('分區需要有效的世界種子。');
-    const data=MapLab.landmasses.analyse(source);
+    const data={...physical};
     const {w,h,sizes,order,start,cells,labels,describe}=data;
     const custom=rulesFor(data,rules);
-    const zones=data.zones=data.natural.slice(),cache=new Map();
+    const zones=data.zones=(prior?.zones||data.natural).slice(),cache=new Map();
     // 只在使用者查看時建立區域統計。極端碎島圖用緊密陣列儲存區數與補點位置。
-    const amounts=new Uint8Array(sizes.length).fill(1);
-    let totalZones=order.length,centers,dist,queue;
-    for(const k of order){
+    const amounts=prior?prior.amounts.slice():new Uint8Array(sizes.length).fill(1);
+    let totalZones=prior?.totalZones??order.length,centers=prior?.centers?.slice(),dist,queue;
+    if(!prior)for(const k of order){
       if(sizes[k]<32)break;
       amounts[k]=describe(k).cores.length;
       totalZones+=amounts[k]-1;
@@ -138,6 +142,11 @@ MapLab.divisions=(()=>{
       }
       totalZones+=count-amounts[k];
       amounts[k]=count;
+    }
+    // 新增或移除指定區數時，只重劃變更的陸塊。各分區的種子由新世界種子另行推導。
+    if(prior)for(const key of prior.custom.keys())if(!custom.has(key)){
+      const k=labels[key];
+      assign(k,describe(k).cores.length);
     }
     for(const [key,count] of custom)assign(labels[key],count);
 
@@ -179,7 +188,9 @@ MapLab.divisions=(()=>{
     function overrides(){
       return Array.from(custom,([key,count])=>({key,count})).sort((a,b)=>a.key-b.key);
     }
-    return {...data,get,set,overrides,get totalZones(){return totalZones;}};
+    return {...data,get,set,overrides,
+      rebuild:(nextSeed,nextRules)=>allocate(physical,nextSeed,nextRules,{zones,amounts,centers,totalZones,custom}),
+      get totalZones(){return totalZones;}};
   }
   return {version,build};
 })();

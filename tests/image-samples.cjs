@@ -1,11 +1,13 @@
 'use strict';
-// G48, optional. Use a local set of nine named PNG samples. No network,
+// G48 and G57, optional. Use a local set of nine named PNG samples. No network,
 // account, game directory or image-generation service is needed to replay.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),{chromium}=require('playwright'),{PNG}=require('pngjs');
 const {generate}=require('./terrain66.cjs'),check=require('./check-export.cjs');
 
-const [source,output,site='WorldBox-Map-Lab']=process.argv.slice(2);
+const [source,output,site='WorldBox-Map-Lab',flag,faithful]=process.argv.slice(2);
+const contour=flag==='--contour';
+assert(!flag||contour&&faithful,'--contour 需提供忠實還原的 G48 目錄');
 assert(source&&output,'node tests/image-samples.cjs <原圖目錄> <新輸出目錄> [網站目錄]');
 const samples=[
   ['coast',8,5,'color'],['coast-north',6,6,'color'],['coast-strait',4,6,'color'],
@@ -37,8 +39,8 @@ fs.mkdirSync(output);
     await p.goto(pathToFileURL(path.resolve(site,'index.html')).href);await wait();
     await p.evaluate(()=>{
       const render=MapLab.view.render;
-      MapLab.view.render=(r,v,mode)=>{
-        const canvas=render(r,v,mode);
+      MapLab.view.render=(...args)=>{
+        const canvas=render(...args);
         window.rendered=canvas.toDataURL();
         return canvas;
       };
@@ -50,6 +52,7 @@ fs.mkdirSync(output);
       const save=(key,bytes)=>fs.writeFileSync(path.join(dir,key),bytes);
       await p.click('#openImage');
       await p.setInputFiles('#imageFile',path.join(source,name+'.png'));await ready();
+      if(contour)await p.selectOption('#imageBuild','contour');
       await p.fill('#imageWidth',String(width));await p.fill('#imageHeight',String(height));
       if(mode==='line')await p.selectOption('#imageMode',mode);
       if(mode==='color')await p.selectOption('#imageIslands','preserve');
@@ -66,9 +69,19 @@ fs.mkdirSync(output);
       const mask=PNG.sync.read(Buffer.from(await p.evaluate(()=>document.getElementById('imageCanvas').toDataURL().split(',')[1]),'base64'));
       await p.click('#applyImage');await wait();
       const bytes=await download('#saveConfig'),snapshot=JSON.parse(bytes);
-      const {selected:v}=generate.restore(snapshot),{w,h,land}=v.terrain;
+      const {result,selected:v}=generate.restore(snapshot),{w,h,land}=v.terrain;
       assert.equal(w,width*64);assert.equal(h,height*64);
-      assert(land.every((bit,i)=>bit===+(v.types[i]>=3)));
+      if(contour){
+        assert(snapshot.settings.contour.water&&!snapshot.settings.contour.release);
+        const old=JSON.parse(fs.readFileSync(path.join(faithful,name,'settings.json')));
+        const {locked,...grid}=old.settings.terrain.layers;
+        assert.equal(locked,grid.land);
+        assert.deepEqual(snapshot.settings.terrain.layers,grid);
+        assert.equal(old.settings.seed,snapshot.settings.seed);
+        assert(land.every((bit,i)=>bit===+(v.types[i]>=3||!!v.wet[i])));
+        assert(v.survey.summary.mountains&&v.survey.summary.soil);
+        assert(v.wet.some(Boolean));
+      }else assert(land.every((bit,i)=>bit===+(v.types[i]>=3)));
       assert(v.t.landTotal>land.length*.08&&v.t.landTotal<land.length*.92,'Inspect '+name);
       const scale=mask.width/w;
       assert(Number.isInteger(scale)&&mask.height===h*scale);
@@ -81,7 +94,8 @@ fs.mkdirSync(output);
       const get=async()=>Buffer.from(await p.evaluate(()=>window.rendered.split(',')[1]),'base64');
       const tiles=await get();
       save('tiles.png',tiles);
-      for(const key of ['land','height','terrain']){
+      const layers=contour?['land','height','flow','rain','relief','biomes','plants','terrain']:['land','height','terrain'];
+      for(const key of layers){
         await p.selectOption('#view',key);
         if(key!=='terrain')save(key+'.png',await get());
       }
@@ -90,9 +104,35 @@ fs.mkdirSync(output);
       assert.deepEqual(PNG.sync.read(tiles).data,PNG.sync.read(files['preview.png']).data);
       save('preview.png',files['preview.png']);
       await p.click('#close');
+      let extra={};
+      if(contour){
+        const {labels,order}=result.divisions,a=order[0];
+        const report=v.survey.inspect(a);
+        await p.click('[data-contour-tab=contourSurvey]');
+        await p.locator('#map').screenshot({path:path.join(dir,'routes.png')});
+        await p.click('[data-contour-tab=contourAdjust]');
+        await p.click('[data-roll=all]');await wait();
+        const rolled=await download('#saveConfig'),next=JSON.parse(rolled),u=generate.restore(next).selected;
+        assert.equal(next.settings.seed,snapshot.settings.seed);
+        assert.equal(next.settings.contour.local[0].key,result.divisions.get(a).key);
+        assert.deepEqual(v.land,u.land);
+        assert.deepEqual(v.data.map,u.data.map);
+        let delta=0;
+        for(let i=0;i<labels.length;i++){
+          const changed=u.data.tiles[i]!==v.data.tiles[i]||u.data.ice.has(i)!==v.data.ice.has(i)||u.data.plants[i]!==v.data.plants[i];
+          if(changed){delta++;assert.equal(labels[i],a,name+' 跨陸塊改動');}
+          if(labels[i]!==a)assert(u.z[i]===v.z[i]&&u.q[i]===v.q[i]&&u.wet[i]===v.wet[i]);
+        }
+        assert(delta>0,name+' 陸塊沒有變化');
+        save('rolled.json',rolled);save('rolled.png',await get());
+        await p.click('#contourChanges');save('changes.png',await get());
+        await p.click('#contourUndo');await wait();
+        assert.deepEqual(JSON.parse(await download('#saveConfig')),snapshot);
+        extra={...v.survey.summary,passes:v.passes.length,road:report.road.steps,ship:report.ship.steps,delta};
+      }
       rows.push({name,width,height,mode,target:mode==='alpha'?null:layer,info,land:v.t.landTotal,
-        cells:w*h,plants:v.data.plantCount,frozen:v.data.ice.size});
-      console.log('G48 PASS',name,info,v.t.landTotal,'/',w*h);
+        cells:w*h,plants:v.data.plantCount,frozen:v.data.ice.size,...extra});
+      console.log(contour?'G57 PASS':'G48 PASS',name,info,v.t.landTotal,'/',w*h,extra.delta||'');
     }
     assert.deepEqual(errors,[]);
     fs.writeFileSync(path.join(output,'results.json'),JSON.stringify(rows,null,2)+'\n');

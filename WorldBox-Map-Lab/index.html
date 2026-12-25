@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="./workshop.css">
 <link rel="stylesheet" href="./image.css">
 <link rel="stylesheet" href="./divisions.css">
+<link rel="stylesheet" href="./contour.css">
 <link rel="icon" href="./island.svg">
 <script defer src="./js/archive.js"></script>
 <script defer src="./js/world.js"></script>
@@ -45,6 +46,10 @@
 <script defer src="./js/spine.js"></script>
 <script defer src="./js/landmasses.js"></script>
 <script defer src="./js/divisions.js"></script>
+<script defer src="./js/contour.js"></script>
+<script defer src="./js/contour-relief.js"></script>
+<script defer src="./js/contour-flow.js"></script>
+<script defer src="./js/contour-survey.js"></script>
 <script defer src="./js/generate.js"></script>
 <script defer src="./js/view.js"></script>
 <script defer src="./js/environment-ui.js"></script>
@@ -57,12 +62,13 @@
 <script defer src="./js/image-ui.js"></script>
 <script defer src="./js/division-view.js"></script>
 <script defer src="./js/division-ui.js"></script>
+<script defer src="./js/contour-ui.js"></script>
 <script defer src="./js/studio.js"></script>
 <script defer src="./js/app.js"></script>
 </head>
 <body>
 <header>
-  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.9.0</small></div>
+  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.10.0</small></div>
   <div class="actions"><span class="offline"><i></i>本機離線</span>
     <button id="openImage"><i data-icon="image"></i>匯入圖片</button>
     <button id="openBatch"><i data-icon="batch"></i>批量生成</button>
@@ -80,6 +86,7 @@
           <option value="relief">地勢著色</option><option value="terrain" selected>遊戲地格</option>
           <optgroup id="divisionViews" label="輪廓分析" hidden disabled>
             <option value="divisions">大陸分區</option><option value="spine">輪廓骨架</option>
+            <option id="contourDiff" value="changes" hidden disabled>上一步差異</option>
           </optgroup>
           <option value="skeleton">大陸骨架</option><option value="outline">半島與海灣</option>
           <option value="shore">岸線細節</option><option value="land">河湖前海陸</option>
@@ -135,8 +142,19 @@
       <button data-tab="adjustments" aria-pressed="false">調整</button>
       <button data-tab="traffic" aria-pressed="false">評分</button>
     </div>
+    <div id="contourTabs" role="group" aria-label="依輪廓生成" hidden>
+      <button data-contour-tab="terrainInfo">分區</button>
+      <button data-contour-tab="contourTerrain">山川</button>
+      <button data-contour-tab="environment">環境</button>
+      <button data-contour-tab="contourAdjust">重算</button>
+      <button data-contour-tab="contourSurvey">測點</button>
+    </div>
     <div id="scrollArea">
       <section id="terrainInfo" hidden>
+        <div id="contourEntry" hidden>
+          <button id="contourStart" class="wide"><i data-icon="layers"></i>依輪廓生成山川</button>
+          <p class="muted" id="contourEntryNote"></p>
+        </div>
         <div class="row">
           <h2><i data-icon="map"></i>大陸分區</h2>
           <button class="link" id="divisionJump">查看分區 <i data-icon="right"></i></button>
@@ -148,12 +166,14 @@
         </div>
         <p id="divisionGuide" class="muted"></p>
         <div id="divisionControls">
-          <div class="row divisionLabel">
-            <label for="massSelect">選取陸塊</label>
-            <button id="massLocate" class="link"><i data-icon="target"></i>定位</button>
+          <div id="massChooser">
+            <div class="row divisionLabel">
+              <label for="massSelect">選取陸塊</label>
+              <button id="massLocate" class="link"><i data-icon="target"></i>定位</button>
+            </div>
+            <select id="massSelect" aria-describedby="massNote"></select>
+            <p id="massNote" class="muted"></p>
           </div>
-          <select id="massSelect" aria-describedby="massNote"></select>
-          <p id="massNote" class="muted"></p>
           <div class="row divisionLabel">
             <label for="divisionCount">分區數量</label>
             <button id="divisionAuto" class="link">恢復自動</button>
@@ -172,6 +192,43 @@
           <div id="terrainSummary"></div>
           <p class="muted">在河湖生成前，按上下左右相連的陸格分組。占全部陸地至少 10% 的陸塊計為主要大陸。每個島嶼至少有一個分區。</p>
         </details>
+      </section>
+      <section id="contourTerrain" hidden>
+        <div class="row"><h2><i data-icon="layers"></i>依輪廓生成</h2><button class="link" id="contourStop">回距岸坡度</button></div>
+        <p class="muted">保留海岸與分區。下方設定套用全圖，可在「重算」調整單塊陸地。</p>
+        <label class="tick"><input type="checkbox" id="contourWater"><span id="contourWaterLabel"></span></label>
+        <p class="muted" id="contourWaterNote"></p>
+        <label for="contourSeed">世界種子</label>
+        <div class="row">
+          <input id="contourSeed" maxlength="64" required spellcheck="false">
+          <button type="button" id="contourDice">換一組</button>
+        </div>
+        <label>山川風格<select id="contourStyle"></select></label>
+        <div id="contourMix" hidden></div>
+        <p id="contourStyleNote" class="muted"></p>
+        <div id="contourHills"></div>
+        <div class="row contourSection"><h2>降雨與河湖</h2><button class="link" id="contourFlowView">查看流量</button></div>
+        <div id="contourRivers"></div>
+      </section>
+      <section id="contourAdjust" hidden>
+        <div class="row"><h2>同種子重算</h2><button class="link" id="contourReset">清除重算</button></div>
+        <div id="contourScope" class="switch" role="group" aria-label="重算範圍">
+          <button data-scope="local">所選陸塊</button><button data-scope="global">整張地圖</button>
+        </div>
+        <div id="adjustMass"></div>
+        <p id="scopeNote" class="muted"></p>
+        <div id="contourRolls"></div>
+        <p id="contourCounts" class="muted"></p>
+        <div id="contourCompare" hidden>
+          <div class="row contourSection"><h2>和上一步比較</h2><button id="contourChanges" class="link">查看差異</button></div>
+          <p id="contourChangeNote" class="muted"></p>
+        </div>
+      </section>
+      <section id="contourSurvey" hidden>
+        <div class="row"><h2>陸路與水路</h2><button id="contourRoutes" class="link">查看測線</button></div>
+        <div id="surveyMass"></div>
+        <div id="surveyDetails"></div>
+        <p class="muted">依成圖格子做四向估算。陸路避開山地、山峰與河湖，水路限通海水域。測點隨地形選取，不會自動打通路線。實際通行仍需遊戲確認。</p>
       </section>
       <section id="geography">
         <div class="row"><h2>地理風格</h2><button class="link" id="jumpScores">比較評分 →</button></div>
@@ -272,7 +329,7 @@
             <label>指定核心<select id="zoneId"></select></label>
             <label class="slider"><span>核心半徑<output id="radiusValue"></output></span><input type="range" min="1" max="128" id="zoneRadius" value="16"></label>
             <button id="addZone" class="wide" aria-pressed="false">在地圖上指定中心</button>
-            <div id="zoneList"></div>
+            <div id="biomeZoneList"></div>
           </div>
           <div id="coverInputs"></div>
           <div class="row"><h2>風向與氣候</h2><button class="link" id="windView">查看降雨</button></div>
@@ -309,8 +366,12 @@
       <div id="traffic" hidden></div>
     </div>
     <div id="studioActions">
+      <div class="row" id="contourTools" hidden>
+        <span>輪廓生成</span><button id="contourUndo" class="link" disabled>復原上一步</button>
+        <button id="contourReturn" class="link">回預設世界</button>
+      </div>
       <p id="warning" role="status" hidden></p>
-      <div class="row"><button id="submitMap" class="primary">生成地圖</button><button id="generatorExport"><i data-icon="download"></i>匯出 ZIP</button></div>
+      <div class="row" id="generateActions"><button id="submitMap" class="primary">生成地圖</button><button id="generatorExport"><i data-icon="download"></i>匯出 ZIP</button></div>
       <div class="row"><button class="link" id="saveConfig">儲存設定</button><button class="link" id="loadConfig">載入設定</button><button class="link" id="distribution">地格分布</button></div>
     </div>
   </aside>
@@ -378,6 +439,14 @@
       </div>
     </div>
     <form id="imageSettings" autocomplete="off">
+      <label for="imageBuild">生成方式</label>
+      <select id="imageBuild" aria-describedby="imageBuildNote">
+        <option value="faithful">忠實還原 · 距岸坡度</option>
+        <option value="contour">依輪廓生成 · 山川與生態</option>
+      </select>
+      <p class="muted" id="imageBuildNote"></p>
+      <label id="imageLockField"><input type="checkbox" id="imageLock" checked>保留全部陸格，不新增河湖</label>
+      <div class="imageDivider"></div>
       <div class="row"><h3>地圖範圍</h3><span id="imageResolution"></span></div>
       <div class="imagePair">
         <label>寬度 · 區塊<input id="imageWidth" type="number" min="2" max="23" required value="6"></label>
@@ -423,9 +492,7 @@
       </div>
       <label id="imageAreaField" class="imageRange" hidden>小洞上限<input type="range" id="imageArea" min="1" max="100" value="4"><output></output></label>
       <p class="muted" id="imageAdvice"></p>
-      <div class="imageDivider"></div>
-      <label id="imageLockField"><input type="checkbox" id="imageLock" checked>忠實保留海陸，不另生成河湖</label>
-      <p class="muted">使用距岸坡度生成地形。生成後可在「大陸分區」調整每塊陸地的區數。儲存設定不含原圖。</p>
+      <p class="muted">生成後可調整每塊陸地的區數。儲存設定不含原圖。</p>
     </form>
   </div>
   <p id="imageError" role="alert" hidden></p>

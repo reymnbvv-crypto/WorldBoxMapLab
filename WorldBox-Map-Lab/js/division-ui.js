@@ -1,5 +1,5 @@
 'use strict';
-MapLab.divisionUI=({setView,locate,clearFocus,notify,job})=>{
+MapLab.divisionUI=({setView,locate,clearFocus,notify,job,onResize,onSelect})=>{
   const $=id=>document.getElementById(id);
   const {name,color,render,draw}=MapLab.divisionView;
   const mass=$('massSelect'),amount=$('divisionCount'),buttons=document.querySelectorAll('[data-division-view]');
@@ -8,14 +8,14 @@ MapLab.divisionUI=({setView,locate,clearFocus,notify,job})=>{
   const analysing=mode=>mode==='divisions'||mode==='spine';
   const set=(id,value)=>{$(id).textContent=value;};
   const pct=(n,d)=>n*100<d*.1?'不到 0.1%':n!==d&&n/d>.999?'超過 99.9%':(100*n/d).toFixed(1)+'%';
-  let plan,selected=0,active=0;
+  let plan,selected=0,active=0,sculpt=false;
   function caption(m){
     return name(m.rank)+' · '+m.kind+' · '+fmt(m.size)+' 格'+(m.custom?' · 指定 '+m.count+' 區':'');
   }
-  function load(next){
-    if(next===plan)return;
-    plan=next;
-    selected=plan?.order[0]||0;active=0;
+  function load(next,focus,generated=false){
+    if(!next&&!plan)return;
+    plan=next;sculpt=generated;
+    selected=plan?.sizes[focus]?focus:plan?.order[0]||0;active=0;
     $('map').removeAttribute('aria-describedby');
     $('divisionViews').disabled=$('divisionViews').hidden=$('divisionDock').hidden=!plan;
     $('sourceReport').open=false;
@@ -47,7 +47,7 @@ MapLab.divisionUI=({setView,locate,clearFocus,notify,job})=>{
     $('divisionMore').disabled=m.count===m.max;
     $('divisionAuto').disabled=!m.custom;
     set('divisionStatus',m.max===1?'這塊陸地只有一格，保留為一區。':
-      (m.custom?'自動建議 '+m.auto+' 區。':'')+'分區隨設定儲存，遊戲地格不變。');
+      (m.custom?'自動建議 '+m.auto+' 區。':'')+(sculpt?'調整區數會重新生成這塊陸地，其他陸塊保持不變。':'分區隨設定儲存，遊戲地格不變。'));
     const rows=$('zoneList');
     rows.replaceChildren();
     m.regions.forEach((r,index)=>{
@@ -108,7 +108,9 @@ MapLab.divisionUI=({setView,locate,clearFocus,notify,job})=>{
   }
   function choose(k,zone=0){
     selected=k;active=zone;
-    update();setView(analysing(layer())?layer():'divisions');
+    update();
+    const mode=sculpt&&onSelect();
+    setView(mode||(analysing(layer())?layer():'divisions'));
   }
   function featureAt(i){
     const m=plan.describe(plan.labels[i]),a=m.axis;
@@ -121,6 +123,11 @@ MapLab.divisionUI=({setView,locate,clearFocus,notify,job})=>{
   function resize(count){
     if(!selected)return;
     const k=selected,source=plan;
+    if(sculpt){
+      const m=plan.get(k);
+      amount.value=m.custom?String(m.count):'auto';
+      return onResize(m,count);
+    }
     const apply=()=>{
       if(source!==plan||k!==selected)return;
       plan.set(k,count);
@@ -144,7 +151,7 @@ MapLab.divisionUI=({setView,locate,clearFocus,notify,job})=>{
     locate(plan.get(selected).regions[0].center);
   };
   return {
-    load,sync,analysing,
+    load,sync,analysing,get selected(){return selected;},
     marker(i){
       if(!plan||!selected||plan.labels[i]!==selected)return 0;
       if(layer()==='spine'&&featureAt(i))return 21;

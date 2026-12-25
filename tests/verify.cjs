@@ -33,6 +33,11 @@ function target(file,ref){
   }
 }
 for(const m of index.matchAll(/(?:src|href)="([^"]+)"/g))target(root+'/index.html',m[1]);
+const ids=new Set();
+for(const [,id] of index.matchAll(/\sid="([^"]+)"/g)){
+  assert(!ids.has(id),'duplicate element id '+id);
+  ids.add(id);
+}
 let links=0;
 for(const file of ['README.md','AGENTS.md','PLAN.md','TECHNICAL.md']){
   for(const m of read(file).matchAll(/\[[^\]]+\]\(([^)]+)\)/g)){

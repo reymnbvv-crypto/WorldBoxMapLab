@@ -31,10 +31,14 @@ MapLab.environmentUI=({update,modal,notify,setView,current,redraw})=>{
     if(e.mode==='natural')cancel();
     $('editWeights').textContent=e.mode==='ratio'?'設定比例':'選擇群系';
     const hints={natural:'按氣候與地勢分布。',ratio:'權重會換算成土壤比例。核心優先，超額會列入報告。',custom:'點地圖放置核心，周圍按氣候過渡。重疊處以較新的核心為準。'};
+    if(current()?.survey){
+      hints.ratio='各陸塊依土壤格數分別取整，核心只影響所在陸塊。';
+      hints.custom='在土壤上點選核心，影響範圍限同一陸塊。重疊處以較新的核心為準。';
+    }
     $('ecoModeHint').textContent='已啟用 '+weights.filter(n=>n>0).length+' 種。'+hints[e.mode];
     $('radiusValue').value=$('zoneRadius').value+' 格';
-    $('zoneList').innerHTML=zones.map(({id,x,y,r},j)=>'<div class="row"><span>'+list[id].label+' ('+x+', '+y+') · '+r+' 格</span><button class="link" data-remove="'+j+'">移除</button></div>').join('');
-    $('zoneList').querySelectorAll('button').forEach(btn=>btn.onclick=()=>{zones.splice(+btn.dataset.remove,1);changed();});
+    $('biomeZoneList').innerHTML=zones.map(({id,x,y,r},j)=>'<div class="row"><span>'+list[id].label+' ('+x+', '+y+') · '+r+' 格</span><button class="link" data-remove="'+j+'">移除</button></div>').join('');
+    $('biomeZoneList').querySelectorAll('button').forEach(btn=>btn.onclick=()=>{zones.splice(+btn.dataset.remove,1);changed();});
     seedNames.forEach(key=>$(key).title='子種子 '+seeds[key]);
   }
   function changed(){sync();update();redraw();}

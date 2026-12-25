@@ -23,7 +23,7 @@
 #geology h2:not(:first-child),#traffic h3{border-top:1px solid var(--line);padding-top:14px;margin-top:17px}
 .reroll{color:var(--muted);font-size:12px}
 #studioActions{padding:14px 20px 10px;background:#131d28;border-top:1px solid var(--line)}
-#studioActions .row:first-of-type button{flex:1;min-height:42px}
+#generateActions button{flex:1;min-height:42px}
 #studioActions .row+.row{margin-top:8px}
 #studioActions .link{font-weight:500;color:#b6cbdc}
 #studioActions .link:hover{color:var(--accent)}

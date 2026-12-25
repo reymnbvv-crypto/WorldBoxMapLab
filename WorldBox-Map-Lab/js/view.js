@@ -8,6 +8,7 @@ MapLab.view=(()=>{
     rain:'少雨 <span class="rainKey"></span> 多雨',temperature:'寒冷 <span class="heatKey"></span> 炎熱',
     humidity:'乾燥 <span class="rainKey"></span> 濕潤',biomes:'低土與高土合併著色 · 點格查看群系',
     plants:'<i>亮綠為植被</i>　白色為凍結山地與山峰',
+    changes:'<b>金色為地格改變</b>　<i>藍色為僅植被或冰雪改變</i>',
     routes:'<b>金線 A–B 陸路</b>　<i>藍線 C–D 水路</i><br>薄荷綠為可通海的候選岸格，紅圈為阻礙',diff:'<b>金色為與原始地形相異的地格</b>'};
   const landRamp=[[0,[243,216,153]],[.06,[194,200,133]],[.14,[143,182,111]],[.25,[98,154,99]],
     [.39,[60,120,88]],[.51,[111,134,98]],[.68,[162,148,117]],[.87,[146,139,128]],[1.05,[217,220,207]],[1.27,[251,252,242]]];
@@ -32,7 +33,7 @@ MapLab.view=(()=>{
     const hex=MapLab.palette.info(tile).color;
     return [1,3,5].map(j=>parseInt(hex.slice(j,j+2),16));
   }));
-  function render(result,v,mode){
+  function render(result,v,mode,changes){
     if(mode==='terrain')return MapLab.palette.render(v.data);
     const {b}=result,{w,h,s}=b,{z,types,t,land,wet}=v;
     const canvas=typeof document==='undefined'?new OffscreenCanvas(w,h):document.createElement('canvas');canvas.width=w;canvas.height=h;
@@ -58,6 +59,8 @@ MapLab.view=(()=>{
       }else if(mode==='flow'){
         const q=Math.min(1,Math.log2(1+v.q[i])/10);
         color=wet[i]?[98,244,248]:!land[i]?[17,49,79]:[46+q*42,78+q*104,83+q*153];
+      }else if(mode==='changes'){
+        color=changes[i]===1?[255,189,92]:changes[i]===2?[113,223,255]:types[i]>2?[69,93,83]:[22,52,78];
       }else if(mode==='diff'){
         color=types[i]!==result.list[0].types[i]?[255,189,92]:types[i]>2?[79,110,98]:[25,66,94];
       }else if(mode==='height'){
@@ -87,7 +90,7 @@ MapLab.view=(()=>{
     }
     ctx.putImageData(img,0,0);return canvas;
   }
-  function overlay(ctx,v,x,y,s){
+  function overlay(ctx,v,x,y,s,inset=false){
     const {w,h}=v.data;
     const pixel=i=>[x+(i%w+.5)*s,y+(h-.5-Math.floor(i/w))*s];
     ctx.save();ctx.beginPath();ctx.rect(x,y,w*s,h*s);ctx.clip();
@@ -100,9 +103,24 @@ MapLab.view=(()=>{
       ctx.strokeStyle='#122b40cc';ctx.lineWidth=5;ctx.stroke();
       ctx.strokeStyle=colors[j];ctx.lineWidth=2.5;ctx.stroke();
     }
+    const placed=[];
     for(const [j,i] of v.points.entries()){
-      if(j>=2&&v.t.ship.unavailable)continue;
-      const [a,b]=pixel(i);
+      if(i==null||i<0||j>=2&&v.t.ship.unavailable)continue;
+      let [a,b]=pixel(i);
+      if(inset){
+        // 圖框與離島上的測點可能貼邊或重疊。只移動字母，以引線標回原格。
+        const pad=Math.min(12,w*s/2,h*s/2);
+        for(const [dx,dy] of [[0,0],[24,0],[-24,0],[0,24],[0,-24],[24,24],[-24,-24],[24,-24],[-24,24]]){
+          const u=clamp(a+dx,x+pad,x+w*s-pad),t=clamp(b+dy,y+pad,y+h*s-pad);
+          if(placed.some(([p,q])=>(p-u)**2+(q-t)**2<22**2))continue;
+          if(a!==u||b!==t){
+            ctx.strokeStyle=colors[j>>1];ctx.lineWidth=2;
+            ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(u,t);ctx.stroke();
+          }
+          a=u;b=t;break;
+        }
+        placed.push([a,b]);
+      }
       ctx.fillStyle='#132331';ctx.beginPath();ctx.arc(a,b,10,0,Math.PI*2);ctx.fill();
       ctx.fillStyle=ctx.strokeStyle=colors[j>>1];ctx.lineWidth=1.6;ctx.stroke();
       ctx.font='bold 12px Segoe UI';ctx.textAlign='center';ctx.textBaseline='middle';
