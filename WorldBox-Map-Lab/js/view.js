@@ -37,7 +37,8 @@ MapLab.view=(()=>{
     const {b}=result,{w,h,s}=b,{z,types,t,land,wet}=v;
     const canvas=typeof document==='undefined'?new OffscreenCanvas(w,h):document.createElement('canvas');canvas.width=w;canvas.height=h;
     const ctx=canvas.getContext('2d'),img=ctx.createImageData(w,h);
-    const depth=mode==='relief'?coastDistance(land.map(a=>1-a),w,h):null;
+    const metres=v.terrain?.depth;
+    const depth=mode==='relief'&&!metres?coastDistance(land.map(a=>1-a),w,h):null;
     const mask={skeleton:b.skeleton,outline:b.outline,shore:result.shore,land}[mode];
     for(let y=h-1,k=0;y>=0;y--)for(let x=0;x<w;x++){
       const i=y*w+x;let color,shade=1;
@@ -63,12 +64,15 @@ MapLab.view=(()=>{
         const p=Math.min(1,z[i]/10600);
         color=!land[i]?[24,56,83]:[53+p*202,112+p*131,101+p*91];
       }else if(!land[i]){
-        const depthIndex=Math.round(1000*(depth[i]+.22*Math.min(depth[i],s*.04)*noise(134,x*21/s,y*21/s))/s);
+        const depthIndex=metres?Math.round(Math.sqrt(metres[i])*1.6):
+          Math.round(1000*(depth[i]+.22*Math.min(depth[i],s*.04)*noise(134,x*21/s,y*21/s))/s);
         color=ocean[Math.min(1600,depthIndex)];
         shade=1+noise(16,x/32,y/32)*.026;
       }else if(wet[i])color=wet[i]===2?[55,153,181]:[62,178,210];
       else{
-        const slope=(z[i-1]-z[i+1]+z[i+w]-z[i-w])/4900;
+        // No elevation samples across the row seam or outside a clipped edge.
+        const slope=((x?z[i-1]:z[i])-(x+1<w?z[i+1]:z[i])+
+          (y+1<h?z[i+w]:z[i])-(y?z[i-w]:z[i]))/4900;
         shade=1+clamp(slope,-.36,.32)+.034*noise(22,x*.57,y*.57);
         color=ground[types[i]===3?0:clamp(Math.round(z[i]/10),65,1600)];
         if(v.area&&v.area.field[i]!==255){

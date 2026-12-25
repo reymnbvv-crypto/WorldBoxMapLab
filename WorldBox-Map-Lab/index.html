@@ -39,6 +39,7 @@
 <script defer src="./js/geography.js"></script>
 <script defer src="./js/probes.js"></script>
 <script defer src="./js/adjust.js"></script>
+<script defer src="./js/terrain.js"></script>
 <script defer src="./js/generate.js"></script>
 <script defer src="./js/view.js"></script>
 <script defer src="./js/environment-ui.js"></script>
@@ -50,7 +51,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.7.0</small></div>
+  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.7.1</small></div>
   <div class="actions"><span class="offline"><i></i>本機離線</span>
     <button id="openBatch"><i data-icon="batch"></i>批量生成</button>
     <button id="guide" class="plain" title="使用說明" aria-label="使用說明"><i data-icon="help"></i><span>使用說明</span></button>
@@ -112,6 +113,12 @@
       <button data-tab="traffic" aria-pressed="false">評分</button>
     </div>
     <div id="scrollArea">
+      <section id="terrainInfo" hidden>
+        <h2>外部地形</h2>
+        <p class="muted">這份設定固定了海陸輪廓。可切換地圖上方的圖層，檢查河湖生成前的海陸、連續高度及遊戲地格。</p>
+        <div id="terrainSummary"></div>
+        <p class="muted">目前只提供原貌預覽與匯出。儲存設定會保留來源圖層，匯出 ZIP 則保存遊戲地格。</p>
+      </section>
       <section id="geography">
         <div class="row"><h2>地理風格</h2><button class="link" id="jumpScores">比較評分 →</button></div>
         <div id="styleCards"></div>

@@ -6,7 +6,23 @@ MapLab.generate=(()=>{
   const modern=c=>regional(c)||(MapLab.littoral&&c.version===MapLab.littoral.version);
   const defaults=MapLab.styles?{...previous,version:MapLab.atlas?.version||MapLab.littoral?.version||MapLab.styles.version,
     style:MapLab.styles.defaults,bay:'none',...(MapLab.atlas?.defaults||{}),...(MapLab.insular?.defaults||{})}:previous;
+  // Keep source snapshots independent of the random layout form and its defaults.
+  function sourceSettings(input){
+    const {version,seed,width,height,rainSeed,density,riverWidth,terrain}=input;
+    if(version!=='0.6.11')throw Error('外部地形設定須搭配 v0.6.11 地形版本。');
+    if(input.adjust!==undefined||(input.lock??'free')!=='free'||input.strict||
+      input.style?.sea||input.style?.plain||input.style?.basin||
+      (input.boundary??'auto')!=='auto'||(input.islandCount??-1)!==-1)
+      throw Error('外部地形僅支援原貌，無法套用局部調整或構圖必要條件。');
+    const common={seed,width,height,rainSeed,density,riverWidth};
+    core.config({...core.defaults,...common});
+    if(terrain?.w!==width*64||terrain?.h!==height*64)throw Error('外部地形尺寸與世界設定不符。');
+    const {latitude}=MapLab.insular.settings({latitude:input.latitude});
+    const environment=MapLab.biomes.validate(input.environment,terrain.w,terrain.h);
+    return {version,...common,latitude,environment,terrain};
+  }
   function settings(input){
+    if(input.terrain!==undefined)return sourceSettings(input);
     const latest=MapLab.styles&&(modern(input)||input.version===MapLab.styles.version);
     if(input.adjust!==undefined&&input.version!=='0.6.11')throw Error('此版本無法重現局部重算設定。');
     if(!latest&&(!MapLab.biomes||input.version!==MapLab.biomes.version))return core.config(input);
@@ -17,7 +33,8 @@ MapLab.generate=(()=>{
     if(input.adjust!==undefined)result.adjust=MapLab.adjust.validate(result,input.adjust);
     return result;
   }
-  const stages=c=>c.environment?{...core.revisions,...MapLab.biomes.revisions,...(c.adjust?{adjust:1}:{}),...(c.style?{profile:1,regions:1,scoring:1}:{}),
+  const stages=c=>c.terrain?{terrain:MapLab.terrain.version,rain:core.revisions.rain,latitude:1,...MapLab.biomes.revisions}:
+    c.environment?{...core.revisions,...MapLab.biomes.revisions,...(c.adjust?{adjust:1}:{}),...(c.style?{profile:1,regions:1,scoring:1}:{}),
     ...(regional(c)?MapLab.atlas.stages(c.version):modern(c)?{shoreline:1,ridges:1,drainage:1,form:1}:{})}:core.revisions;
   const worldName=(c,id)=>'WB-'+c.width+'x'+c.height+'-'+core.seed(c,'layout').toString(36)+'-'+
     (c.style?(c.style.mix.filter(Boolean).length>1?'mix':'')+MapLab.styles.ids[MapLab.styles.lead(c.style)]+'-':'')+id+(regional(c)?'-r'+c.version.slice(2).replace('.',''):modern(c)?'-r65':'');
@@ -32,16 +49,18 @@ MapLab.generate=(()=>{
     }
     return {...world.measure(w,h,[...ids.keys()],tiles),ice:new Set(),generated:true,version:17,name};
   }
-  function mapTiles(c,b,v,z,inland,wet){
-    const {w,h,s}=b,{land,protect}=v;
+  function mapTiles(c,b,protect,{land,z,depth},inland,wet){
+    const {w,h,s}=b;
     const bands=b.modern?MapLab.littoral.bands(c,b,land,inland,z):null;
-    const offshore=bands?null:core.distance(land.map(t=>1-t),w,h);
+    const offshore=bands||depth?null:core.distance(land.map(t=>1-t),w,h);
     const types=new Uint8Array(land.length),before=types.slice(),walk=types.slice(),water=types.slice();
     for(let i=0;i<land.length;i++){
       const e=z[i];
       const sand=bands?bands[i]===3:inland[i]<=Math.max(1,s*.005)&&e<900;
-      const type=!land[i]?(bands?bands[i]:offshore[i]>s*.044?0:offshore[i]>s*.016?1:2):
-        e>10300?8:e>7100?7:e>4650?6:sand?3:e>2440?5:4;
+      let type;
+      if(land[i])type=e>10300?8:e>7100?7:e>4650?6:sand?3:e>2440?5:4;
+      else if(depth)type=depth[i]>2000?0:depth[i]>200?1:2;
+      else type=bands?bands[i]:offshore[i]>s*.044?0:offshore[i]>s*.016?1:2;
       types[i]=wet[i]?2:type;
       before[i]=+(type>=3&&type<7);
       walk[i]=+(before[i]&&!wet[i]);water[i]=+(types[i]<=2);
@@ -66,32 +85,51 @@ MapLab.generate=(()=>{
       for(const i of f.body)land[i]=1;
     }
     const {z,inland}=relief.heights(b,model,v);
+    return populate(c,b,v,{surface:{w,h,land,z},inland},rain,model);
+  }
+  // Both sources enter here at the pre-drainage surface. Only a procedural
+  // model may erode the height field or rely on generated region plans.
+  function populate(c,b,v,{surface,inland},rain,model){
+    const {w,h,land,z,locked}=surface;
     if(c.environment)rain=MapLab.climate.precipitation(b,land,z,rain,c.environment);
-    const flow=b.modern?MapLab.drainage.route(c,b,v,z,rain,model.runoff):hydro.drain(land,w,h,z,rain,model.runoff);
+    const flow=b.modern?MapLab.drainage.route(c,b,v,z,rain,model.runoff):hydro.drain(land,w,h,z,rain,model?.runoff,!!c.terrain);
     const lakeDepth=b.atlas?MapLab.drainage.lakeDepth(b,z,flow,c.adjust?.riverSeed):440;
     const threshold=hydro.threshold(c,b)*(b.atlas?MapLab.drainage.riverScale(b,z,flow,lakeDepth):1);
-    const {water:wet,suppressed,omitted}=hydro.rivers(b,v,z,flow,threshold,c.riverWidth,lakeDepth);
+    const {water:wet,suppressed,omitted}=hydro.rivers(b,locked?{land,protect:locked}:v,z,flow,threshold,c.riverWidth,lakeDepth);
     if(b.atlas)flow.omitted=omitted;
     if(b.modern)for(const i of flow.sequence)if(wet[i]&&flow.filled[i]-z[i]>lakeDepth)wet[i]=2;
-    const {types,before,walk,water}=mapTiles(c,b,v,z,inland,wet);
-    const result={...v,types,before,walk,water,z,q:Float32Array.from(flow.q),wet,suppressed,threshold,rain,lakeDepth};
+    const {types,before,walk,water}=mapTiles(c,b,v.protect,surface,inland,wet);
+    const result={...v,terrain:surface,types,before,walk,water,z,q:Float32Array.from(flow.q),wet,suppressed,threshold,rain,lakeDepth};
     if(c.style)result.drain=MapLab.strategy.drainage(b,result,flow,wet,model);
     if(b.modern)result.form=MapLab.morphology.measure(b,result,flow);
     return result;
   }
+  function external(c){
+    const resolved=MapLab.terrain.resolve(c.terrain),{w,h,land}=resolved.surface;
+    // Copy only validated keys. Encoded strings are immutable, the input object isn't.
+    c.terrain={...c.terrain,layers:{...c.terrain.layers}};
+    const b={w,h,s:Math.min(w,h),stages:stages(c)};
+    const v={id:'natural',land,protect:new Uint8Array(w*h)};
+    const map=populate(c,b,v,resolved,hydro.rainfall(c,b));
+    const pick=measure(c,b,map,null);
+    return {c,b,shore:land,list:[pick],pick};
+  }
   function measure(c,b,v,points,maps){
-    const {land,types,before,walk,water,wet,q,id}=v,{w,h}=b,[a,d]=points;
-    const t=routes.diagnose(w,h,land,walk,water,points,b.atlas?b:null);
+    const {land,types,before,walk,water,wet,q,id}=v,{w,h}=b;
+    const t=routes.diagnose(w,h,land,walk,water,points,b.atlas||c.terrain?b:null);
+    const name=worldName(c,c.terrain?'terrain':id);
+    // Automatic latitude uses the real source area, never the random layout slider.
+    const climate=c.terrain?{...c,land:100*t.landTotal/land.length}:c;
+    const env=c.environment?MapLab.ecology.build(climate,b,v,codes,name):{data:encodeTiles(w,h,types,name)};
+    const ratio=1-env.data.water/types.length;
+    if(c.terrain)return {...v,t,ratio,...env,reasons:[],score:null};
+    const [a,d]=points;
     if(b.stages?.traffic>=3)MapLab.probes.ship(c,b,maps,points,v,t);
     if(b.atlas)MapLab.geography.inspect(c,b,v,t);
     const pre=routes.path(before,w,a,d);
     const cut=!t.road.cells.length&&pre&&!(b.stages?.traffic>=3&&t.road.invalid)?routes.firstCut(before,wet,q,w,a,d):-1;
     const reasons=constraints(c,v,t);
     if(b.atlas)reasons.push(...t.violations);
-    const name=worldName(c,id);
-    const env=c.environment?MapLab.ecology.build(c,b,v,codes,name):{data:encodeTiles(w,h,types,name)};
-    const {data}=env;
-    const ratio=1-data.water/types.length;
     const delta=Math.abs(t.counts[1]-c.count);
     const score=routes.score(t,c.mode)-delta*14-Math.abs(ratio*100-c.land)*.45;
     return {...v,points,t,cut,pre,score,reasons,...env,ratio};
@@ -144,6 +182,10 @@ MapLab.generate=(()=>{
   }
   function run(input,cache){
     const c=settings(input);
+    // An imported surface has no procedural layout, shared gate or variants.
+    // Neither source may reuse another source's cached world.
+    if(c.terrain)return external(c);
+    if(cache?.c.terrain)cache=null;
     // Reranking must not redraw a single tile or change the user's selection.
     if(c.style&&cache?.c.style){
       const terrain=({mode,style,...rest})=>JSON.stringify([rest,{...style,weights:null}]);
@@ -215,10 +257,15 @@ MapLab.generate=(()=>{
     return {key,c,b,shore,model,rain,list,pick};
   }
   function snapshot(result,selected){
-    return {settings:result.c,stages:stages(result.c),variant:selected.id};
+    const c=result.c;
+    return {settings:c.terrain?structuredClone(c):c,stages:stages(c),variant:selected.id};
   }
   function restore(json,cache){
-    if(!json||!json.settings||!Object.hasOwn(names,json.variant)||!Object.entries(stages(json.settings)).every(([k,v])=>json.stages?.[k]===v))
+    if(!json?.settings||!json.stages||!Object.hasOwn(names,json.variant))throw Error('設定檔缺少方案或階段版本。');
+    const expected=stages(json.settings),hasTerrain=json.settings.terrain!==undefined;
+    if(hasTerrain!==Object.hasOwn(json.stages,'terrain')||
+      (hasTerrain&&(json.variant!=='natural'||Object.keys(json.stages).length!==Object.keys(expected).length))||
+      !Object.entries(expected).every(([k,v])=>json.stages[k]===v))
       throw Error('設定檔缺少方案或階段版本不相容。');
     const result=run(json.settings,cache);
     return {result,selected:result.list.find(v=>v.id===json.variant)};

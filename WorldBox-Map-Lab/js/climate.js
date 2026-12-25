@@ -30,7 +30,7 @@ MapLab.climate=(()=>{
           next[j]=incoming+(1-incoming)*Math.min(.8,28/s);
           continue;
         }
-        const prev=step?z[i+(reverse?stride:-stride)]:b.atlas?z[i]:0;
+        const prev=step?z[i+(reverse?stride:-stride)]:b.atlas||b.stages?.terrain?z[i]:0;
         const rise=Math.max(0,z[i]-prev)/10000;
         const lift=e.shadow/100*rise*3.5;
         const baseline=1.05/s*clamp(.54+.52*variation[i],.42,1.8);

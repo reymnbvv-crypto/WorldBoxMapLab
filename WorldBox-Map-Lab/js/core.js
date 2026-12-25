@@ -9,6 +9,13 @@ MapLab.core=(()=>{
     detail:[0,100],coastSeed:[0,9999999],ridgeSeed:[0,9999999],rainSeed:[0,9999999],relief:[0,100],
     passes:[0,5],density:[0,100],riverWidth:[1,5],focus:[1,5],depth:[0,100],bridge:[1,15],channel:[1,15]};
   const options={distribution:['even','primary'],lock:['free','land','water','split'],mode:['balance','land','water','natural'],bay:['double','inner','none']};
+  function checkSize(width,height){
+    for(const [key,n] of [['width',width],['height',height]]){
+      const [lo,hi]=ranges[key];
+      if(!Number.isInteger(n)||n<lo||n>hi)throw Error('地圖尺寸無效，每邊須為 2 至 23 區塊。');
+    }
+    if(width*height>299)throw Error('本版一次最多生成 299 區塊，例如 23 × 13。');
+  }
   function config(input,regional=false){
     const c={};
     for(const k of Object.keys(defaults)){
@@ -20,7 +27,7 @@ MapLab.core=(()=>{
     }
     if(c.version!==version)throw Error('不支援此演算法版本，請使用 '+version+' 的設定。');
     if(!c.seed.trim()||c.seed.length>64)throw Error('請輸入 1 至 64 字的種子。');
-    if(c.width*c.height>299)throw Error('本版一次最多生成 299 區塊，例如 23 × 13。');
+    checkSize(c.width,c.height);
     if(c.focus>regions(regional?{...c,version:input.version,style:input.style,atlas:true}:c))throw Error('指定的區域超出骨架數量。');
     return c;
   }
@@ -92,5 +99,5 @@ MapLab.core=(()=>{
     }
     return d;
   }
-  return {version,revisions,defaults,config,regions,clamp,seed,random,noise,distance,coastDistance,groups};
+  return {version,revisions,defaults,config,checkSize,regions,clamp,seed,random,noise,distance,coastDistance,groups};
 })();

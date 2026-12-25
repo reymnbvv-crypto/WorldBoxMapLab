@@ -69,17 +69,20 @@ MapLab.routes=(()=>{
     return {ports,count,coverage:fraction(tail,total)};
   }
   function diagnose(w,h,land,walk,water,points,boundary){
-    const [a,b,n,s]=points,g=groups(land,w,h),l=groups(walk,w,h),m=groups(water,w,h);
+    const g=groups(land,w,h),l=groups(walk,w,h),m=groups(water,w,h);
     const oceans=boundary&&MapLab.geography.oceans(boundary,land,water,m);
     const sea=oceans?oceans.sea:water.map((v,i)=>+(v&&m.labels[i]===m.labels[0]));
     const port=harbors(w,h,walk,sea);
-    const road=route(walk,w,a,b),ship=route(water,w,n,s);
     const shares=g.sizes.slice(1).sort((x,y)=>y-x).slice(0,5).map(t=>t/g.total);
-    return {road,ship,shares,counts:g.counts,islands:g.sizes.length-1-g.counts[1],landTotal:g.total,
-      separated:!!(land[a]&&land[b]&&g.labels[a]!==g.labels[b]),
+    const stats={shares,counts:g.counts,islands:g.sizes.length-1-g.counts[1],landTotal:g.total,
       reach:fraction(l.max,l.total),open:fraction(oceans?oceans.total:m.sizes[m.labels[0]],m.total),
-      ...(oceans?{oceanCount:oceans.count}:{}),
-      banks:[l.sizes[l.labels[a]],l.sizes[l.labels[b]]],port,sea};
+      ...(oceans?{oceanCount:oceans.count}:{}),port,sea};
+    // An externally supplied coast has no planner-defined road or ship endpoints.
+    if(!points)return stats;
+    const [a,b,n,s]=points;
+    return {...stats,road:route(walk,w,a,b),ship:route(water,w,n,s),
+      separated:!!(land[a]&&land[b]&&g.labels[a]!==g.labels[b]),
+      banks:[l.sizes[l.labels[a]],l.sizes[l.labels[b]]]};
   }
   // Add visible river cells in descending Q, tie by index. Find first loss of an existing route.
   function firstCut(base,water,q,w,a,b){

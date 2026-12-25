@@ -200,9 +200,23 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
     });
     $('traffic').querySelectorAll('[data-focus]').forEach(btn=>btn.onclick=()=>{setView('routes');locate(+btn.dataset.focus);});
   }
+  function showSource(){
+    const {layers}=result.c.terrain,{t,data}=v;
+    const height=layers.z?'指定高度':layers.minZ?'距岸坡度與高度區間':'距岸坡度';
+    $('terrainSummary').innerHTML=line('地圖尺寸',data.w+' × '+data.h+' 格')+
+      line('來源陸地',count(t.landTotal)+' 格')+line('成圖陸地率',pct(v.ratio))+
+      line('高度來源',height)+line('水深來源',layers.depth?'指定水深':'距岸距離')+
+      line('最大可達陸地',pct(t.reach))+line('通外海水域',pct(t.open))+
+      line('植被',count(data.plantCount)+' 株')+line('凍結',count(data.ice.size)+' 格');
+    $('variants').hidden=true;
+    $('variants').replaceChildren();
+    $('warning').hidden=true;
+    $('submitMap').textContent='回預設世界';
+    $('saveConfig').disabled=$('generatorExport').disabled=dirty=false;
+  }
   function display(reset=false){
     const {list,pick,c}=result;
-    $('variants').innerHTML=list.map((m,i)=>'<button data-index="'+i+'" aria-pressed="'+(v===m)+'">'+
+    if(!c.terrain)$('variants').innerHTML=list.map((m,i)=>'<button data-index="'+i+'" aria-pressed="'+(v===m)+'">'+
       '<span>'+generate.names[m.id]+(m.reasons.length?'<em>不符</em>':pick===m?'<em>'+(c.mode==='natural'?'採用':'建議')+'</em>':
         m.identical?'<em class="same">'+(m.id==='channel'&&m.analysis.sea?.valid?'原貌已通航':'同原貌')+'</em>':'')+'</span>'+
       '<small>'+(m.analysis&&m.score!=null&&!m.reasons.length?'<b>'+m.score.toFixed(1)+'</b> · ':'')+'陸 '+steps(m.t.road)+'　水 '+steps(m.t.ship)+'</small></button>').join('');
@@ -211,17 +225,32 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
     $('regionView').disabled=!v.analysis;
     if(!v.analysis&&$('view').value==='regions')$('view').value='routes';
     if(!v.climate&&$('ecoViews').contains($('view').selectedOptions[0]))$('view').value='relief';
-    show(v.data,reset);environment.stats(v);geography.stats(result);
-    if($('showCores'))$('showCores').onclick=()=>setView('skeleton');
+    show(v.data,reset);
     $('title').textContent=c.seed;$('title').title=c.seed+' · '+generate.names[v.id];
     $('badge').textContent=v.data.w+' × '+v.data.h;
     $('mapHint').textContent='陸地 '+pct(v.ratio)+'　·　主要大陸 '+v.t.counts[1]+' 塊　·　'+count(v.data.tiles.length)+' 格';
+    if(c.terrain)return showSource();
+    environment.stats(v);geography.stats(result);
+    if($('showCores'))$('showCores').onclick=()=>setView('skeleton');
     traffic();update();
   }
   function accept(r,sel){
-    const reset=!result||result.b.w!==r.b.w||result.b.h!==r.b.h||result.c.seed!==r.c.seed;
+    const source=!!r.c.terrain,change=source!==!!result?.c.terrain;
+    const reset=change||!result||result.b.w!==r.b.w||result.b.h!==r.b.h||result.c.seed!==r.c.seed;
     adjustments.reset();
-    result=r;v=sel||r.pick;populate(r.c);display(reset);
+    result=r;v=sel||r.pick;
+    // Phase 0 only replays the source. Never rebuild it from the random-world form.
+    if(change){
+      environment.cancel();
+      $('tabs').hidden=$(tab).hidden=$('openBatch').disabled=source;
+      $('terrainInfo').hidden=!source;
+      $('scrollArea').scrollTop=0;
+      for(const option of $('view').options)
+        if(['skeleton','outline','shore','routes','diff'].includes(option.value))option.disabled=source;
+    }
+    if(source||change)$('view').value='terrain';
+    if(!source)populate(r.c);
+    display(reset);
   }
   $('dice').onclick=()=>{fields.seed.value='島嶼 '+dice();update();};
   $('resetConfig').onclick=()=>{populate(generate.defaults);redraw();notify('已填入預設值');};
@@ -234,6 +263,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
   });
   document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>setTab(btn.dataset.tab));
   $('submitMap').onclick=()=>{
+    if(result.c.terrain)return job('正在重建預設世界…',()=>accept(generate.run(generate.defaults)));
     const fresh=!dirty;
     for(const f of forms)if(!f.checkValidity()){setTab(f.id);f.reportValidity();return;}
     const input=read();
@@ -257,8 +287,10 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
   $('configFile').onchange=()=>{
     const f=$('configFile').files[0];$('configFile').value='';if(!f)return;
     job('正在重建指定版本與方案…',async()=>{
-      if(f.size>65536)throw Error('設定檔超出 64 KB。');
-      const r=generate.restore(JSON.parse(await f.text()),result);
+      if(f.size>MapLab.terrain.fileLimit)throw Error('地形設定檔超出 24 MiB。');
+      const json=JSON.parse(await f.text());
+      if(f.size>65536&&!json?.settings?.terrain)throw Error('一般設定檔超出 64 KiB。');
+      const r=generate.restore(json,result);
       accept(r.result,r.selected);notify('已還原設定與選定方案');
     });
   };
@@ -268,6 +300,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
   $('distribution').onclick=()=>$('all').click();
   function detail(i){
     const key=$('view').value;
+    if(key==='relief'&&v.terrain?.depth&&!v.land[i])return '水深 '+count(v.terrain.depth[i])+' 公尺';
     const mask={skeleton:result.b.skeleton,outline:result.b.outline,shore:result.shore,land:v.land}[key];
     if(mask)return mask[i]?'陸地':'水域';
     if(key==='height')return '高度 '+(v.z[i]/10000).toFixed(3);

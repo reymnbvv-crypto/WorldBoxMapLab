@@ -39,8 +39,9 @@
 #variants em{font-style:normal;font-size:11px;color:var(--accent);padding:0 6px;border:1px solid #40746b;border-radius:4px}
 #traffic .advice,#traffic .loss{font-size:13px;background:#193533;color:#afe4d5;border-radius:8px;margin-top:12px;padding:11px 13px;line-height:1.7}
 #traffic .loss{background:#392e2a;color:#ffcf98}
-#traffic .line{font-variant-numeric:tabular-nums;font-size:13px;margin:9px 0;color:#b2c5d4}
-#traffic .line b{font-weight:500;color:#f1f6fc}
+#terrainSummary{padding-block:10px;margin-block:15px;border-block:1px solid var(--line)}
+#traffic .line,#terrainSummary .line{font-variant-numeric:tabular-nums;font-size:13px;margin:9px 0;color:#b2c5d4}
+#traffic .line b,#terrainSummary .line b{font-weight:500;color:#f1f6fc}
 #traffic .link{font-weight:400}
 #compareGenerated{margin-top:12px}
 #settings p:last-child{line-height:1.4}
