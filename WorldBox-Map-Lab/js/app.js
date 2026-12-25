@@ -1,0 +1,427 @@
+'use strict';
+(()=>{
+ const $=id=>document.getElementById(id);
+ const {world:codec,archive,palette}=MapLab;
+ const paths={
+  folder:'M3 7V5q0-1 1-1h6l3 3h7q1 0 1 1v2M2 10h20l-2 10H4z',
+  help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3q-1 0-1 2M12 17h.01',
+  map:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17',
+  layers:'M12 2 1 8l11 6 11-6zM2 12l10 6 10-6M2 16l10 6 10-6',
+  box:'M12 2 2 7v11l10 5 10-5V7zM2 7l10 5 10-5M12 12v11M7 5l10 5',
+  grid:'M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18',
+  expand:'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+  plus:'M5 12h14M12 5v14',minus:'M5 12h14',fit:'M4 4h16v16H4zM8 8h8v8H8z',
+  target:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M1 12h6m10 0h6M12 1v6m0 10v6',
+  shield:'M12 2l9 4v5q0 7-9 11-9-4-9-11V6zM8 12l3 3 5-6',
+  close:'M6 6l12 12M6 18 18 6',right:'M9 5l7 7-7 7',
+  download:'M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5',
+  file:'M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h5',
+  pin:'M20 10q0 5-8 12-8-7-8-12a8 8 0 1 1 16 0M15 10a3 3 0 1 0-6 0 3 3 0 1 0 6 0',
+  check:'M4 12l5 5L20 6'
+ };
+ const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
+ document.querySelectorAll('[data-icon]').forEach(n=>n.outerHTML=icon(n.dataset.icon));
+ const fmt=n=>n.toLocaleString('en-US');
+ const pct=(n,d)=>n>0 && n/d<.001?'<0.1%':n<d && n/d>.999?'>99.9%':(100*n/d).toFixed(1)+'%';
+ const slotHelp='<code>%USERPROFILE%\\AppData\\LocalLow\\mkarpenko\\WorldBox\\saves</code>'+
+   '<p>請先備份。若同名資料夾已存在，請改用空槽，勿合併或覆寫。確認 map.wbox 直接位於存檔槽資料夾內。</p>';
+ const set=(id,t)=>$(id).textContent=t;
+ const canvas=$('map'),ctx=canvas.getContext('2d');
+ let source,world,terrain,original,layer='terrain',ratio=1,dx=0,dy=0,grid=false,pin,hover,drag,queued=false,report;
+ let sw=0,sh=0,toastId,processing=false;
+ const clamp=(n,min,max)=>Math.min(Math.max(n,min),max);
+ const header=()=>world.demo?'範例地圖':world===source?'版本 '+world.version:'匯出預覽';
+ const marked=()=>world.marked || (!world.demo && codec.markers.every(([x,y,n])=>world.map[world.tiles[y*world.w+x]]===n));
+ function notify(t){
+   clearTimeout(toastId);set('toast',t);$('toast').hidden=false;
+   toastId=setTimeout(()=>$('toast').hidden=true,3300);
+ }
+ function modal(title,html){
+   set('dialogTitle',title);$('content').innerHTML=html;
+   if(!$('modal').open)$('modal').showModal();
+   $('modal').scrollTop=0;
+ }
+ $('close').onclick=()=>$('modal').close();
+ $('modal').onclick=e=>{if(e.target===$('modal')){
+   const r=e.target.getBoundingClientRect();
+   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();
+ }};
+ function error(e){
+   modal('無法完成操作','<p id="errorMessage"></p><button class="wide" id="again">返回</button>');
+   set('errorMessage',e.message||'請檢查存檔是否完整。');$('again').onclick=()=>$('modal').close();
+ }
+ async function job(message,fn){
+   if(processing)return;
+   processing=true;$('modal').close();$('busy').hidden=false;set('busy',message);
+   try{await new Promise(resolve=>setTimeout(resolve,24));await fn();}
+   catch(e){console.error(e);error(e);}
+   finally{$('busy').hidden=true;processing=false;}
+ }
+ function choose(){
+   modal('開啟存檔','<p>選擇一個世界的存檔資料夾，或直接拖曳檔案到頁面。所有資料都留在本機。</p>'+
+    '<button id="pickDir" class="primary wide">'+icon('folder')+' 選擇存檔資料夾</button>'+
+    '<button id="pick" class="wide">'+icon('file')+' 選擇檔案或 ZIP</button>'+
+    '<h3>只想看地圖？</h3><p>單獨選取 map.wbox 即可檢視。需要匯出時，請一次選取同一世界的五個檔案。</p>'+
+    '<h3>生成的地圖會保留嗎？</h3><p>在本頁按「回生成器」即可返回。重新整理前請先儲存設定。開啟存檔不會更換生成器的匯出範本。「上傳」是瀏覽器的本機資料夾讀取確認。</p>');
+   $('pickDir').onclick=()=>$('directory').click();
+   $('pick').onclick=()=>$('files').click();
+ }
+ $('open').onclick=choose;
+ $('guide').onclick=()=>modal('使用說明',
+  '<h3>1　生成與比較</h3><p>選擇「風格」，在「世界」設定尺寸與種子，再按「套用並生成」。自訂混合按權重配置海岸與地勢，主構圖可手動指定。大陸差異會依同一種子調整各核心。主要大陸以河湖生成前的陸地計算。</p>'+
+  '<p>「儲存設定」保留種子、演算法版本與選定方案。每邊 2–23 區塊，共最多 299 區塊。v0.6.12 沿用 v0.6.11 地形，內建存檔範本尚未在遊戲中測試。</p>'+
+  '<h3>2　探索地圖</h3><p>滑鼠滾輪縮放，拖曳平移，點一下鎖定座標，再點同一格或按 Esc 解除。可用方向鍵移動、＋／－縮放、0 重設。左下角為 (0, 0)。地形圖按地格代表色繪製，原圖另外包含植被與建物。</p>'+
+  '<h3>3　匯出 ZIP</h3><p>生成器內建版本 17 空白範本。可改世界名稱並輸入空槽號碼，或選「五個檔案平放」。匯出選項不會寫入地形設定。自選相容空白範本會沿用法則、鏡頭縮放與空白統計庫。</p>'+
+  '<p>開啟既有存檔後，A 原樣往返保留原資料，可能包含玩家資訊。B 在全深海範本的 (3, 7)、(25, 9)、(8, 31) 放入沙地、低土、山地。空白模式保留全深海。這三種驗證輸出都平放五檔。</p>'+
+  '<h3>4　透過檔案總管放入遊戲（Windows）</h3><p>先解壓至暫存位置，再把 save 加上槽號的資料夾整個複製到下列位置。平放格式請先自建空槽資料夾，再放入五檔。</p>'+slotHelp+
+  '<h3>5　氣候與群系</h3><p>在「環境」調整風向、降雨與群系。指定比例按可用土壤分配。自由配置可點地圖鎖定核心。請按「套用並生成」，再查看面積與比例。ZIP 預覽以地形為主。</p>'+
+  '<h3>6　跨區交通與評分</h3><p>在下方切換三案。「評分」顯示腹地間的路線及封閉隘口的結果，點測線可定位。權重只改推薦，手選的方案會保留。自然生成優先保留原貌，必要條件會先檢查。分數只評估地形，不能預測軍隊或船隻行為。</p>'+
+  '<h3>7　核對地形</h3><p>選「遊戲地格」查看匯出預覽的代表色和凍結區。在「評分」點地形檢查數字，可放大查看河段、海岸或山峰。方塊邊長只反映最厚的一處，請連同兩側的丘陵與谷地一起看。</p>'+
+  '<h3>8　大陸與邊界</h3><p>v0.6.6 可在「世界」調整 10% 到 95% 的陸地率，指定環海、延伸或分別設定四側。圖外不提供捷徑。「山川」可調整島群、選擇相對雙灣，或讓一塊或多塊大陸環抱內海。評分會列出各側接壤和實際出口。「同原貌」表示地格及凍結狀態相同。</p>'+
+  '<h3>9　河網與內海出口</h3><p>v0.6.7 的陸橋會避開集水量大的河段，河流可沿陸橋兩側改道。多陸共圍時，側灣也能成為出海口。請在「評分」檢查出口能否各自通航。</p>'+
+  '<h3>10　交通測點</h3><p>v0.6.8 會在三案使用同一組測點。原腹地測點若被河道覆蓋，會先確認原區域仍有過半相通，再找共用點。無法比較的測線不計分。水路標為「局部」時仍可查看航程，評分只採通海水域與候選港岸覆蓋。內海暫時封口只影響量測。</p>'+
+  '<h3>11　五型構圖與山川</h3><p>v0.6.9 會依種子變化平原位置、半島走向、谷地開口、內海側灣與山系起伏。在「評分 → 地形檢查」點選直河段或最大河口集水區，可回到遊戲地格查看。比較新舊版時，請固定種子與方案。</p>'+
+  '<h3>12　大島與緯度</h3><p>v0.6.10 可在「山川」指定 1 至 4 座大島。自動模式容許沒有大島。隨機規模通常約為所屬大陸的 2%，極少會達 6～8%。若指定條件無法滿足，可調低陸地率或改用自動。在「評分」點大島查看連續土壤與通海岸線。這些是地形條件，實際建城仍需在遊戲確認。「環境」的緯度範圍可讓地圖只呈現一部分世界。</p>'+
+    '<h3>13　大島與海岸</h3><p>v0.6.11 先為放得下的大島預留面積，再調整大陸岸線，減少成排的細長沙嘴。載入 v0.6.10 設定時仍採用原有海岸。要比較修正效果，請在「風格」切換至 v0.6.11，套用後選回相同方案。</p>'+
+    '<p>舊版 JSON 沿用原演算法。可在「風格」切換地形演算法再生成。v0.6.5 及更早版本的陸地率限制為 20% 至 70%。比較時請固定同一方案。v0.3、v0.5 可先選風格升級。存檔版本 16 與不完整存檔只供檢視。</p>');
+ async function importFiles(list){
+   if(!list.length)return;
+   await job('正在解碼與檢查地形…',async()=>{
+     const obj=await codec.load(await archive.read(list));
+     const bitmap=obj.files['preview.png']?await palette.original(obj):null;
+     start(obj,bitmap);
+     notify('已讀取 '+obj.name+'　·　'+fmt(obj.tiles.length)+' 格');
+   });
+ }
+ for(const input of [$('files'),$('directory')])input.onchange=()=>{
+   const list=[...input.files];input.value='';importFiles(list);
+ };
+ let depth=0;
+ window.addEventListener('dragenter',e=>{if(!e.dataTransfer.types.includes('Files'))return;e.preventDefault();depth++;$('drag').hidden=false;});
+ window.addEventListener('dragover',e=>e.preventDefault());
+ window.addEventListener('dragleave',()=>{depth=Math.max(0,depth-1);if(!depth)$('drag').hidden=true;});
+ window.addEventListener('drop',async e=>{
+   e.preventDefault();depth=0;$('drag').hidden=true;
+   const items=e.dataTransfer.items;
+   const folder=items.length===1&&items[0].webkitGetAsEntry?.();
+   if(!folder?.isDirectory){importFiles([...e.dataTransfer.files]);return;}
+   try{
+     const reader=folder.createReader(),files=[];
+     for(;;){
+       const entries=await new Promise((res,rej)=>reader.readEntries(res,rej));
+       if(!entries.length)break;
+       for(const item of entries)if(item.isFile&&archive.names.includes(item.name))
+         files.push(await new Promise((res,rej)=>item.file(res,rej)));
+     }
+     if(!files.length)throw new Error('這個資料夾中沒有存檔，請直接選擇一個 save 資料夾。');
+     importFiles(files);
+   }catch(err){error(err);}
+ });
+
+ function start(data,bitmap,reset=true){
+   original?.close();original=bitmap;source=data;report=null;
+   const generated=!!data.generated;
+   $('studio').hidden=$('view').hidden=$('variants').hidden=!generated;
+   $('returnStudio').hidden=$('inspector').hidden=generated;
+   if(!generated){$('legend').hidden=true;set('mapHint','滾輪縮放　·　拖曳平移　·　點選定位');}
+   document.body.classList.toggle('generating',generated);
+   $('mode').value='A';$('size').value='0';
+   for(const opt of $('mode').options) opt.disabled=opt.value!=='A'&&!data.template;
+   change(reset);
+ }
+ function change(reset=true){
+   const mode=$('mode').value;
+   world=mode==='A'?source:codec.testWorld(source,mode,codec.sizes[+$('size').value]);
+   terrain=world.generated?studio.canvas():palette.render(world);layer='terrain';pin=hover=null;drag=null;
+   $('pointerTip').hidden=true;
+   $('layers').hidden=!original||world!==source;
+   $('locate').hidden=!!world.generated||!marked();
+   $('sizeLine').hidden=mode==='A';
+   $('controls').hidden=!source.writable;
+   set('title',world.name);$('title').title=world.name;set('badge',header());
+   set('dims',world.w+' × '+world.h);set('total',fmt(world.tiles.length));
+   set('format',world.demo?'示意資料':(world.w/64)+' × '+(world.h/64)+' 區塊');
+   const count=world.tiles.length;
+   $('balance').innerHTML='<span>陸地與其他 '+pct(count-world.water,count)+'</span><span>水域 '+pct(world.water,count)+'</span>';
+   $('balance').title='一般水域按深海、近海與淺水基底計算，包含其覆冰格。';
+   $('bar').innerHTML='<i style="width:'+100*(count-world.water)/count+'%"></i>';
+   $('all').innerHTML='全部 '+world.stats.length+' 種'+icon('right');
+   rows($('shortList'),world.stats.slice(0,6));
+   $('report').hidden=true;report=null;$('compare').hidden=!!world.demo;
+   if(world.generated){if(reset)fitView();refresh();return;}
+   const ok=source.writable;
+   set('ready',source.demo?'尚未載入':ok?'可匯出':'唯讀');
+   $('ready').classList.toggle('success',!!ok);
+   let t;
+   if(source.demo)t='開啟本機存檔，檢查地形編碼。使用全深海空白範本可製作三格標記測試。';
+   else if(source.version===16)t='版本 16 可檢視地形。請在遊戲中另存為版本 17 再匯出。';
+   else if(source.missing.length)t='僅供檢視。請重新選取完整資料夾，缺少 '+source.missing.join('、')+'。';
+   else if(!ok)t='無法保留原始索引或缺少摘要，本次僅供預覽。';
+   else if(mode==='A')t=source.template?'空白範本已確認。可原樣往返或改選三格標記。':'重編地形並保留原始附檔。修改測試請開啟全深海空白範本。';
+   else t=mode==='B'?'沙地、低土、山地各一格。可按「定位三格」檢查。':'以目前範本建立全深海、無文明的世界。';
+   set('notice',t);
+   $('export').classList.toggle('primary',!!ok);
+   $('export').innerHTML=ok?icon('download')+' 驗證並下載 ZIP':icon('folder')+(source.demo?'選擇存檔資料夾':'開啟其他存檔');
+   fitView();refresh();
+ }
+ $('mode').onchange=$('size').onchange=change;
+ function details(id){
+   const data=palette.info(world.map[id]);
+   if(world.colors)data.color=world.colors[id];
+   return data;
+ }
+ function rows(container,stats,long=false){
+   container.replaceChildren();
+   for(const t of stats){
+     const {label,color}=details(t.id);
+     const row=document.createElement('div');
+     row.className='stat';row.title=t.name;
+     row.innerHTML='<i class="swatch"></i><span></span><em>'+fmt(t.count)+'</em><b>'+pct(t.count,world.tiles.length)+'</b>';
+     row.firstChild.style.backgroundColor=color;
+     row.children[1].textContent=label;
+     if(long){
+       const id=document.createElement('small');id.textContent=t.name;
+       row.children[1].append(id);
+     }
+     container.append(row);
+   }
+ }
+ $('all').onclick=()=>{
+   modal('地格分布 · '+world.stats.length+' 種','<input id="search" type="search" aria-label="搜尋地格" placeholder="搜尋名稱或地格代碼"><div id="list"></div>');
+   const search=$('search');search.oninput=()=>{
+     const q=search.value.trim().toLowerCase(),r=world.stats.filter(t=>(details(t.id).label+' '+t.name).toLowerCase().includes(q));
+     rows($('list'),r.slice(0,256),true);
+     if(!r.length)set('list','找不到地格。');
+     if(r.length>256)$('list').append('僅顯示前 256 項，請輸入關鍵字縮小範圍。');
+   };
+   search.oninput();search.focus();
+ };
+ function showReport(){
+   const lines=report.lines.map(t=>'<div class="check">'+icon('check')+'<span>'+t+'</span></div>').join('');
+   const instruction=report.prefix?'將 ZIP 解壓到暫存位置，把裡面的 <code>'+report.prefix+'</code> 整個複製到下列位置，外層的解壓資料夾不用複製。':
+     '這份 ZIP 平放五個檔案。請在下列位置建立新的空槽資料夾，再將五檔放入。';
+   modal('瀏覽器驗證通過','<code id="downloadedFile"></code>'+lines+'<h3>放入遊戲（Windows）</h3><p>'+instruction+'</p>'+slotHelp+
+     '<div>本次僅核對檔案內容，尚未在遊戲中測試。</div><button id="saveAgain" class="wide">'+icon('download')+' 再次下載 ZIP</button>');
+   set('downloadedFile',report.filename);
+   $('saveAgain').onclick=download;
+ }
+ function download(){
+   const url=URL.createObjectURL(report.zip),a=document.createElement('a');
+   a.href=url;a.download=report.filename;document.body.append(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),60000);
+ }
+ $('report').onclick=showReport;
+ $('compare').onclick=()=>$('other').click();
+ $('other').onchange=async()=>{
+   const list=[...$('other').files];$('other').value='';
+   if(!list.length)return;
+   await job('正在比對地形與凍結狀態…',async()=>{
+     const other=await codec.load(await archive.read(list));
+     const d=codec.compare(world,other);
+     const plants=MapLab.ecology.compare(world,other);
+     modal('逐格比對結果','<p id="comparison"></p><h3 id="counts"></h3><pre id="samples"></pre><p id="plantComparison"></p>'+
+       '<p>植被只核對本版生成器已知物種的位置和種類。編號、動畫幀、其他物件與遊戲時間另計。</p>');
+     set('plantComparison','已知植被 '+fmt(plants.before)+' → '+fmt(plants.after)+' 格，位置或種類差異 '+fmt(plants.changed)+' 格');
+     set('comparison',world.name+'（v'+world.version+'） → '+other.name+'（v'+other.version+'）');
+     set('counts',fmt(world.tiles.length)+' 格中，地格差異 '+fmt(d.changed)+'，凍結差異 '+fmt(d.ice));
+     $('counts').classList.toggle('diff',!!(d.changed||d.ice));
+     set('samples',d.examples.length?'差異位置（最多列出 8 格）\n'+d.examples.join('\n'):'地格與凍結狀態完全一致。');
+   });
+ };
+ function generatedExport(){
+   const target=world;
+   modal('匯出世界存檔',$('exportOptions').innerHTML);
+   $('confirmExport').querySelector('i').outerHTML=icon('download');
+   const form=$('saveForm'),name=$('worldName'),slot=$('saveSlot'),confirm=$('confirmExport');
+   name.value=target.name;
+   let files=[];
+   function preview(){
+     const folder=$('saveLayout').value==='folder',local=$('saveTemplate').value==='local';
+     $('slotLine').hidden=slot.disabled=$('slotNote').hidden=!folder;
+     $('localTemplate').hidden=!local;
+     confirm.disabled=true;
+     set('zipName','');
+     try{
+       if(folder&&!slot.value){
+         set('zipLayout','輸入槽號後，五個檔案會放在同一個 save 資料夾。');
+         return;
+       }
+       const info=codec.exportInfo(target,name.value,folder?slot.value:null);
+       set('zipLayout',info.prefix?info.prefix+'map.wbox 等 5 個檔案':'ZIP 根目錄 · 5 個檔案');
+       if(local&&!files.length){set('zipName','請選擇空白範本。');return;}
+       set('zipName',info.filename);
+       confirm.disabled=false;
+       return {...info,files:local?files:null};
+     }catch(e){set('zipLayout',e.message);}
+   }
+   $('pickTemplate').onclick=()=>$('templateDir').click();
+   $('pickTemplateZip').onclick=()=>$('templateZip').click();
+   for(const f of [$('templateDir'),$('templateZip')])f.onchange=()=>{
+     files=[...f.files];f.value='';
+     set('templateChoice',files.length?'已選取 '+(files.length===1?files[0].name:files.length+' 個檔案'):'');
+     preview();
+   };
+   form.oninput=preview;
+   form.onsubmit=e=>{
+     e.preventDefault();
+     const options=preview();
+     if(!options)return;
+     job('正在封裝並逐格檢查遊戲地形與預覽…',async()=>{
+       const local=options.files?await codec.load(await archive.read(options.files)):null;
+       const template=await MapLab.blankV17(local);
+       const result=await codec.build(template,'terrain',null,target,options);
+       report={zip:result.zip,filename:result.filename,prefix:options.prefix,
+         lines:[(local?'自選':'內建')+'範本 · 版本 17 · '+target.w+' × '+target.h+'，五檔完整',
+         fmt(target.tiles.length)+' 格與目標地形相符，差異 0 格','植被 '+fmt(target.plantCount||0)+' 筆，凍結 '+fmt(target.ice.size)+' 格','大預覽核對地格與山地冰雪，不繪植被與交通標記']};
+       download();showReport();
+     });
+   };
+   preview();slot.focus();
+ }
+ $('export').onclick=()=>{
+   if(!source.writable){if(source.demo)$('directory').click();else choose();return;}
+   job('正在封裝、重讀並逐格比對…',async()=>{
+     const mode=$('mode').value;
+     const result=await codec.build(source,mode,codec.sizes[+$('size').value]);
+     const lines=['ZIP 五檔完整，CRC 校驗通過','版本 17 · '+world.w+' × '+world.h+'，逐列編碼正確',
+       fmt(world.tiles.length)+' 格與預期相符，差異 0 格'];
+     if(mode==='A'){
+       lines.push('原樣往返，四個附檔逐位元組相同');
+       if(source.template || (source.w===256 && source.h===256 && source.stats.length===10 && source.stats.some(s=>s.name==='soil_high:paradox_high'))){
+         const diff=await palette.compare(source);
+         lines.push('地形代表色與原預覽有 '+fmt(diff)+' 個像素不同');
+       }
+     }else lines.push((mode==='B'?'已放置 3 格標記':'全圖為深海')+'，大預覽逐格相符');
+     report={zip:result.zip,filename:result.filename,lines};
+     $('report').hidden=false;download();showReport();
+   });
+ };
+
+ function geometry(){
+   const s=Math.min(sw/world.w,sh/world.h)*ratio;
+   return {s,x:(sw-world.w*s)/2+dx,y:(sh-world.h*s)/2+dy};
+ }
+ function fitView(){ratio=1;dx=dy=0;hover=null;queue();}
+ function zoom(f,x=sw/2,y=sh/2){
+   const old=ratio;
+   ratio=clamp(f,.5,Math.max(32,world.w/8));
+   dx=(dx+sw/2-x)*ratio/old+x-sw/2;
+   dy=(dy+sh/2-y)*ratio/old+y-sh/2;
+   hover=null;queue();
+ }
+ function center(x,y){const {s}=geometry();dx=(world.w/2-x-.5)*s;dy=(y+.5-world.h/2)*s;queue();}
+ function locate(){
+   const scale=Math.min(sw/40,sh/45);
+   ratio=scale/Math.min(sw/world.w,sh/world.h);
+   pin={x:3,y:7};center(14,18);
+ }
+ function queue(){if(!queued){queued=true;requestAnimationFrame(paint);}}
+ function refresh(){
+   $('terrain').setAttribute('aria-pressed',layer==='terrain');
+   $('preview').setAttribute('aria-pressed',layer==='original');
+   $('grid').setAttribute('aria-pressed',grid);
+   queue();
+ }
+ function paint(){
+   queued=false;
+   if(!world||!sw||!sh)return;
+   const {s}=geometry(),W=world.w*s,H=world.h*s;
+   dx=clamp(dx,-Math.abs(W-sw)/2,Math.abs(W-sw)/2);dy=clamp(dy,-Math.abs(H-sh)/2,Math.abs(H-sh)/2);
+   const {x,y}=geometry();
+   ctx.setTransform(canvas.width/sw,0,0,canvas.height/sh,0,0);
+   ctx.clearRect(0,0,sw,sh);ctx.imageSmoothingEnabled=false;
+   ctx.drawImage(layer==='terrain'?terrain:original,x,y,W,H);
+   if(world.generated)studio.draw(ctx,x,y,s);
+   if(grid){
+     const step=s>=7?1:s>=1?8:64;
+     ctx.save();ctx.beginPath();ctx.rect(x,y,W,H);ctx.clip();
+     ctx.strokeStyle='#ecf8ff42';ctx.lineWidth=1;ctx.beginPath();
+     for(let i=x;i<x+W;i+=step*s){if(i<0)continue;if(i>sw)break;ctx.moveTo(i,y);ctx.lineTo(i,y+H);}
+     for(let j=y;j<y+H;j+=step*s){if(j<0)continue;if(j>sh)break;ctx.moveTo(x,j);ctx.lineTo(x+W,j);}
+     ctx.stroke();ctx.restore();
+   }
+   set('scale',Math.round(ratio*100)+'%');
+   const pt=pin||hover;
+   $('pointerTip').hidden=true;
+   if(!pt){set('coords','X —　Y —');set('tile','');return;}
+   const i=pt.y*world.w+pt.x,idx=world.tiles[i],t=world.map[idx];
+   const xx=x+pt.x*s,yy=y+(world.h-pt.y-1)*s;
+   set('coords','X '+pt.x+'　Y '+pt.y);
+   const desc=world.generated?studio.detail(i):'';
+   set('tile',desc||details(idx).label+(world.ice.has(i)?' ❄':''));
+   $('tile').title=t;
+   if(pin){
+     const r=Math.max(6,s);
+     const X=xx+(s-r)/2,Y=yy+(s-r)/2;
+     ctx.strokeStyle='#142437';ctx.lineWidth=4;ctx.strokeRect(X,Y,r,r);
+     ctx.strokeStyle='white';ctx.lineWidth=1.8;ctx.strokeRect(X,Y,r,r);
+     if(xx+s>=0&&yy+s>=0&&xx<sw&&yy<sh){
+       const el=$('pointerTip');el.textContent=desc||t;el.hidden=false;
+       el.style.left=clamp(X+r+9,4,sw-el.offsetWidth-5)+'px';el.style.top=clamp(Y-42,6,sh-el.offsetHeight-5)+'px';
+     }
+   }
+ }
+ function point(e){
+   const r=canvas.getBoundingClientRect(),g=geometry();
+   const x=Math.floor((e.clientX-r.left-g.x)/g.s),y=world.h-1-Math.floor((e.clientY-r.top-g.y)/g.s);
+   return x<0||y<0||x>=world.w||y>=world.h?null:{x,y};
+ }
+ canvas.onwheel=e=>{
+   e.preventDefault();const r=canvas.getBoundingClientRect();zoom(ratio*(e.deltaY<0?1.2:1/1.2),e.clientX-r.left,e.clientY-r.top);
+ };
+ canvas.onpointerdown=e=>{
+   if(e.button!==0)return;canvas.setPointerCapture(e.pointerId);
+   drag={x:e.clientX,y:e.clientY,dx,dy,moved:false};
+ };
+ canvas.onpointermove=e=>{
+   if(drag){
+     const x=e.clientX-drag.x,y=e.clientY-drag.y;
+     if(Math.abs(x)+Math.abs(y)>4)drag.moved=true;
+     if(drag.moved){dx=drag.dx+x;dy=drag.dy+y;canvas.classList.add('dragging');}
+   }
+   hover=point(e);queue();
+ };
+ canvas.onpointerup=e=>{
+   if(drag&&!drag.moved){
+     const pt=point(e);
+     if(world.generated&&studio.place(pt))pin=null;
+     else pin=pin && pt && pin.x===pt.x && pin.y===pt.y?null:pt;
+   }
+   drag=null;canvas.classList.remove('dragging');queue();
+ };
+ canvas.onpointercancel=()=>{drag=null;canvas.classList.remove('dragging');};
+ canvas.onpointerleave=()=>{hover=null;queue();};
+ canvas.onkeydown=e=>{
+   const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
+   if(delta){
+     e.preventDefault();const p=pin||hover||{x:Math.floor(world.w/2),y:Math.floor(world.h/2)};
+     pin={x:clamp(p.x+delta[0],0,world.w-1),y:clamp(p.y+delta[1],0,world.h-1)};
+     center(pin.x,pin.y);
+   }else if(e.key==='+'||e.key==='=')zoom(ratio*1.4);
+   else if(e.key==='-')zoom(ratio/1.4);
+   else if(e.key==='0')fitView();
+ };
+ document.addEventListener('keydown',e=>{
+   if(e.key!=='Escape'||$('modal').open)return;
+   if(pin){pin=null;queue();}
+   else if(document.body.classList.contains('expanded'))$('full').click();
+ });
+ $('grid').onclick=()=>{grid=!grid;refresh();if(grid)notify('自適應網格　·　放大後可查看單格');};
+ $('terrain').onclick=()=>{layer='terrain';refresh();};$('preview').onclick=()=>{layer='original';refresh();};
+ $('fit').onclick=$('scale').onclick=fitView;
+ $('minus').onclick=()=>zoom(ratio/1.4);$('plus').onclick=()=>zoom(ratio*1.4);
+ $('full').onclick=()=>{const on=document.body.classList.toggle('expanded');$('full').setAttribute('aria-pressed',on);$('full').title=on?'返回工作區':'放大工作區';};
+ $('locate').onclick=locate;
+ new ResizeObserver(()=>{
+   const r=canvas.getBoundingClientRect();
+   if(!r.width||!r.height)return;
+   if(sw&&sh){const f=Math.min(r.width/world.w,r.height/world.h)/Math.min(sw/world.w,sh/world.h);dx*=f;dy*=f;}
+   sw=r.width;sh=r.height;
+   canvas.width=Math.round(sw*devicePixelRatio);canvas.height=Math.round(sh*devicePixelRatio);
+   queue();
+ }).observe($('stage'));
+ const studio=MapLab.studio({job,modal,notify,redraw:queue,show:(data,reset)=>start(data,null,reset),
+   changeLayer:img=>{terrain=img;refresh();},exportMap:()=>generatedExport(),
+   locate:i=>{pin={x:i%world.w,y:Math.floor(i/world.w)};ratio=Math.max(ratio,5);center(pin.x,pin.y);canvas.focus();}});
+ studio.init();
+})();

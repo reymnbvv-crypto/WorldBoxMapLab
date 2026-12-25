@@ -1,0 +1,218 @@
+'use strict';
+MapLab.generate=(()=>{
+  const {core,coast,relief,hydro,routes,world}=MapLab;
+  const previous=MapLab.biomes?{...core.defaults,version:MapLab.biomes.version,environment:MapLab.biomes.defaults}:core.defaults;
+  const regional=c=>MapLab.atlas?.supports(c.version);
+  const modern=c=>regional(c)||(MapLab.littoral&&c.version===MapLab.littoral.version);
+  const defaults=MapLab.styles?{...previous,version:MapLab.atlas?.version||MapLab.littoral?.version||MapLab.styles.version,
+    style:MapLab.styles.defaults,bay:'none',...(MapLab.atlas?.defaults||{}),...(MapLab.insular?.defaults||{})}:previous;
+  function settings(input){
+    const latest=MapLab.styles&&(modern(input)||input.version===MapLab.styles.version);
+    if(!latest&&(!MapLab.biomes||input.version!==MapLab.biomes.version))return core.config(input);
+    const c=core.config({...input,version:core.version},regional(input));
+    const environment=MapLab.biomes.validate(input.environment,c.width*64,c.height*64);
+    return {...c,version:input.version,environment,...(latest?{style:MapLab.styles.validate(input.style)}:{}),
+      ...(regional(input)?MapLab.atlas.settings(input):{})};
+  }
+  const stages=c=>c.environment?{...core.revisions,...MapLab.biomes.revisions,...(c.style?{profile:1,regions:1,scoring:1}:{}),
+    ...(regional(c)?MapLab.atlas.stages(c.version):modern(c)?{shoreline:1,ridges:1,drainage:1,form:1}:{})}:core.revisions;
+  const worldName=(c,id)=>'WB-'+c.width+'x'+c.height+'-'+core.seed(c,'layout').toString(36)+'-'+
+    (c.style?(c.style.mix.filter(Boolean).length>1?'mix':'')+MapLab.styles.ids[MapLab.styles.lead(c.style)]+'-':'')+id+(regional(c)?'-r'+c.version.slice(2).replace('.',''):modern(c)?'-r65':'');
+  const names={natural:'原始地形',bridge:'保留陸橋',channel:'開通海峽'};
+  const codes=['deep_ocean','close_ocean','shallow_waters','sand','soil_low:grass_low','soil_high:grass_high','hills','mountains','summit'];
+  function encodeTiles(w,h,types,name){
+    const ids=new Map(),tiles=new Uint16Array(types.length);
+    for(let i=0;i<types.length;i++){
+      const t=codes[types[i]];
+      if(!ids.has(t))ids.set(t,ids.size);
+      tiles[i]=ids.get(t);
+    }
+    return {...world.measure(w,h,[...ids.keys()],tiles),ice:new Set(),generated:true,version:17,name};
+  }
+  function mapTiles(c,b,v,z,inland,wet){
+    const {w,h,s}=b,{land,protect}=v;
+    const bands=b.modern?MapLab.littoral.bands(c,b,land,inland,z):null;
+    const offshore=bands?null:core.distance(land.map(t=>1-t),w,h);
+    const types=new Uint8Array(land.length),before=types.slice(),walk=types.slice(),water=types.slice();
+    for(let i=0;i<land.length;i++){
+      const e=z[i];
+      const sand=bands?bands[i]===3:inland[i]<=Math.max(1,s*.005)&&e<900;
+      const type=!land[i]?(bands?bands[i]:offshore[i]>s*.044?0:offshore[i]>s*.016?1:2):
+        e>10300?8:e>7100?7:e>4650?6:sand?3:e>2440?5:4;
+      types[i]=wet[i]?2:type;
+      before[i]=+(type>=3&&type<7);
+      walk[i]=+(before[i]&&!wet[i]);water[i]=+(types[i]<=2);
+      if((protect[i]===1&&!walk[i])||(protect[i]===2&&!water[i]))throw Error('通道保護失敗。');
+    }
+    return {types,before,walk,water};
+  }
+  function constraints(c,v,t){
+    const reasons=[];
+    if(c.strict&&t.counts[1]!==c.count)reasons.push('要求 '+c.count+' 塊主要大陸，實際 '+t.counts[1]+' 塊');
+    if(c.lock==='land'&&(v.id!=='bridge'||t.road.width<c.bridge))reasons.push('未保留指定陸橋');
+    if(['split','water'].includes(c.lock)&&(v.id!=='channel'||t.ship.width<c.channel))reasons.push('未保留指定海峽');
+    if(c.lock==='split'&&!t.separated)reasons.push('兩端仍有陸地相連，或端點落在水中');
+    return reasons;
+  }
+  function candidate(c,b,shore,model,rain,id,reference){
+    const v=coast.variant(c,b,shore,id,reference),{land}=v,{w,h}=b;
+    const {z,inland}=relief.heights(b,model,v);
+    if(c.environment)rain=MapLab.climate.precipitation(b,land,z,rain,c.environment);
+    const flow=b.modern?MapLab.drainage.route(c,b,v,z,rain,model.runoff):hydro.drain(land,w,h,z,rain,model.runoff);
+    const lakeDepth=b.atlas?MapLab.drainage.lakeDepth(b,z,flow):440;
+    const threshold=hydro.threshold(c,b)*(b.atlas?MapLab.drainage.riverScale(b,z,flow,lakeDepth):1);
+    const {water:wet,suppressed,omitted}=hydro.rivers(b,v,z,flow,threshold,c.riverWidth,lakeDepth);
+    if(b.atlas)flow.omitted=omitted;
+    if(b.modern)for(const i of flow.sequence)if(wet[i]&&flow.filled[i]-z[i]>lakeDepth)wet[i]=2;
+    const {types,before,walk,water}=mapTiles(c,b,v,z,inland,wet);
+    const result={...v,types,before,walk,water,z,q:Float32Array.from(flow.q),wet,suppressed,threshold,rain,lakeDepth};
+    if(c.style)result.drain=MapLab.strategy.drainage(b,result,flow,wet,model);
+    if(b.modern)result.form=MapLab.morphology.measure(b,result,flow);
+    return result;
+  }
+  function measure(c,b,v,points,maps){
+    const {land,types,before,walk,water,wet,q,id}=v,{w,h}=b,[a,d]=points;
+    const t=routes.diagnose(w,h,land,walk,water,points,b.atlas?b:null);
+    if(b.stages?.traffic>=3)MapLab.probes.ship(c,b,maps,points,v,t);
+    if(b.atlas)MapLab.geography.inspect(c,b,v,t);
+    const pre=routes.path(before,w,a,d);
+    const cut=!t.road.cells.length&&pre&&!(b.stages?.traffic>=3&&t.road.invalid)?routes.firstCut(before,wet,q,w,a,d):-1;
+    const reasons=constraints(c,v,t);
+    if(b.atlas)reasons.push(...t.violations);
+    const name=worldName(c,id);
+    const env=c.environment?MapLab.ecology.build(c,b,v,codes,name):{data:encodeTiles(w,h,types,name)};
+    const {data}=env;
+    const ratio=1-data.water/types.length;
+    const delta=Math.abs(t.counts[1]-c.count);
+    const score=routes.score(t,c.mode)-delta*14-Math.abs(ratio*100-c.land)*.45;
+    return {...v,points,t,cut,pre,score,reasons,...env,ratio};
+  }
+  function sharedPoints(c,b,maps){
+    if(b.atlas){
+      const f=b.gate,points=f.points.slice(),w=b.w;
+      // Select common anchors once, before measuring any variant. A river
+      // must never cause a silent move to the opposite bank in just one map.
+      const stable=b.stages.traffic>=3;
+      if(stable)MapLab.probes.water(c,b,maps,points);
+      for(let j=0;j<(stable?2:4);j++){
+        const i=points[j],ground=j<2;
+        if(maps.every(m=>ground?m.walk[i]:!m.land[i]))continue;
+        if(!ground&&(f.inner||c.bay!=='none'||c.lock!=='free'))continue;
+        const side=j===0?-1:1;
+        let best=Infinity;
+        for(let a=0;a<w*b.h;a++){
+          if(ground){
+            if(maps[1].protect[a]!==1||!maps.every(m=>m.walk[a]))continue;
+            const across=(Math.floor(a/w)-f.y)*f.u-(a%w-f.x)*f.v;
+            if(side*across<2)continue;
+          }else if(!maps.every(m=>!m.land[a])||a===points[5-j])continue;
+          const cost=(a%w-i%w)**2+(Math.floor(a/w)-Math.floor(i/w))**2;
+          if(cost<best){best=cost;points[j]=a;}
+        }
+      }
+      return points;
+    }
+    const {points,A,B,at,inner,span}=coast.gate(c,b);
+    if(c.style&&!inner&&c.bay==='none'&&c.lock==='free'){
+      // A map without carved bays needs open-water probes beyond the uncut coast.
+      for(const [j,sign] of [[2,1],[3,-1]]){
+        search:for(let z=B;z<span;z++)for(let step=0;step<=A;step++){
+          const t=Math.ceil(step/2)*(step%2?1:-1),i=at(t,z*sign);
+          if(b.modern&&maps[2].protect[i]!==2)continue;
+          if(maps.every(m=>m.land[i]===0)){points[j]=i;break search;}
+        }
+      }
+    }
+    // Choose fixed dry test cells in the bridge footprint, close to each plain's centre.
+    for(const j of [0,1]){
+      const sign=j?1:-1;
+      search:for(let d=0;d<A*.46;d++)for(let z=0;z<c.bridge;z++){
+        const i=at(sign*(A-d),Math.ceil(z/2)*(z%2?-1:1));
+        if(maps.every(m=>m.walk[i])){points[j]=i;break search;}
+      }
+    }
+    return points;
+  }
+  function run(input,cache){
+    const c=settings(input);
+    // Reranking must not redraw a single tile or change the user's selection.
+    if(c.style&&cache?.c.style){
+      const terrain=({mode,style,...rest})=>JSON.stringify([rest,{...style,weights:null}]);
+      if(terrain(c)===terrain(cache.c))return {...cache,c,...MapLab.strategy.rank(c,cache.list)};
+    }
+    // Changes below the water balance reuse all three drainage and traffic solutions.
+    if(c.environment&&cache?.c.environment){
+      const upstream=({environment:e,latitude,...base})=>JSON.stringify([base,e.wind,e.rainfall,e.shadow]);
+      if(upstream(c)===upstream(cache.c)){
+        const old=cache.c.environment,keep=c.latitude===cache.c.latitude&&c.environment.heat===old.heat&&c.environment.climateSeed===old.climateSeed;
+        const list=cache.list.map(v=>({...v,...MapLab.ecology.build(c,cache.b,v,codes,
+          worldName(c,v.id),keep?v.climate:null)}));
+        return {...cache,c,list,pick:list.find(v=>v.id===cache.pick.id)};
+      }
+    }
+    const key=JSON.stringify([c.version,c.seed,c.width,c.height,c.count,c.land,c.distribution,c.shape,c.arms,c.lock==='split',c.bay,c.depth,c.focus,
+      c.style&&[{...c.style,weights:null},c.channel],regional(c)&&[{...MapLab.atlas.settings(c),latitude:undefined},c.lock]]);
+    const same=cache&&cache.key===key;
+    const base=same?cache.b:regional(c)?MapLab.atlas.base(c):coast.base(c);
+    const reuse=same&&cache.c.detail===c.detail&&cache.c.coastSeed===c.coastSeed;
+    // A coast reroll gets fresh mouths and islands without mutating the cached world.
+    const b=base.atlas&&!reuse?MapLab.atlas.finish(c,base):base;
+    const shore=reuse?cache.shore:b.atlas?b.shore:coast.detail(c,b);
+    const model=same&&(reuse||!b.big)&&['relief','passes','ridgeSeed'].every(k=>c[k]===cache.c[k])?cache.model:relief.model(c,b);
+    const rain=same&&cache.c.rainSeed===c.rainSeed?cache.rain:hydro.rainfall(c,b);
+    const maps=[];
+    for(const id of Object.keys(names))maps.push(candidate(c,b,shore,model,rain,id,maps[0]));
+    const points=sharedPoints(c,b,maps);
+    const list=maps.map(v=>measure(c,b,v,points,maps));
+    const [natural,bridge,channel]=list;
+    const {at,A,B}=b.atlas?b.gate:coast.gate(c,b);
+    function middleBlock(cells,blocked){
+      const k=Math.floor(cells.length/2);
+      for(let d=0;d<=k;d++)for(const i of [cells[k-d],cells[k+d]])if(i!=null&&blocked(i))return i;
+    }
+    for(const v of list){
+      let edits=0;
+      for(let i=0;i<v.types.length;i++)edits+=+(natural.types[i]!==v.types[i]);
+      v.edits=edits;v.score-=15*edits/v.types.length;
+      const [a,d]=v.points;
+      v.landBlock=v.cut>=0?v.cut:middleBlock(bridge.t.road.cells,i=>!v.walk[i]);
+      v.shipBlock=middleBlock(channel.t.ship.cells,i=>!v.water[i]);
+      if(b.stages?.traffic>=3){
+        if(v.t.road.invalid)v.landBlock=undefined;
+        if(v.t.ship.invalid||v.t.ship.unavailable||v.t.ship.local)v.shipBlock=undefined;
+      }
+      if(b.atlas){
+        MapLab.straits.section(b,v);
+        v.pairValid=!!(v.land[a]&&v.land[d]);
+        continue;
+      }
+      const ground=!!v.walk[at(0,0)],limit=ground?B:A;
+      v.cross=0;v.crossLand=ground;
+      for(const sign of [-1,1])for(let z=sign<0?0:1;z<=limit;z++){
+        const i=ground?at(0,z*sign):at(z*sign,0);
+        if(ground?!v.walk[i]:!v.water[i])break;
+        v.cross++;
+      }
+      v.pairValid=!!(v.land[a]&&v.land[d]);
+    }
+    if(c.style){
+      MapLab.strategy.analyse(c,b,list);
+      return {key,c,b,shore,model,rain,...MapLab.strategy.rank(c,list)};
+    }
+    const eligible=list.filter(v=>!v.reasons.length);
+    const ranked=[...eligible].sort((a,b)=>b.score-a.score);
+    const requested={land:bridge,water:channel,split:channel}[c.lock]||natural;
+    const pick=c.mode==='natural'||(c.bay==='none'&&c.lock==='free'&&c.mode==='balance'&&!natural.reasons.length)?requested:(ranked[0]||requested);
+    return {key,c,b,shore,model,rain,list,pick};
+  }
+  function snapshot(result,selected){
+    return {settings:result.c,stages:stages(result.c),variant:selected.id};
+  }
+  function restore(json,cache){
+    if(!json||!json.settings||!Object.hasOwn(names,json.variant)||!Object.entries(stages(json.settings)).every(([k,v])=>json.stages?.[k]===v))
+      throw Error('設定檔缺少方案或階段版本不相容。');
+    const result=run(json.settings,cache);
+    return {result,selected:result.list.find(v=>v.id===json.variant)};
+  }
+  return {names,codes,defaults,encodeTiles,run,snapshot,restore};
+})();

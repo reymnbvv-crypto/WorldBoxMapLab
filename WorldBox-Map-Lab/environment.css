@@ -1,0 +1,31 @@
+#tabs{grid-template-columns:repeat(4,1fr);padding-inline:6px}
+#tabs button{font-size:13px;padding-inline:3px}
+#ecoStats{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0;font-size:12px;color:#a6bdce}
+#ecoStats div{flex:1;padding:8px 10px;background:#1c2c3b;border-radius:8px}
+#ecoStats b{display:block;font-size:17px;color:#e5effb;font-weight:600;font-variant-numeric:tabular-nums}
+#ecoStats p{flex-basis:100%;color:#ffcb86}
+#ecoOptions>.row{align-items:end}
+#ecoOptions>.row:nth-of-type(5){border-top:1px solid var(--line);padding-top:12px;margin-top:20px}
+#editWeights{height:38px;font-size:13px;color:var(--accent);background:#1b3b38;border:1px solid #3a675d}
+#zoneControls{padding:0 10px 10px;border:1px solid var(--line);margin-top:10px;border-radius:10px}
+#zoneList{font-size:12px;color:#c4d5e6}
+#addZone[aria-pressed=true]{background:var(--accent);color:#102d27}
+#weightGrid{display:grid;grid-template-columns:1fr 1fr;gap:3px 15px;margin-block:10px;max-height:48dvh;overflow:auto}
+#weightGrid label{display:flex;justify-content:space-between;align-items:center;min-height:32px;cursor:pointer;border-bottom:1px solid #273543;padding:3px 5px;color:#d7e4ef}
+#weightGrid span{white-space:nowrap}
+#weightGrid .swatch,.areas .swatch{margin-right:6px}
+#content #weightGrid input{margin:0;width:58px;accent-color:var(--accent)}
+#content #weightGrid input[type=checkbox]{width:17px;height:17px;cursor:pointer}
+#weightGrid input[type=number]{background:#0e1925;color:#eff4fa;border:1px solid #354558;border-radius:4px;padding:4px}
+#weightNote{color:var(--accent);font-size:13px}
+.areas{font-size:13px;font-variant-numeric:tabular-nums;width:100%;border-collapse:collapse}
+.areas td,.areas th{border-bottom:1px solid var(--line);text-align:right;padding:5px 2px}
+.areas td:first-child,.areas th:first-child{text-align:left}
+#legend span{display:inline-block;vertical-align:middle;border-radius:3px;width:96px;height:9px}
+.heatKey{background:linear-gradient(90deg,#6a8ed9,#6fcddb,#e6e099,#ef9850,#be4841)}
+.rainKey{background:linear-gradient(90deg,#c9824a,#f0cb8d,#7dc299,#37a0b7,#6073cf)}
+@media(max-width:480px){
+ #weightGrid{gap:2px 5px;font-size:12px}#weightGrid label{padding:2px}
+ #content #weightGrid input[type=number]{width:46px}
+ #tabs button{font-size:12px}#tabs button[aria-pressed=true]:after{inset-inline:6px}
+}

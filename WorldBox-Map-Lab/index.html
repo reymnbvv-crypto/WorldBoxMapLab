@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>WorldBox 地圖工坊 · 地形生成器</title>
+<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./studio.css">
+<link rel="stylesheet" href="./environment.css">
+<link rel="stylesheet" href="./geography.css">
+<link rel="icon" href="./island.svg">
+<script defer src="./js/archive.js"></script>
+<script defer src="./js/world.js"></script>
+<script defer src="./js/palette.js"></script>
+<script defer src="./js/stats-v17.js"></script>
+<script defer src="./js/blank-v17.js"></script>
+<script defer src="./js/core.js"></script>
+<script defer src="./js/coast.js"></script>
+<script defer src="./js/relief.js"></script>
+<script defer src="./js/hydro.js"></script>
+<script defer src="./js/routes.js"></script>
+<script defer src="./js/climate.js"></script>
+<script defer src="./js/biomes.js"></script>
+<script defer src="./js/ecology.js"></script>
+<script defer src="./js/styles.js"></script>
+<script defer src="./js/strategy.js"></script>
+<script defer src="./js/littoral.js"></script>
+<script defer src="./js/ridges.js"></script>
+<script defer src="./js/drainage.js"></script>
+<script defer src="./js/morphology.js"></script>
+<script defer src="./js/landforms.js"></script>
+<script defer src="./js/atlas.js"></script>
+<script defer src="./js/insular.js"></script>
+<script defer src="./js/coast-budget.js"></script>
+<script defer src="./js/straits.js"></script>
+<script defer src="./js/archipelago.js"></script>
+<script defer src="./js/geography.js"></script>
+<script defer src="./js/probes.js"></script>
+<script defer src="./js/generate.js"></script>
+<script defer src="./js/view.js"></script>
+<script defer src="./js/environment-ui.js"></script>
+<script defer src="./js/style-ui.js"></script>
+<script defer src="./js/studio.js"></script>
+<script defer src="./js/app.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.6.12</small></div>
+  <div class="actions"><span class="offline"><i></i>本機離線</span>
+    <button id="guide" class="plain" title="使用說明" aria-label="使用說明"><i data-icon="help"></i><span>使用說明</span></button>
+    <button id="returnStudio" class="link" hidden>回生成器</button>
+    <button id="open"><i data-icon="folder"></i>開啟存檔</button>
+  </div>
+</header>
+<main>
+  <section class="mapPanel panel" aria-label="地圖預覽">
+    <div class="mapHead">
+      <div class="titleGroup"><i data-icon="map"></i><h2 id="title"></h2><span id="badge" class="tag"></span></div>
+      <div class="actions">
+        <select id="view" aria-label="生成圖層" hidden>
+          <option value="relief">地勢著色</option><option value="terrain" selected>遊戲地格</option>
+          <option value="skeleton">大陸骨架</option><option value="outline">半島與海灣</option>
+          <option value="shore">岸線細節</option><option value="land">河湖前海陸</option>
+          <option value="height">連續高度</option><option value="flow">流量與河湖</option>
+          <optgroup id="ecoViews" label="氣候與生態">
+            <option value="rain">降雨分布</option><option value="temperature">溫度</option>
+            <option value="humidity">土壤濕度</option><option value="biomes">群系分布</option>
+            <option value="plants">植被與冰雪</option>
+          </optgroup>
+          <option value="routes">陸路與水路</option><option value="regions" id="regionView">跨區交通</option><option value="diff">方案差異</option>
+        </select>
+        <div class="switch" id="layers" hidden>
+          <button id="terrain" aria-pressed="true">地形</button>
+          <button id="preview" aria-pressed="false">原圖</button>
+        </div>
+        <button id="grid" class="icon" title="地格網格" aria-label="地格網格" aria-pressed="false"><i data-icon="grid"></i></button>
+        <button id="full" class="icon" title="放大工作區" aria-label="放大工作區" aria-pressed="false"><i data-icon="expand"></i></button>
+      </div>
+    </div>
+    <div id="stage">
+      <canvas id="map" tabindex="0" aria-label="地圖。滾輪縮放，拖曳平移，點一下鎖定地格，方向鍵移動選取。"></canvas>
+      <div class="compass" aria-hidden="true"><span>N</span><svg viewBox="0 0 40 46"><path d="M20 2L8 40 20 32Z" fill="#fff"/><path d="M20 2L32 40 20 32Z" fill="#76dad9"/></svg></div>
+      <div class="floating zoom">
+        <button id="minus" class="icon" aria-label="縮小" title="縮小"><i data-icon="minus"></i></button>
+        <button id="scale" title="回到適合視窗的大小">100%</button>
+        <button id="plus" class="icon" aria-label="放大" title="放大"><i data-icon="plus"></i></button>
+        <button id="fit" class="icon" title="適合視窗" aria-label="適合視窗"><i data-icon="fit"></i></button>
+      </div>
+      <button id="locate" class="floating" hidden><i data-icon="pin"></i>定位三格</button>
+      <div id="legend" hidden></div>
+      <div id="pointerTip" hidden></div>
+    </div>
+    <div class="mapFoot">
+      <div class="actions"><i data-icon="target"></i><span id="coords">X —　Y —</span><span id="tile"></span></div>
+      <span class="hint" id="mapHint">滾輪縮放　·　拖曳平移　·　點選定位</span>
+    </div>
+    <div id="variants" hidden></div>
+  </section>
+  <aside id="studio" class="panel" hidden>
+    <div id="tabs">
+      <button data-tab="geography" aria-pressed="true">風格</button>
+      <button data-tab="settings" aria-pressed="false">世界</button>
+      <button data-tab="geology" aria-pressed="false">山川</button>
+      <button data-tab="environment" aria-pressed="false">環境</button>
+      <button data-tab="traffic" aria-pressed="false">評分</button>
+    </div>
+    <div id="scrollArea">
+      <section id="geography">
+        <div class="row"><h2>地理風格</h2><button class="link" id="jumpScores">比較評分 →</button></div>
+        <div id="styleCards"></div>
+        <p id="styleHint" class="muted"></p>
+        <div id="stylePanel">
+          <label>地形演算法<select id="terrainVersion">
+            <option value="0.6.11">v0.6.11　大島與海岸修正</option>
+            <option value="0.6.10">v0.6.10　大型島嶼與地域氣候</option>
+            <option value="0.6.9">v0.6.9　五型構圖與山川</option>
+            <option value="0.6.8">v0.6.8　交通測點與內海判定</option>
+            <option value="0.6.7">v0.6.7　陸橋分水與內海出口</option>
+            <option value="0.6.6">v0.6.6　大陸邊界、半島與內海</option>
+            <option value="0.6.5">v0.6.5　山脊、河谷與海岸</option>
+            <option value="0.6.0">v0.6　重現舊版地形</option>
+          </select></label>
+          <div id="blend" hidden>
+            <label>主構圖<select id="layoutChoice"><option value="auto">自動 · 最高權重</option></select></label>
+            <div id="mixInputs"></div>
+            <p class="muted" id="mixSummary"></p>
+          </div>
+          <label class="slider"><span>大陸差異<output id="spreadValue"></output></span>
+            <input id="spread" type="range" min="0" max="100"></label>
+          <p class="muted">依種子微調各區的海岸、山勢、平原與集水。調至 0 可共用同一組參數。</p>
+          <details id="requirements"><summary>必要條件 <span id="ruleCount"></span></summary>
+            <label class="tick"><input type="checkbox" id="mustSea">內海須有通往外海的出口</label>
+            <label class="tick"><input type="checkbox" id="mustPlain">最大腹地至少占土壤四分之一</label>
+            <label class="tick"><input type="checkbox" id="mustBasin">指定核心須有能排水的盆地</label>
+            <p class="muted">在「山川」指定核心。「世界」另設大陸數、陸橋與海峽。未達必要條件的方案保留供比較，停用匯出。</p>
+          </details>
+          <div id="localStats"></div>
+        </div>
+      </section>
+      <form id="settings" hidden>
+        <div class="row"><h2><i data-icon="map"></i>大陸配置</h2><button type="button" id="resetConfig" class="link">還原預設</button></div>
+        <label>世界種子<div class="row"><input id="seed" name="seed" maxlength="64" required><button type="button" id="dice" title="隨機種子" aria-label="隨機種子">換一組</button></div></label>
+        <div class="row"><label>寬度 · 區塊<input type="number" name="width" min="2" max="23" required></label>
+        <label>高度 · 區塊<input type="number" name="height" min="2" max="23" required></label></div>
+        <div id="sizeHelp" class="muted"></div>
+        <div id="landSlider"></div>
+        <div id="boundaries">
+          <label>地圖邊界<select name="boundary">
+            <option value="auto">自動配置</option><option value="ocean">四面環海</option>
+            <option value="extend">大陸延伸</option><option value="custom">自訂四側</option>
+          </select></label>
+          <div id="edgeChoices" hidden></div>
+          <p id="edgeNote" class="muted"></p>
+        </div>
+        <div class="row"><label>主要大陸<select name="count"><option value="1">1 塊</option><option value="2">2 塊</option><option value="3">3 塊</option><option value="4">4 塊</option><option value="5">5 塊</option></select></label>
+        <label>面積分配<select name="distribution"><option value="primary">一大多小</option><option value="even">接近均分</option></select></label></div>
+        <label class="tick"><input type="checkbox" name="strict">嚴格符合指定數量</label>
+        <p class="muted">以河湖生成前的陸地計算，占比達 10% 算一塊主要大陸。寬鬆模式允許偏差。</p>
+        <div class="row"><label>區域關係<select name="lock"><option value="free">自由形成</option><option value="land">必留陸橋</option><option value="water">必通海峽</option><option value="split">必分陸塊</option></select></label>
+        <label>交通偏好<select name="mode"><option value="balance">兩者平衡</option><option value="land">陸路優先</option><option value="water">通航優先</option><option value="natural">自然生成</option></select></label></div>
+        <p class="muted">在「山川」選擇要比較的區域。明確指定的條件優先。</p>
+      </form>
+      <form id="geology" hidden>
+        <h2><i data-icon="layers"></i>輪廓與海岸</h2><div id="coastControls"></div>
+        <div id="islandControls"></div>
+        <div id="islandPlan" hidden>
+          <h2>大型島嶼</h2>
+          <div class="row"><label>規劃數量<select name="islandCount">
+            <option value="-1">自動</option><option value="0">關閉</option><option value="1">指定 1 座</option>
+            <option value="2">指定 2 座</option><option value="3">指定 3 座</option><option value="4">指定 4 座</option>
+          </select></label>
+          <label>相對規模<select name="islandScale">
+            <option value="mixed">隨機分布</option><option value="compact">偏小 1～1.5%</option>
+            <option value="regular">適中 1.5～3%</option><option value="large">偏大 3～5%</option>
+            <option value="giant">巨型 6～8%</option>
+          </select></label></div>
+          <label>離岸傾向<select name="islandRange"><option value="mixed">混合</option><option value="near">近岸</option>
+            <option value="offshore">一般離島</option><option value="far">外海</option><option value="remote">遠洋</option></select></label>
+          <label class="tick"><input type="checkbox" name="islandPlain">優先保留連續腹地</label>
+          <p class="muted">面積以所屬大陸為準。自動模式可能沒有大島，隨機規模極少出現巨型。指定數量只計規劃的大島，空間不足時會提示。岸線仍可自然分裂成島。</p>
+        </div>
+        <div class="row"><label>水域格局<select name="bay"><option value="double">相對雙灣</option><option value="inner">內海與外灣</option><option value="none">不指定海灣</option></select></label>
+        <label>指定區域<select name="focus"><option value="1">核心 1</option><option value="2">核心 2</option><option value="3">核心 3</option><option value="4">核心 4</option><option value="5">核心 5</option></select></label></div>
+        <label id="seaLayoutField">內海沿岸<select name="seaLayout">
+          <option value="auto">自動 · 單一或多塊大陸</option><option value="single">單一大陸環抱</option>
+          <option value="shared">多塊大陸共圍</option>
+        </select></label>
+          <p class="muted">在「大陸骨架」圖層查看編號。地中海主構圖或指定內海時，先保留出海口。共圍需要至少兩塊主要大陸。其他格局採「必分陸塊」時，預留一塊給海峽切分。</p>
+        <div id="bayControls"></div>
+        <h2>山系與河網</h2><div id="hillControls"></div><div id="rainControls"></div>
+        <p class="muted">重抽只更換該層的子種子，套用後重算受影響的下游圖層。河寬只限制加寬筆刷。</p>
+      </form>
+      <div id="environment" hidden>
+        <div class="row"><h2>群系配置</h2><button id="areaReport" class="link">面積與比例</button></div>
+        <div id="ecoStats"></div>
+        <label class="tick"><input id="classic" type="checkbox">沿用 v0.3 降雨與草原地格</label>
+        <div id="ecoOptions">
+          <div class="row">
+            <label>分布模式<select id="ecoMode"><option value="natural">自然分布</option><option value="ratio">指定比例</option><option value="custom">自由配置</option></select></label>
+            <button id="editWeights">選擇群系</button>
+          </div>
+          <p id="ecoModeHint" class="muted"></p>
+          <div id="zoneControls" hidden>
+            <label>指定核心<select id="zoneId"></select></label>
+            <label class="slider"><span>核心半徑<output id="radiusValue"></output></span><input type="range" min="1" max="128" id="zoneRadius" value="16"></label>
+            <button id="addZone" class="wide" aria-pressed="false">在地圖上指定中心</button>
+            <div id="zoneList"></div>
+          </div>
+          <div id="coverInputs"></div>
+          <div class="row"><h2>風向與氣候</h2><button class="link" id="windView">查看降雨</button></div>
+          <label>盛行風<select id="wind"><option value="W">西風　西 → 東</option><option value="E">東風　東 → 西</option><option value="N">北風　北 → 南</option><option value="S">南風　南 → 北</option></select></label>
+          <div id="climateInputs"></div>
+          <label id="latitudeField" hidden>緯度範圍<select id="latitude">
+            <option value="auto">自動 · 依種子與陸地率</option><option value="world">完整世界</option>
+            <option value="tropic">熱帶</option><option value="north">北半球溫帶</option>
+            <option value="south">南半球溫帶</option><option value="polar">北方寒帶</option>
+          </select><span id="latitudeNote" class="muted"></span></label>
+          <div class="row" id="ecoSeeds"></div>
+          <p class="muted">冰雪只套用於山地與山峰。植被使用有樣本記錄的土壤與物件搭配，結果可在面積報告中查看。</p>
+        </div>
+      </div>
+      <div id="traffic" hidden></div>
+    </div>
+    <div id="studioActions">
+      <p id="warning" role="status" hidden></p>
+      <div class="row"><button id="submitMap" class="primary">生成地圖</button><button id="generatorExport"><i data-icon="download"></i>匯出 ZIP</button></div>
+      <div class="row"><button class="link" id="saveConfig">儲存設定</button><button class="link" id="loadConfig">載入設定</button><button class="link" id="distribution">地格分布</button></div>
+    </div>
+  </aside>
+  <aside id="inspector">
+    <section class="panel side">
+      <div class="row"><h2><i data-icon="layers"></i>世界概覽</h2><span id="format" class="muted"></span></div>
+      <div class="dimensions">
+        <div>地圖尺寸<strong id="dims"></strong></div><div>地格總數<strong id="total"></strong></div>
+      </div>
+      <div id="balance"></div><div id="bar"></div>
+      <div class="row statsHead"><h3>地格分布</h3><button class="link" id="all"></button></div>
+      <div id="shortList"></div>
+    </section>
+    <section class="panel side export">
+      <div class="row"><h2><i data-icon="box"></i>存檔驗證</h2><span id="ready" class="tag"></span></div>
+      <div id="notice"></div>
+      <div id="controls" hidden>
+        <label>輸出內容<select id="mode"><option value="A">A · 原樣往返</option><option value="B">B · 三格標記</option><option value="blank">全深海空白世界</option></select></label>
+        <label id="sizeLine" hidden>區塊尺寸<select id="size">
+          <option value="0">6 × 6　384 × 384</option><option value="1">6 × 4　384 × 256</option><option value="2">23 × 13　1472 × 832</option>
+        </select></label>
+      </div>
+      <button id="export" class="wide"></button>
+      <button id="report" class="link" hidden>檢視驗證報告 <i data-icon="right"></i></button>
+      <button id="compare" class="link" hidden><i data-icon="layers"></i>與另一份存檔逐格比對</button>
+    </section>
+  </aside>
+</main>
+<footer><span><i data-icon="shield"></i>檔案只在這台裝置處理，原檔不會被覆寫。</span><span>地形生成版　·　WorldBox 非官方工具</span></footer>
+
+<dialog id="modal" aria-labelledby="dialogTitle">
+  <div class="row"><h2 id="dialogTitle"></h2><button id="close" class="icon" aria-label="關閉"><i data-icon="close"></i></button></div>
+  <div id="content"></div>
+</dialog>
+<input type="file" id="files" multiple hidden accept=".wbox,.meta,.s3db,.png,.zip">
+<input type="file" id="directory" webkitdirectory multiple hidden>
+<input type="file" id="other" hidden accept=".wbox,.zip">
+<input type="file" id="configFile" hidden accept=".json">
+<template id="exportOptions">
+  <form id="saveForm" autocomplete="off" novalidate>
+    <label>世界名稱<input id="worldName" type="text" maxlength="64" required spellcheck="false"></label>
+    <div class="saveLayout">
+      <label>ZIP 內容<select id="saveLayout">
+        <option value="folder">完整存檔資料夾</option>
+        <option value="flat">五個檔案平放</option>
+      </select></label>
+      <label id="slotLine">存檔槽號碼<input id="saveSlot" type="text" inputmode="numeric" placeholder="例如 52" required aria-describedby="slotNote"></label>
+    </div>
+    <div id="slotNote">請選空槽。工坊無法查詢已用槽位，複製前請先確認同名資料夾不存在。</div>
+    <label>空白範本<select id="saveTemplate">
+      <option value="builtin">內建 · 版本 17</option>
+      <option value="local">自選 · 沿用世界法則與鏡頭縮放</option>
+    </select></label>
+    <div id="localTemplate" hidden>
+      <div>請選版本 17 的全深海空白世界，需包含五個檔案。只用於本次匯出。</div>
+      <div class="row">
+        <button id="pickTemplate" type="button">選擇資料夾</button>
+        <button id="pickTemplateZip" type="button">選擇五檔或 ZIP</button>
+      </div>
+      <div id="templateChoice" role="status"></div>
+      <input type="file" id="templateDir" webkitdirectory multiple hidden>
+      <input type="file" id="templateZip" multiple hidden accept=".zip,.wbox,.meta,.s3db,.png">
+    </div>
+    <div class="savePreview" role="status">
+      <strong id="zipLayout"></strong>
+      <span id="zipName"></span>
+    </div>
+    <button id="confirmExport" class="primary wide" type="submit" disabled><i data-icon="download"></i>驗證並下載 ZIP</button>
+  </form>
+</template>
+<div id="drag" hidden>放開以讀取一個存檔</div>
+<div id="busy" hidden role="status"></div>
+<div id="toast" hidden role="status"></div>
+</body>
+</html>

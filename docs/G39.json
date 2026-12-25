@@ -1,0 +1,37 @@
+{
+  "browser": "159.0.8154.113",
+  "terrain": "0.6.11",
+  "tiles": 98304,
+  "downloads": [
+    "WB-6x4-o726ti-C-natural-r611-eco.json",
+    "WorldBox-晨光群島-384x256-save52.zip",
+    "WorldBox-晨光群島-384x256-save52.zip",
+    "WB-6x4-o726ti-C-natural-r611-eco.json",
+    "WorldBox-海 _ 島 _ _b_晨曦_b_ _🌊_-384x256.zip",
+    "WorldBox-WB-6x4-o726ti-C-natural-r611-eco-384x256-save53.zip",
+    "WorldBox-WB-6x4-o726ti-C-natural-r611-eco-384x256-save55.zip"
+  ],
+  "invalidSlots": [
+    "-1",
+    "2.5",
+    "1e3",
+    "+52",
+    " 52",
+    "052",
+    "../52",
+    "52/",
+    "52\\",
+    "save52",
+    "５２",
+    "9007199254740992"
+  ],
+  "invalidTemplates": [
+    "nonempty",
+    "incomplete",
+    "mixed",
+    "damaged"
+  ],
+  "customProfileRemoved": true,
+  "settingsUnchanged": true,
+  "networkRequests": 0
+}

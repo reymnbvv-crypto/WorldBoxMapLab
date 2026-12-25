@@ -1,0 +1,1672 @@
+{
+  "browser": "159.0.8154.113",
+  "rows": [
+    {
+      "label": "自訂邊界",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 46.99,
+        "continents": 2,
+        "edges": [
+          146,
+          0,
+          87,
+          0
+        ],
+        "broad": 2,
+        "oceanCount": 2,
+        "islands": 9,
+        "largestOuter": 639,
+        "islandSoil": 1068,
+        "placed": 7,
+        "largestMinor": 639,
+        "capes": 3,
+        "neck": false,
+        "plain": 0.221,
+        "medium": 5,
+        "basin": false,
+        "straight": 11,
+        "shore": 16,
+        "mountain": 10,
+        "summit": 4,
+        "road": 7,
+        "ship": 0,
+        "links": 5,
+        "connected": 5,
+        "identicalChannel": false,
+        "sea": null
+      },
+      "recommended": "natural",
+      "big": [
+        {
+          "i": 79695,
+          "anchor": 49272,
+          "area": 639,
+          "parent": 31840,
+          "ratio": 0.020069095477386934,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 491,
+          "patch": 491,
+          "port": true,
+          "sea": true,
+          "gap": 8
+        }
+      ]
+    },
+    {
+      "label": "內陸95",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 94.82,
+        "continents": 1,
+        "edges": [
+          384,
+          247,
+          283,
+          256
+        ],
+        "broad": 4,
+        "oceanCount": 2,
+        "islands": 3,
+        "largestOuter": 40,
+        "islandSoil": 19,
+        "placed": 3,
+        "largestMinor": 40,
+        "capes": 0,
+        "neck": false,
+        "plain": 0.467,
+        "medium": 3,
+        "basin": false,
+        "straight": 10,
+        "shore": 20,
+        "mountain": 10,
+        "summit": 3,
+        "road": 13,
+        "ship": 3,
+        "links": 4,
+        "connected": 1,
+        "identicalChannel": true,
+        "sea": null
+      },
+      "recommended": "natural",
+      "big": []
+    },
+    {
+      "label": "內陸95陸橋",
+      "selected": {
+        "id": "bridge",
+        "errors": [],
+        "land": 94.83,
+        "continents": 1,
+        "edges": [
+          384,
+          247,
+          283,
+          256
+        ],
+        "broad": 4,
+        "oceanCount": 2,
+        "islands": 3,
+        "largestOuter": 40,
+        "islandSoil": 19,
+        "placed": 3,
+        "largestMinor": 40,
+        "capes": 0,
+        "neck": false,
+        "plain": 0.433,
+        "medium": 4,
+        "basin": false,
+        "straight": 10,
+        "shore": 20,
+        "mountain": 10,
+        "summit": 3,
+        "road": 16,
+        "ship": 3,
+        "links": 4,
+        "connected": 1,
+        "identicalChannel": true,
+        "sea": null
+      },
+      "recommended": "natural",
+      "big": []
+    },
+    {
+      "label": "內陸95鎖定",
+      "selected": {
+        "id": "bridge",
+        "errors": [],
+        "land": 94.83,
+        "continents": 1,
+        "edges": [
+          384,
+          247,
+          283,
+          256
+        ],
+        "broad": 4,
+        "oceanCount": 2,
+        "islands": 3,
+        "largestOuter": 40,
+        "islandSoil": 19,
+        "placed": 3,
+        "largestMinor": 40,
+        "capes": 0,
+        "neck": false,
+        "plain": 0.433,
+        "medium": 4,
+        "basin": false,
+        "straight": 10,
+        "shore": 20,
+        "mountain": 10,
+        "summit": 3,
+        "road": 16,
+        "ship": 3,
+        "links": 4,
+        "connected": 1,
+        "identicalChannel": true,
+        "sea": null
+      },
+      "recommended": "bridge",
+      "big": []
+    },
+    {
+      "label": "A",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 47.68,
+        "continents": 2,
+        "edges": [
+          0,
+          13,
+          64,
+          7
+        ],
+        "broad": 1,
+        "oceanCount": 2,
+        "islands": 5,
+        "largestOuter": 128,
+        "islandSoil": 119,
+        "placed": 4,
+        "largestMinor": 128,
+        "capes": 3,
+        "neck": false,
+        "plain": 0.658,
+        "medium": 1,
+        "basin": false,
+        "straight": 7,
+        "shore": 11,
+        "mountain": 5,
+        "summit": 1,
+        "road": 12,
+        "ship": 0,
+        "links": 2,
+        "connected": 2,
+        "identicalChannel": false,
+        "sea": null
+      },
+      "recommended": "bridge",
+      "big": []
+    },
+    {
+      "label": "B",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 47.27,
+        "continents": 2,
+        "edges": [
+          41,
+          48,
+          56,
+          2
+        ],
+        "broad": 3,
+        "oceanCount": 5,
+        "islands": 8,
+        "largestOuter": 639,
+        "islandSoil": 652,
+        "placed": 8,
+        "largestMinor": 639,
+        "capes": 5,
+        "neck": false,
+        "plain": 0.109,
+        "medium": 9,
+        "basin": false,
+        "straight": 10,
+        "shore": 10,
+        "mountain": 8,
+        "summit": 4,
+        "road": 6,
+        "ship": 0,
+        "links": 6,
+        "connected": 6,
+        "identicalChannel": false,
+        "sea": null
+      },
+      "recommended": "natural",
+      "big": [
+        {
+          "i": 87195,
+          "anchor": 53850,
+          "area": 639,
+          "parent": 31834,
+          "ratio": 0.020072878054909846,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 428,
+          "patch": 428,
+          "port": true,
+          "sea": true,
+          "gap": 7
+        }
+      ]
+    },
+    {
+      "label": "C",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 46.62,
+        "continents": 2,
+        "edges": [
+          0,
+          53,
+          63,
+          10
+        ],
+        "broad": 2,
+        "oceanCount": 2,
+        "islands": 5,
+        "largestOuter": 637,
+        "islandSoil": 714,
+        "placed": 4,
+        "largestMinor": 637,
+        "capes": 4,
+        "neck": false,
+        "plain": 0.308,
+        "medium": 6,
+        "basin": true,
+        "straight": 10,
+        "shore": 11,
+        "mountain": 11,
+        "summit": 4,
+        "road": 2,
+        "ship": 0,
+        "links": 6,
+        "connected": 6,
+        "identicalChannel": false,
+        "sea": null
+      },
+      "recommended": "natural",
+      "big": [
+        {
+          "i": 22115,
+          "anchor": 39265,
+          "area": 637,
+          "parent": 31765,
+          "ratio": 0.02005351802298127,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 407,
+          "patch": 407,
+          "port": true,
+          "sea": true,
+          "gap": 8
+        }
+      ]
+    },
+    {
+      "label": "D",
+      "selected": {
+        "id": "channel",
+        "errors": [],
+        "land": 47.59,
+        "continents": 2,
+        "edges": [
+          70,
+          0,
+          102,
+          0
+        ],
+        "broad": 2,
+        "oceanCount": 2,
+        "islands": 3,
+        "largestOuter": 645,
+        "islandSoil": 618,
+        "placed": 4,
+        "largestMinor": 645,
+        "capes": 1,
+        "neck": false,
+        "plain": 0.442,
+        "medium": 4,
+        "basin": false,
+        "straight": 12,
+        "shore": 17,
+        "mountain": 9,
+        "summit": 4,
+        "road": 3,
+        "ship": 5,
+        "links": 4,
+        "connected": 4,
+        "identicalChannel": true,
+        "sea": {
+          "valid": true,
+          "sharedPlan": false,
+          "shores": 1,
+          "area": 7435,
+          "exits": 1,
+          "widths": [
+            5
+          ],
+          "angles": [
+            154
+          ],
+          "bowls": 2,
+          "innerIslands": 2,
+          "coastalReach": 1
+        }
+      },
+      "recommended": "natural",
+      "big": [
+        {
+          "i": 24075,
+          "anchor": 10114,
+          "area": 645,
+          "parent": 32140,
+          "ratio": 0.020068450528935907,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 452,
+          "patch": 452,
+          "port": true,
+          "sea": true,
+          "gap": 8
+        }
+      ]
+    },
+    {
+      "label": "E",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 47.59,
+        "continents": 2,
+        "edges": [
+          72,
+          0,
+          0,
+          10
+        ],
+        "broad": 1,
+        "oceanCount": 2,
+        "islands": 8,
+        "largestOuter": 3339,
+        "islandSoil": 3581,
+        "placed": 7,
+        "largestMinor": 3339,
+        "capes": 6,
+        "neck": false,
+        "plain": 0.189,
+        "medium": 7,
+        "basin": false,
+        "straight": 13,
+        "shore": 15,
+        "mountain": 12,
+        "summit": 4,
+        "road": 4,
+        "ship": 1,
+        "links": 5,
+        "connected": 5,
+        "identicalChannel": false,
+        "sea": null
+      },
+      "recommended": "natural",
+      "big": [
+        {
+          "i": 71845,
+          "anchor": 40025,
+          "area": 650,
+          "parent": 32253,
+          "ratio": 0.02015316404675534,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 458,
+          "patch": 458,
+          "port": true,
+          "sea": true,
+          "gap": 13
+        }
+      ]
+    },
+    {
+      "label": "mix",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 47.19,
+        "continents": 2,
+        "edges": [
+          47,
+          0,
+          94,
+          0
+        ],
+        "broad": 2,
+        "oceanCount": 2,
+        "islands": 4,
+        "largestOuter": 644,
+        "islandSoil": 647,
+        "placed": 3,
+        "largestMinor": 644,
+        "capes": 2,
+        "neck": false,
+        "plain": 0.304,
+        "medium": 7,
+        "basin": false,
+        "straight": 12,
+        "shore": 17,
+        "mountain": 8,
+        "summit": 3,
+        "road": 4,
+        "ship": 5,
+        "links": 6,
+        "connected": 4,
+        "identicalChannel": true,
+        "sea": {
+          "valid": true,
+          "sharedPlan": false,
+          "shores": 1,
+          "area": 7516,
+          "exits": 1,
+          "widths": [
+            5
+          ],
+          "angles": [
+            72
+          ],
+          "bowls": 2,
+          "innerIslands": 1,
+          "coastalReach": 1
+        }
+      },
+      "recommended": "natural",
+      "big": [
+        {
+          "i": 10615,
+          "anchor": 13954,
+          "area": 644,
+          "parent": 32087,
+          "ratio": 0.020070433508897683,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 458,
+          "patch": 458,
+          "port": true,
+          "sea": true,
+          "gap": 23
+        }
+      ]
+    },
+    {
+      "label": "歐洲單大陸",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 46.55,
+        "continents": 1,
+        "edges": [
+          181,
+          0,
+          70,
+          125
+        ],
+        "broad": 3,
+        "oceanCount": 4,
+        "islands": 5,
+        "largestOuter": 947,
+        "islandSoil": 843,
+        "placed": 5,
+        "largestMinor": 947,
+        "capes": 2,
+        "neck": false,
+        "plain": 0.245,
+        "medium": 5,
+        "basin": false,
+        "straight": 12,
+        "shore": 12,
+        "mountain": 14,
+        "summit": 4,
+        "road": 2,
+        "ship": 0,
+        "links": 7,
+        "connected": 7,
+        "identicalChannel": false,
+        "sea": null
+      },
+      "recommended": "natural",
+      "big": [
+        {
+          "i": 8680,
+          "anchor": 58414,
+          "area": 947,
+          "parent": 47234,
+          "ratio": 0.02004911716136681,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 661,
+          "patch": 661,
+          "port": true,
+          "sea": true,
+          "gap": 11
+        }
+      ]
+    },
+    {
+      "label": "四面環海",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 47.57,
+        "continents": 1,
+        "edges": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "broad": 0,
+        "oceanCount": 1,
+        "islands": 9,
+        "largestOuter": 949,
+        "islandSoil": 1202,
+        "placed": 9,
+        "largestMinor": 949,
+        "capes": 2,
+        "neck": false,
+        "plain": 0.257,
+        "medium": 6,
+        "basin": false,
+        "straight": 12,
+        "shore": 21,
+        "mountain": 14,
+        "summit": 4,
+        "road": 5,
+        "ship": 7,
+        "links": 7,
+        "connected": 7,
+        "identicalChannel": false,
+        "sea": null
+      },
+      "recommended": "natural",
+      "big": [
+        {
+          "i": 81725,
+          "anchor": 66971,
+          "area": 949,
+          "parent": 47145,
+          "ratio": 0.02012938805811857,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 720,
+          "patch": 719,
+          "port": true,
+          "sea": true,
+          "gap": 13
+        }
+      ]
+    },
+    {
+      "label": "單陸內海",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 47.59,
+        "continents": 2,
+        "edges": [
+          70,
+          0,
+          102,
+          0
+        ],
+        "broad": 2,
+        "oceanCount": 2,
+        "islands": 3,
+        "largestOuter": 645,
+        "islandSoil": 618,
+        "placed": 4,
+        "largestMinor": 645,
+        "capes": 1,
+        "neck": false,
+        "plain": 0.442,
+        "medium": 4,
+        "basin": false,
+        "straight": 12,
+        "shore": 17,
+        "mountain": 9,
+        "summit": 4,
+        "road": 3,
+        "ship": 5,
+        "links": 4,
+        "connected": 4,
+        "identicalChannel": true,
+        "sea": {
+          "valid": true,
+          "sharedPlan": false,
+          "shores": 1,
+          "area": 7435,
+          "exits": 1,
+          "widths": [
+            5
+          ],
+          "angles": [
+            154
+          ],
+          "bowls": 2,
+          "innerIslands": 2,
+          "coastalReach": 1
+        }
+      },
+      "recommended": "natural",
+      "big": [
+        {
+          "i": 24075,
+          "anchor": 10114,
+          "area": 645,
+          "parent": 32140,
+          "ratio": 0.020068450528935907,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 452,
+          "patch": 452,
+          "port": true,
+          "sea": true,
+          "gap": 8
+        }
+      ]
+    },
+    {
+      "label": "共圍內海",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 47.7,
+        "continents": 2,
+        "edges": [
+          0,
+          0,
+          22,
+          0
+        ],
+        "broad": 0,
+        "oceanCount": 1,
+        "islands": 3,
+        "largestOuter": 628,
+        "islandSoil": 612,
+        "placed": 3,
+        "largestMinor": 628,
+        "capes": 3,
+        "neck": false,
+        "plain": 0.201,
+        "medium": 7,
+        "basin": false,
+        "straight": 9,
+        "shore": 27,
+        "mountain": 9,
+        "summit": 4,
+        "road": 0,
+        "ship": 6,
+        "links": 6,
+        "connected": 6,
+        "identicalChannel": true,
+        "sea": {
+          "valid": true,
+          "sharedPlan": true,
+          "shores": 2,
+          "area": 9364,
+          "exits": 2,
+          "widths": [
+            6,
+            7
+          ],
+          "angles": [
+            102,
+            249
+          ],
+          "bowls": 2,
+          "innerIslands": 2,
+          "coastalReach": 0.5942622950819673
+        }
+      },
+      "recommended": "natural",
+      "big": [
+        {
+          "i": 75680,
+          "anchor": 46188,
+          "area": 628,
+          "parent": 31199,
+          "ratio": 0.020128850283662937,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 438,
+          "patch": 438,
+          "port": true,
+          "sea": true,
+          "gap": 13
+        }
+      ]
+    },
+    {
+      "label": "雙島共圍",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 47.68,
+        "continents": 2,
+        "edges": [
+          0,
+          0,
+          18,
+          0
+        ],
+        "broad": 0,
+        "oceanCount": 1,
+        "islands": 4,
+        "largestOuter": 678,
+        "islandSoil": 1016,
+        "placed": 4,
+        "largestMinor": 678,
+        "capes": 3,
+        "neck": false,
+        "plain": 0.2,
+        "medium": 6,
+        "basin": false,
+        "straight": 9,
+        "shore": 15,
+        "mountain": 9,
+        "summit": 4,
+        "road": 0,
+        "ship": 6,
+        "links": 6,
+        "connected": 6,
+        "identicalChannel": true,
+        "sea": {
+          "valid": true,
+          "sharedPlan": true,
+          "shores": 2,
+          "area": 9493,
+          "exits": 2,
+          "widths": [
+            6,
+            7
+          ],
+          "angles": [
+            102,
+            249
+          ],
+          "bowls": 2,
+          "innerIslands": 2,
+          "coastalReach": 0.5934291581108829
+        }
+      },
+      "recommended": "natural",
+      "big": [
+        {
+          "i": 75680,
+          "anchor": 46188,
+          "area": 628,
+          "parent": 30573,
+          "ratio": 0.020541000228960195,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 438,
+          "patch": 438,
+          "port": true,
+          "sea": true,
+          "gap": 14
+        },
+        {
+          "i": 12710,
+          "anchor": 46188,
+          "area": 678,
+          "parent": 30573,
+          "ratio": 0.02217643018349524,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 508,
+          "patch": 508,
+          "port": true,
+          "sea": true,
+          "gap": 25
+        }
+      ]
+    },
+    {
+      "label": "巨型離島",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 47.38,
+        "continents": 2,
+        "edges": [
+          0,
+          0,
+          62,
+          111
+        ],
+        "broad": 2,
+        "oceanCount": 2,
+        "islands": 11,
+        "largestOuter": 2207,
+        "islandSoil": 2095,
+        "placed": 9,
+        "largestMinor": 2207,
+        "capes": 3,
+        "neck": false,
+        "plain": 0.183,
+        "medium": 6,
+        "basin": false,
+        "straight": 10,
+        "shore": 26,
+        "mountain": 11,
+        "summit": 4,
+        "road": 0,
+        "ship": 9,
+        "links": 5,
+        "connected": 5,
+        "identicalChannel": false,
+        "sea": null
+      },
+      "recommended": "bridge",
+      "big": [
+        {
+          "i": 78595,
+          "anchor": 26730,
+          "area": 2207,
+          "parent": 30802,
+          "ratio": 0.07165119148107266,
+          "size": "giant",
+          "intact": true,
+          "range": true,
+          "soil": 1657,
+          "patch": 1657,
+          "port": true,
+          "sea": true,
+          "gap": 10
+        }
+      ]
+    },
+    {
+      "label": "北方山島",
+      "selected": {
+        "id": "bridge",
+        "errors": [],
+        "land": 47.28,
+        "continents": 2,
+        "edges": [
+          0,
+          0,
+          64,
+          111
+        ],
+        "broad": 2,
+        "oceanCount": 2,
+        "islands": 7,
+        "largestOuter": 1319,
+        "islandSoil": 1364,
+        "placed": 5,
+        "largestMinor": 1319,
+        "capes": 3,
+        "neck": false,
+        "plain": 0.23,
+        "medium": 5,
+        "basin": false,
+        "straight": 10,
+        "shore": 26,
+        "mountain": 11,
+        "summit": 4,
+        "road": 8,
+        "ship": 4,
+        "links": 6,
+        "connected": 6,
+        "identicalChannel": false,
+        "sea": null
+      },
+      "recommended": "bridge",
+      "big": [
+        {
+          "i": 84360,
+          "anchor": 26730,
+          "area": 1319,
+          "parent": 31676,
+          "ratio": 0.041640358631140295,
+          "size": "large",
+          "intact": true,
+          "range": true,
+          "soil": 783,
+          "patch": 783,
+          "port": true,
+          "sea": true,
+          "gap": 31
+        }
+      ]
+    },
+    {
+      "label": "無規劃大島",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 46.67,
+        "continents": 2,
+        "edges": [
+          0,
+          53,
+          66,
+          13
+        ],
+        "broad": 2,
+        "oceanCount": 2,
+        "islands": 5,
+        "largestOuter": 297,
+        "islandSoil": 341,
+        "placed": 4,
+        "largestMinor": 297,
+        "capes": 4,
+        "neck": false,
+        "plain": 0.314,
+        "medium": 6,
+        "basin": true,
+        "straight": 11,
+        "shore": 11,
+        "mountain": 11,
+        "summit": 4,
+        "road": 2,
+        "ship": 0,
+        "links": 6,
+        "connected": 6,
+        "identicalChannel": false,
+        "sea": null
+      },
+      "recommended": "natural",
+      "big": []
+    },
+    {
+      "label": "近岸",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 46.55,
+        "continents": 2,
+        "edges": [
+          0,
+          53,
+          63,
+          10
+        ],
+        "broad": 2,
+        "oceanCount": 2,
+        "islands": 5,
+        "largestOuter": 637,
+        "islandSoil": 606,
+        "placed": 4,
+        "largestMinor": 637,
+        "capes": 4,
+        "neck": false,
+        "plain": 0.309,
+        "medium": 6,
+        "basin": true,
+        "straight": 10,
+        "shore": 11,
+        "mountain": 11,
+        "summit": 4,
+        "road": 2,
+        "ship": 0,
+        "links": 6,
+        "connected": 6,
+        "identicalChannel": false,
+        "sea": null
+      },
+      "recommended": "natural",
+      "big": [
+        {
+          "i": 14430,
+          "anchor": 39265,
+          "area": 637,
+          "parent": 31765,
+          "ratio": 0.02005351802298127,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 406,
+          "patch": 406,
+          "port": true,
+          "sea": true,
+          "gap": 5
+        }
+      ]
+    },
+    {
+      "label": "遠洋",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 46.41,
+        "continents": 2,
+        "edges": [
+          0,
+          53,
+          63,
+          10
+        ],
+        "broad": 2,
+        "oceanCount": 2,
+        "islands": 5,
+        "largestOuter": 637,
+        "islandSoil": 695,
+        "placed": 4,
+        "largestMinor": 637,
+        "capes": 4,
+        "neck": false,
+        "plain": 0.308,
+        "medium": 6,
+        "basin": true,
+        "straight": 10,
+        "shore": 11,
+        "mountain": 11,
+        "summit": 4,
+        "road": 2,
+        "ship": 0,
+        "links": 6,
+        "connected": 6,
+        "identicalChannel": false,
+        "sea": null
+      },
+      "recommended": "natural",
+      "big": [
+        {
+          "i": 91220,
+          "anchor": 39265,
+          "area": 637,
+          "parent": 31765,
+          "ratio": 0.02005351802298127,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 504,
+          "patch": 504,
+          "port": true,
+          "sea": true,
+          "gap": 69
+        }
+      ]
+    },
+    {
+      "label": "比例2",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 47.03,
+        "continents": 2,
+        "edges": [
+          22,
+          24,
+          28,
+          0
+        ],
+        "broad": 3,
+        "oceanCount": 5,
+        "islands": 5,
+        "largestOuter": 159,
+        "islandSoil": 268,
+        "placed": 5,
+        "largestMinor": 159,
+        "capes": 5,
+        "neck": false,
+        "plain": 0.25,
+        "medium": 5,
+        "basin": false,
+        "straight": 7,
+        "shore": 9,
+        "mountain": 4,
+        "summit": 2,
+        "road": 4,
+        "ship": 0,
+        "links": 6,
+        "connected": 6,
+        "identicalChannel": false,
+        "sea": null
+      },
+      "recommended": "natural",
+      "big": [
+        {
+          "i": 13178,
+          "anchor": 13294,
+          "area": 159,
+          "parent": 7938,
+          "ratio": 0.0200302343159486,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 140,
+          "patch": 140,
+          "port": true,
+          "sea": true,
+          "gap": 5
+        }
+      ]
+    },
+    {
+      "label": "比例4",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 47.27,
+        "continents": 2,
+        "edges": [
+          41,
+          48,
+          56,
+          2
+        ],
+        "broad": 3,
+        "oceanCount": 5,
+        "islands": 8,
+        "largestOuter": 639,
+        "islandSoil": 652,
+        "placed": 8,
+        "largestMinor": 639,
+        "capes": 5,
+        "neck": false,
+        "plain": 0.109,
+        "medium": 9,
+        "basin": false,
+        "straight": 10,
+        "shore": 10,
+        "mountain": 8,
+        "summit": 4,
+        "road": 6,
+        "ship": 0,
+        "links": 6,
+        "connected": 6,
+        "identicalChannel": false,
+        "sea": null
+      },
+      "recommended": "natural",
+      "big": [
+        {
+          "i": 87195,
+          "anchor": 53850,
+          "area": 639,
+          "parent": 31834,
+          "ratio": 0.020072878054909846,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 428,
+          "patch": 428,
+          "port": true,
+          "sea": true,
+          "gap": 7
+        }
+      ]
+    },
+    {
+      "label": "比例6",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 47.96,
+        "continents": 2,
+        "edges": [
+          63,
+          72,
+          85,
+          6
+        ],
+        "broad": 3,
+        "oceanCount": 5,
+        "islands": 9,
+        "largestOuter": 1439,
+        "islandSoil": 2076,
+        "placed": 9,
+        "largestMinor": 1439,
+        "capes": 5,
+        "neck": false,
+        "plain": 0.095,
+        "medium": 7,
+        "basin": false,
+        "straight": 13,
+        "shore": 14,
+        "mountain": 12,
+        "summit": 5,
+        "road": 7,
+        "ship": 0,
+        "links": 6,
+        "connected": 6,
+        "identicalChannel": false,
+        "sea": null
+      },
+      "recommended": "natural",
+      "big": [
+        {
+          "i": 86134,
+          "anchor": 123401,
+          "area": 1439,
+          "parent": 71705,
+          "ratio": 0.020068335541454572,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 929,
+          "patch": 929,
+          "port": true,
+          "sea": true,
+          "gap": 14
+        }
+      ]
+    },
+    {
+      "label": "四島",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 47.16,
+        "continents": 2,
+        "edges": [
+          41,
+          48,
+          53,
+          1
+        ],
+        "broad": 3,
+        "oceanCount": 5,
+        "islands": 9,
+        "largestOuter": 692,
+        "islandSoil": 1857,
+        "placed": 9,
+        "largestMinor": 692,
+        "capes": 5,
+        "neck": false,
+        "plain": 0.125,
+        "medium": 8,
+        "basin": false,
+        "straight": 10,
+        "shore": 14,
+        "mountain": 8,
+        "summit": 4,
+        "road": 6,
+        "ship": 0,
+        "links": 6,
+        "connected": 6,
+        "identicalChannel": false,
+        "sea": null
+      },
+      "recommended": "natural",
+      "big": [
+        {
+          "i": 87195,
+          "anchor": 53850,
+          "area": 639,
+          "parent": 29987,
+          "ratio": 0.02130923400140061,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 428,
+          "patch": 428,
+          "port": true,
+          "sea": true,
+          "gap": 12
+        },
+        {
+          "i": 28225,
+          "anchor": 53850,
+          "area": 692,
+          "parent": 29987,
+          "ratio": 0.023076666555507386,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 493,
+          "patch": 493,
+          "port": true,
+          "sea": true,
+          "gap": 22
+        },
+        {
+          "i": 63995,
+          "anchor": 53850,
+          "area": 566,
+          "parent": 29987,
+          "ratio": 0.018874845766498817,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 435,
+          "patch": 435,
+          "port": true,
+          "sea": true,
+          "gap": 7
+        },
+        {
+          "i": 47080,
+          "anchor": 53850,
+          "area": 589,
+          "parent": 29987,
+          "ratio": 0.01964184479941308,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 438,
+          "patch": 438,
+          "port": true,
+          "sea": true,
+          "gap": 10
+        }
+      ]
+    },
+    {
+      "label": "遠島134大圖",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 47.84,
+        "continents": 2,
+        "edges": [
+          0,
+          0,
+          126,
+          263
+        ],
+        "broad": 2,
+        "oceanCount": 5,
+        "islands": 6,
+        "largestOuter": 13176,
+        "islandSoil": 13923,
+        "placed": 4,
+        "largestMinor": 13176,
+        "capes": 3,
+        "neck": false,
+        "plain": 0.177,
+        "medium": 5,
+        "basin": false,
+        "straight": 13,
+        "shore": 20,
+        "mountain": 27,
+        "summit": 9,
+        "road": 1,
+        "ship": 6,
+        "links": 5,
+        "connected": 5,
+        "identicalChannel": false,
+        "sea": null
+      },
+      "recommended": "bridge",
+      "big": [
+        {
+          "i": 536147,
+          "anchor": 103935,
+          "area": 13176,
+          "parent": 183542,
+          "ratio": 0.07178738381405891,
+          "size": "giant",
+          "intact": true,
+          "range": true,
+          "soil": 9926,
+          "patch": 9926,
+          "port": true,
+          "sea": true,
+          "gap": 29
+        }
+      ]
+    },
+    {
+      "label": "大型",
+      "selected": {
+        "id": "natural",
+        "errors": [],
+        "land": 48.14,
+        "continents": 3,
+        "edges": [
+          179,
+          0,
+          469,
+          0
+        ],
+        "broad": 2,
+        "oceanCount": 3,
+        "islands": 11,
+        "largestOuter": 4838,
+        "islandSoil": 7462,
+        "placed": 7,
+        "largestMinor": 4838,
+        "capes": 5,
+        "neck": false,
+        "plain": 0.141,
+        "medium": 5,
+        "basin": false,
+        "straight": 21,
+        "shore": 28,
+        "mountain": 24,
+        "summit": 9,
+        "road": 12,
+        "ship": 16,
+        "links": 5,
+        "connected": 5,
+        "identicalChannel": false,
+        "sea": null
+      },
+      "recommended": "natural",
+      "big": [
+        {
+          "i": 907538,
+          "anchor": 470686,
+          "area": 4838,
+          "parent": 281368,
+          "ratio": 0.017194563703050808,
+          "size": "regular",
+          "intact": true,
+          "range": true,
+          "soil": 3089,
+          "patch": 3088,
+          "port": true,
+          "sea": true,
+          "gap": 16
+        }
+      ]
+    }
+  ],
+  "history": [
+    {
+      "label": "A",
+      "version": "0.6.10"
+    },
+    {
+      "label": "B",
+      "version": "0.6.10"
+    },
+    {
+      "label": "C",
+      "version": "0.6.10"
+    },
+    {
+      "label": "D",
+      "version": "0.6.10"
+    },
+    {
+      "label": "E",
+      "version": "0.6.10"
+    },
+    {
+      "label": "mix",
+      "version": "0.6.10"
+    },
+    {
+      "label": "巨型離島",
+      "version": "0.6.10"
+    },
+    {
+      "label": "四島",
+      "version": "0.6.10"
+    },
+    {
+      "label": "北方山島",
+      "version": "0.6.10"
+    },
+    {
+      "label": "雙島共圍",
+      "version": "0.6.10"
+    },
+    {
+      "label": "比例6",
+      "version": "0.6.10"
+    },
+    {
+      "label": "無規劃大島",
+      "version": "0.6.10"
+    },
+    {
+      "label": "A",
+      "version": "0.6.9"
+    },
+    {
+      "label": "B",
+      "version": "0.6.9"
+    },
+    {
+      "label": "C",
+      "version": "0.6.9"
+    },
+    {
+      "label": "D",
+      "version": "0.6.9"
+    },
+    {
+      "label": "E",
+      "version": "0.6.9"
+    },
+    {
+      "label": "mix",
+      "version": "0.6.9"
+    },
+    {
+      "label": "內陸95鎖定",
+      "version": "0.6.9"
+    },
+    {
+      "label": "共圍內海",
+      "version": "0.6.9"
+    },
+    {
+      "label": "群峰中原",
+      "version": "0.6.9"
+    },
+    {
+      "label": "暖泉東亞",
+      "version": "0.6.9"
+    },
+    {
+      "label": "A",
+      "version": "0.6.8"
+    },
+    {
+      "label": "B",
+      "version": "0.6.8"
+    },
+    {
+      "label": "C",
+      "version": "0.6.8"
+    },
+    {
+      "label": "D",
+      "version": "0.6.8"
+    },
+    {
+      "label": "E",
+      "version": "0.6.8"
+    },
+    {
+      "label": "mix",
+      "version": "0.6.8"
+    },
+    {
+      "label": "內陸95鎖定",
+      "version": "0.6.8"
+    },
+    {
+      "label": "北海歐洲陸橋",
+      "version": "0.6.8"
+    },
+    {
+      "label": "大潮單陸",
+      "version": "0.6.8"
+    },
+    {
+      "label": "內陸95陸橋",
+      "version": "0.6.7"
+    },
+    {
+      "label": "共圍內海",
+      "version": "0.6.7"
+    },
+    {
+      "label": "歐洲單大陸",
+      "version": "0.6.7"
+    },
+    {
+      "label": "C",
+      "version": "0.6.7"
+    },
+    {
+      "label": "內陸95",
+      "version": "0.6.6"
+    },
+    {
+      "label": "共圍內海",
+      "version": "0.6.6"
+    },
+    {
+      "label": "歐洲單大陸",
+      "version": "0.6.6"
+    },
+    {
+      "label": "A",
+      "version": "0.6.5"
+    },
+    {
+      "label": "B",
+      "version": "0.6.5"
+    },
+    {
+      "label": "C",
+      "version": "0.6.5"
+    },
+    {
+      "label": "D",
+      "version": "0.6.5"
+    },
+    {
+      "label": "E",
+      "version": "0.6.5"
+    },
+    {
+      "label": "mix",
+      "version": "0.6.5"
+    }
+  ]
+}

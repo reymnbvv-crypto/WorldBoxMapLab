@@ -1,0 +1,5971 @@
+{
+  "seeds": [
+    "晨星 731",
+    "北海 12",
+    "遠山 84",
+    "旭日 102",
+    "白露 372",
+    "驟雨 881",
+    "南洋 930",
+    "霜月 504",
+    "松濤 817",
+    "碧嶺 303",
+    "大潮 119",
+    "群峰 625",
+    "楓葉 456",
+    "杉林 203",
+    "飛鳥 997",
+    "潮汐 61",
+    "雪原 437",
+    "雲海 914",
+    "新月 76",
+    "海燕 368"
+  ],
+  "crossings": [
+    {
+      "key": "A",
+      "seed": "晨星 731",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "晨星 731",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "晨星 731",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "晨星 731",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "晨星 731",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "晨星 731",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "晨星 731",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "晨星 731",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "北海 12",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "北海 12",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "北海 12",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "北海 12",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "北海 12",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "北海 12",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "北海 12",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "北海 12",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "遠山 84",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "遠山 84",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "遠山 84",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "遠山 84",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "遠山 84",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "遠山 84",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "遠山 84",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "遠山 84",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "旭日 102",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "旭日 102",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "旭日 102",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "旭日 102",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "旭日 102",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "旭日 102",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "旭日 102",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "旭日 102",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "白露 372",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "白露 372",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "白露 372",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "白露 372",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "白露 372",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "白露 372",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "白露 372",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "白露 372",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "驟雨 881",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "驟雨 881",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "驟雨 881",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "驟雨 881",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "驟雨 881",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "驟雨 881",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "驟雨 881",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "驟雨 881",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "南洋 930",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "南洋 930",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "南洋 930",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "南洋 930",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "南洋 930",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "南洋 930",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "南洋 930",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "南洋 930",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "霜月 504",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "霜月 504",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "霜月 504",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "霜月 504",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "霜月 504",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "霜月 504",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "霜月 504",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "霜月 504",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "松濤 817",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "松濤 817",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "松濤 817",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "松濤 817",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "松濤 817",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "松濤 817",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "松濤 817",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "松濤 817",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "碧嶺 303",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "碧嶺 303",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "碧嶺 303",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "碧嶺 303",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "碧嶺 303",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "碧嶺 303",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "碧嶺 303",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "碧嶺 303",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "海嶺 1729",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "海嶺 1729",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "海嶺 1729",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "海嶺 1729",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "海嶺 1729",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "海嶺 1729",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "海嶺 1729",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "海嶺 1729",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "海嶺 1866",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "海嶺 1866",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "海嶺 1866",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "海嶺 1866",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "海嶺 1866",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "海嶺 1866",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "海嶺 1866",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "海嶺 1866",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "海嶺 2003",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "海嶺 2003",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "海嶺 2003",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "海嶺 2003",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "海嶺 2003",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "海嶺 2003",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "海嶺 2003",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "海嶺 2003",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "海嶺 2140",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "海嶺 2140",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "海嶺 2140",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "海嶺 2140",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "海嶺 2140",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "海嶺 2140",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "海嶺 2140",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "海嶺 2140",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "海嶺 2277",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "海嶺 2277",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "海嶺 2277",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "海嶺 2277",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "海嶺 2277",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "海嶺 2277",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "海嶺 2277",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "海嶺 2277",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "海嶺 2414",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "海嶺 2414",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "海嶺 2414",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "海嶺 2414",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "海嶺 2414",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "海嶺 2414",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "海嶺 2414",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "海嶺 2414",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "海嶺 2551",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "海嶺 2551",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "海嶺 2551",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "海嶺 2551",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "海嶺 2551",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "海嶺 2551",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "海嶺 2551",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "海嶺 2551",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "海嶺 2688",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "海嶺 2688",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "海嶺 2688",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "海嶺 2688",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "海嶺 2688",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "海嶺 2688",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "海嶺 2688",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "海嶺 2688",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "海嶺 2825",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "海嶺 2825",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "海嶺 2825",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "海嶺 2825",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "海嶺 2825",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "海嶺 2825",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "海嶺 2825",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "海嶺 2825",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "海嶺 2962",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "A",
+      "seed": "海嶺 2962",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "海嶺 2962",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "B",
+      "seed": "海嶺 2962",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "海嶺 2962",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "C",
+      "seed": "海嶺 2962",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "海嶺 2962",
+      "count": 1,
+      "land": 48,
+      "bridge": 8
+    },
+    {
+      "key": "E",
+      "seed": "海嶺 2962",
+      "count": 1,
+      "land": 95,
+      "bridge": 8
+    }
+  ],
+  "seas": [
+    {
+      "spec": {
+        "key": "D",
+        "seed": "晨星 731",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6244,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "晨星 731",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 7864,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "晨星 731",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6244,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "北海 12",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 4203,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 10
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "北海 12",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5366,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 9
+          },
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "北海 12",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5366,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 9
+          },
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "遠山 84",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5397,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "遠山 84",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6912,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 8
+          },
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "遠山 84",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5397,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "旭日 102",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6052,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "旭日 102",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 9686,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 9
+          },
+          {
+            "width": 10
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "旭日 102",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 9686,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 9
+          },
+          {
+            "width": 10
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "白露 372",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 2847,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 3
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "白露 372",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 3969,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 7
+          },
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "白露 372",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 3969,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 7
+          },
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "驟雨 881",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 3371,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "驟雨 881",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 4529,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 7
+          },
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "驟雨 881",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 3371,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "南洋 930",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5982,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 3
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "南洋 930",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 7741,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 4
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "南洋 930",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5982,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 3
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "霜月 504",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6417,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "霜月 504",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 8415,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 7
+          },
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "霜月 504",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6417,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "松濤 817",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 7548,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "松濤 817",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 9787,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 8
+          },
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "松濤 817",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 7548,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "碧嶺 303",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 7847,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "碧嶺 303",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 9944,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 3
+          },
+          {
+            "width": 2
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "碧嶺 303",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 9944,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 3
+          },
+          {
+            "width": 2
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "大潮 119",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": false
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "大潮 119",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 4887,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 4
+          },
+          {
+            "width": 3
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "大潮 119",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 4887,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 4
+          },
+          {
+            "width": 3
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "群峰 625",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 4456,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 10
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "群峰 625",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5735,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "群峰 625",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5735,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "楓葉 456",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 3368,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "楓葉 456",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 4455,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "楓葉 456",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 4455,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "杉林 203",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6894,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 4
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "杉林 203",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 8575,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 9
+          },
+          {
+            "width": 11
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "杉林 203",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 8575,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 9
+          },
+          {
+            "width": 11
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "飛鳥 997",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6636,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "飛鳥 997",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 8788,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 4
+          },
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "飛鳥 997",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6636,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "潮汐 61",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 3828,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "潮汐 61",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 4901,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "潮汐 61",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 4901,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "雪原 437",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 4653,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "雪原 437",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5940,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 7
+          },
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "雪原 437",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 4653,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "雲海 914",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5941,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "雲海 914",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6695,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 4
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "雲海 914",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6695,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 4
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "新月 76",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6386,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 10
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "新月 76",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 7636,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 8
+          },
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "新月 76",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6386,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 10
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海燕 368",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6058,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 4
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海燕 368",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5660,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 7
+          },
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海燕 368",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5660,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 7
+          },
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 1729",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 3356,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 1729",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 4296,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 1729",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 3356,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 1866",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 3879,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 1866",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5160,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 1866",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5160,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2003",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 3974,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2003",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 4942,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 3
+          },
+          {
+            "width": 3
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2003",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 3974,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2140",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 4162,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2140",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6050,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2140",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 4162,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2277",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5105,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2277",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6621,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 4
+          },
+          {
+            "width": 4
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2277",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5105,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2414",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5270,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 10
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2414",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 9641,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 7
+          },
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2414",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 9641,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 7
+          },
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2551",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 3020,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2551",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 4164,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 8
+          },
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2551",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 3020,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2688",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 2665,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2688",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 3473,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2688",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 3473,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2825",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5859,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2825",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 7241,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 4
+          },
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2825",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5859,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2962",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 3857,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2962",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5060,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 4
+          },
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 2962",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 3857,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3099",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5993,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3099",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 8054,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3099",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 8054,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3236",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 3660,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3236",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 4752,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 3
+          },
+          {
+            "width": 3
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3236",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 3660,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3373",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5358,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3373",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6936,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3373",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6936,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3510",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5266,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3510",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6176,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3510",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5266,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3647",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 2576,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3647",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6139,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 3
+          },
+          {
+            "width": 4
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3647",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6139,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 3
+          },
+          {
+            "width": 4
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3784",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6226,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3784",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 8125,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 10
+          },
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3784",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 8125,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 10
+          },
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3921",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 4697,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3921",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6238,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 3921",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 6238,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 4058",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 3264,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 4058",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 4392,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 4058",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 4392,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 4195",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 5928,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 4195",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 7636,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 10
+          },
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 4195",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 7636,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 10
+          },
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 4332",
+        "seaLayout": "single"
+      },
+      "prior": {
+        "valid": true,
+        "area": 2122,
+        "outlets": 1,
+        "gates": [
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 4332",
+        "seaLayout": "shared"
+      },
+      "prior": {
+        "valid": true,
+        "area": 2848,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "海嶺 4332",
+        "seaLayout": "auto"
+      },
+      "prior": {
+        "valid": true,
+        "area": 2848,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 331",
+        "seaLayout": "shared",
+        "width": 6,
+        "height": 4
+      },
+      "prior": {
+        "valid": true,
+        "area": 5277,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 9
+          },
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 582",
+        "seaLayout": "shared",
+        "width": 4,
+        "height": 6
+      },
+      "prior": {
+        "valid": true,
+        "area": 5196,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 10
+          },
+          {
+            "width": 14
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 833",
+        "seaLayout": "shared",
+        "width": 3,
+        "height": 3
+      },
+      "prior": {
+        "valid": true,
+        "area": 2047,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 1084",
+        "seaLayout": "shared",
+        "width": 6,
+        "height": 4
+      },
+      "prior": {
+        "valid": true,
+        "area": 5386,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 7
+          },
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 1335",
+        "seaLayout": "shared",
+        "width": 4,
+        "height": 6
+      },
+      "prior": {
+        "valid": true,
+        "area": 6126,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 10
+          },
+          {
+            "width": 14
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 1586",
+        "seaLayout": "shared",
+        "width": 3,
+        "height": 3
+      },
+      "prior": {
+        "valid": true,
+        "area": 2607,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 1837",
+        "seaLayout": "shared",
+        "width": 6,
+        "height": 4
+      },
+      "prior": {
+        "valid": true,
+        "area": 7124,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 7
+          },
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 2088",
+        "seaLayout": "shared",
+        "width": 4,
+        "height": 6
+      },
+      "prior": {
+        "valid": true,
+        "area": 8286,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 10
+          },
+          {
+            "width": 11
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 2339",
+        "seaLayout": "shared",
+        "width": 3,
+        "height": 3
+      },
+      "prior": {
+        "valid": true,
+        "area": 2487,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 2
+          },
+          {
+            "width": 2
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 2590",
+        "seaLayout": "shared",
+        "width": 6,
+        "height": 4
+      },
+      "prior": {
+        "valid": true,
+        "area": 9387,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 2841",
+        "seaLayout": "shared",
+        "width": 4,
+        "height": 6
+      },
+      "prior": {
+        "valid": true,
+        "area": 9785,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 3092",
+        "seaLayout": "shared",
+        "width": 3,
+        "height": 3
+      },
+      "prior": {
+        "valid": true,
+        "area": 2317,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 7
+          },
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 3343",
+        "seaLayout": "shared",
+        "width": 6,
+        "height": 4
+      },
+      "prior": {
+        "valid": true,
+        "area": 7038,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 3
+          },
+          {
+            "width": 4
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 3594",
+        "seaLayout": "shared",
+        "width": 4,
+        "height": 6
+      },
+      "prior": {
+        "valid": true,
+        "area": 7763,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 7
+          },
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 3845",
+        "seaLayout": "shared",
+        "width": 3,
+        "height": 3
+      },
+      "prior": {
+        "valid": true,
+        "area": 2013,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 3
+          },
+          {
+            "width": 4
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 4096",
+        "seaLayout": "shared",
+        "width": 6,
+        "height": 4
+      },
+      "prior": {
+        "valid": true,
+        "area": 3611,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 9
+          },
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 4347",
+        "seaLayout": "shared",
+        "width": 4,
+        "height": 6
+      },
+      "prior": {
+        "valid": true,
+        "area": 7208,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 7
+          },
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 4598",
+        "seaLayout": "shared",
+        "width": 3,
+        "height": 3
+      },
+      "prior": {
+        "valid": true,
+        "area": 1735,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 3
+          },
+          {
+            "width": 2
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 4849",
+        "seaLayout": "shared",
+        "width": 6,
+        "height": 4
+      },
+      "prior": {
+        "valid": true,
+        "area": 5917,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 10
+          },
+          {
+            "width": 11
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 5100",
+        "seaLayout": "shared",
+        "width": 4,
+        "height": 6
+      },
+      "prior": {
+        "valid": true,
+        "area": 4439,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 4
+          },
+          {
+            "width": 4
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 5351",
+        "seaLayout": "shared",
+        "width": 3,
+        "height": 3
+      },
+      "prior": {
+        "valid": true,
+        "area": 2758,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 4
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 5602",
+        "seaLayout": "shared",
+        "width": 6,
+        "height": 4
+      },
+      "prior": {
+        "valid": true,
+        "area": 4011,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 4
+          },
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 5853",
+        "seaLayout": "shared",
+        "width": 4,
+        "height": 6
+      },
+      "prior": {
+        "valid": true,
+        "area": 6576,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 9
+          },
+          {
+            "width": 11
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 6104",
+        "seaLayout": "shared",
+        "width": 3,
+        "height": 3
+      },
+      "prior": {
+        "valid": true,
+        "area": 1595,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 3
+          },
+          {
+            "width": 3
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 6355",
+        "seaLayout": "shared",
+        "width": 6,
+        "height": 4
+      },
+      "prior": {
+        "valid": true,
+        "area": 5747,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 9
+          },
+          {
+            "width": 10
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 6606",
+        "seaLayout": "shared",
+        "width": 4,
+        "height": 6
+      },
+      "prior": {
+        "valid": true,
+        "area": 8599,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 3
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 6857",
+        "seaLayout": "shared",
+        "width": 3,
+        "height": 3
+      },
+      "prior": {
+        "valid": true,
+        "area": 1925,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 4
+          },
+          {
+            "width": 4
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 7108",
+        "seaLayout": "shared",
+        "width": 6,
+        "height": 4
+      },
+      "prior": {
+        "valid": true,
+        "area": 5261,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 8
+          },
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 7359",
+        "seaLayout": "shared",
+        "width": 4,
+        "height": 6
+      },
+      "prior": {
+        "valid": true,
+        "area": 2870,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 7
+          },
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 7610",
+        "seaLayout": "shared",
+        "width": 3,
+        "height": 3
+      },
+      "prior": {
+        "valid": true,
+        "area": 2456,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 7
+          },
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 7861",
+        "seaLayout": "shared",
+        "width": 6,
+        "height": 4
+      },
+      "prior": {
+        "valid": true,
+        "area": 6899,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 3
+          },
+          {
+            "width": 4
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 8112",
+        "seaLayout": "shared",
+        "width": 4,
+        "height": 6
+      },
+      "prior": {
+        "valid": true,
+        "area": 5197,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 3
+          },
+          {
+            "width": 3
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 8363",
+        "seaLayout": "shared",
+        "width": 3,
+        "height": 3
+      },
+      "prior": {
+        "valid": true,
+        "area": 4288,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 7
+          },
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 8614",
+        "seaLayout": "shared",
+        "width": 6,
+        "height": 4
+      },
+      "prior": {
+        "valid": true,
+        "area": 9363,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 3
+          },
+          {
+            "width": 2
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 8865",
+        "seaLayout": "shared",
+        "width": 4,
+        "height": 6
+      },
+      "prior": {
+        "valid": true,
+        "area": 3601,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 9116",
+        "seaLayout": "shared",
+        "width": 3,
+        "height": 3
+      },
+      "prior": {
+        "valid": true,
+        "area": 2569,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 7
+          },
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 9367",
+        "seaLayout": "shared",
+        "width": 6,
+        "height": 4
+      },
+      "prior": {
+        "valid": true,
+        "area": 3972,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 4
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 9618",
+        "seaLayout": "shared",
+        "width": 4,
+        "height": 6
+      },
+      "prior": {
+        "valid": true,
+        "area": 7996,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 9869",
+        "seaLayout": "shared",
+        "width": 3,
+        "height": 3
+      },
+      "prior": {
+        "valid": true,
+        "area": 1987,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 10120",
+        "seaLayout": "shared",
+        "width": 6,
+        "height": 4
+      },
+      "prior": {
+        "valid": true,
+        "area": 6427,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 9
+          },
+          {
+            "width": 10
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 10371",
+        "seaLayout": "shared",
+        "width": 4,
+        "height": 6
+      },
+      "prior": {
+        "valid": true,
+        "area": 8693,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 10
+          },
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 10622",
+        "seaLayout": "shared",
+        "width": 3,
+        "height": 3
+      },
+      "prior": {
+        "valid": true,
+        "area": 2021,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 10873",
+        "seaLayout": "shared",
+        "width": 6,
+        "height": 4
+      },
+      "prior": {
+        "valid": true,
+        "area": 6167,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 8
+          },
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 11124",
+        "seaLayout": "shared",
+        "width": 4,
+        "height": 6
+      },
+      "prior": {
+        "valid": true,
+        "area": 5774,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 8
+          },
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 11375",
+        "seaLayout": "shared",
+        "width": 3,
+        "height": 3
+      },
+      "prior": {
+        "valid": true,
+        "area": 1720,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 4
+          },
+          {
+            "width": 3
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 11626",
+        "seaLayout": "shared",
+        "width": 6,
+        "height": 4
+      },
+      "prior": {
+        "valid": true,
+        "area": 12916,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 3
+          },
+          {
+            "width": 4
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 11877",
+        "seaLayout": "shared",
+        "width": 4,
+        "height": 6
+      },
+      "prior": {
+        "valid": true,
+        "area": 5868,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 12128",
+        "seaLayout": "shared",
+        "width": 3,
+        "height": 3
+      },
+      "prior": {
+        "valid": true,
+        "area": 2490,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 4
+          },
+          {
+            "width": 4
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 12379",
+        "seaLayout": "shared",
+        "width": 6,
+        "height": 4
+      },
+      "prior": {
+        "valid": true,
+        "area": 8020,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 8
+          },
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 12630",
+        "seaLayout": "shared",
+        "width": 4,
+        "height": 6
+      },
+      "prior": {
+        "valid": true,
+        "area": 5639,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 8
+          },
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 12881",
+        "seaLayout": "shared",
+        "width": 3,
+        "height": 3
+      },
+      "prior": {
+        "valid": true,
+        "area": 2838,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 7
+          },
+          {
+            "width": 8
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 13132",
+        "seaLayout": "shared",
+        "width": 6,
+        "height": 4
+      },
+      "prior": {
+        "valid": true,
+        "area": 7675,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 13383",
+        "seaLayout": "shared",
+        "width": 4,
+        "height": 6
+      },
+      "prior": {
+        "valid": true,
+        "area": 5959,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 4
+          },
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 13634",
+        "seaLayout": "shared",
+        "width": 3,
+        "height": 3
+      },
+      "prior": {
+        "valid": true,
+        "area": 2288,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 4
+          },
+          {
+            "width": 5
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 13885",
+        "seaLayout": "shared",
+        "width": 6,
+        "height": 4
+      },
+      "prior": {
+        "valid": true,
+        "area": 3614,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 7
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 14136",
+        "seaLayout": "shared",
+        "width": 4,
+        "height": 6
+      },
+      "prior": {
+        "valid": true,
+        "area": 5124,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 8
+          },
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 14387",
+        "seaLayout": "shared",
+        "width": 3,
+        "height": 3
+      },
+      "prior": {
+        "valid": true,
+        "area": 2066,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 6
+          },
+          {
+            "width": 6
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 14638",
+        "seaLayout": "shared",
+        "width": 6,
+        "height": 4
+      },
+      "prior": {
+        "valid": true,
+        "area": 6486,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 9
+          },
+          {
+            "width": 9
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 14889",
+        "seaLayout": "shared",
+        "width": 4,
+        "height": 6
+      },
+      "prior": {
+        "valid": true,
+        "area": 5807,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 3
+          },
+          {
+            "width": 4
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "key": "D",
+        "seed": "岬灣 15140",
+        "seaLayout": "shared",
+        "width": 3,
+        "height": 3
+      },
+      "prior": {
+        "valid": true,
+        "area": 1553,
+        "outlets": 2,
+        "gates": [
+          {
+            "width": 5
+          },
+          {
+            "width": 5
+          }
+        ]
+      }
+    }
+  ],
+  "water": {
+    "0.6.10": [
+      {
+        "key": "A",
+        "seed": "晨星 731",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "北海 12",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "遠山 84",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "B",
+        "seed": "晨星 731",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "B",
+        "seed": "北海 12",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "B",
+        "seed": "遠山 84",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "B",
+        "seed": "旭日 102",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "晨星 731",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "北海 12",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "遠山 84",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "旭日 102",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "E",
+        "seed": "晨星 731",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "E",
+        "seed": "北海 12",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "E",
+        "seed": "旭日 102",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "晨星 731",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "A",
+        "seed": "北海 12",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "A",
+        "seed": "遠山 84",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "B",
+        "seed": "北海 12",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "B",
+        "seed": "遠山 84",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "B",
+        "seed": "旭日 102",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "C",
+        "seed": "晨星 731",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "C",
+        "seed": "北海 12",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "C",
+        "seed": "旭日 102",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "E",
+        "seed": "北海 12",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "A",
+        "seed": "晨星 731",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "北海 12",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "遠山 84",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "旭日 102",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "B",
+        "seed": "北海 12",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "B",
+        "seed": "遠山 84",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "B",
+        "seed": "旭日 102",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "晨星 731",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "遠山 84",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "旭日 102",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "E",
+        "seed": "晨星 731",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "E",
+        "seed": "北海 12",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "E",
+        "seed": "旭日 102",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "晨星 731",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "A",
+        "seed": "北海 12",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "A",
+        "seed": "旭日 102",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "B",
+        "seed": "北海 12",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "B",
+        "seed": "旭日 102",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "C",
+        "seed": "晨星 731",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "C",
+        "seed": "北海 12",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "C",
+        "seed": "旭日 102",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "E",
+        "seed": "北海 12",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "A",
+        "seed": "晨星 731",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "北海 12",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "遠山 84",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "旭日 102",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "B",
+        "seed": "北海 12",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "B",
+        "seed": "遠山 84",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "B",
+        "seed": "旭日 102",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "晨星 731",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "北海 12",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "遠山 84",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "旭日 102",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "E",
+        "seed": "晨星 731",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "E",
+        "seed": "北海 12",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "E",
+        "seed": "旭日 102",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "晨星 731",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "A",
+        "seed": "北海 12",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "A",
+        "seed": "遠山 84",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "A",
+        "seed": "旭日 102",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "B",
+        "seed": "北海 12",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "B",
+        "seed": "遠山 84",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "B",
+        "seed": "旭日 102",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "C",
+        "seed": "晨星 731",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "C",
+        "seed": "北海 12",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "C",
+        "seed": "旭日 102",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "E",
+        "seed": "北海 12",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      }
+    ],
+    "0.6.11": [
+      {
+        "key": "A",
+        "seed": "晨星 731",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "北海 12",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "遠山 84",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "B",
+        "seed": "晨星 731",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "B",
+        "seed": "北海 12",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "B",
+        "seed": "遠山 84",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "B",
+        "seed": "旭日 102",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "晨星 731",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "北海 12",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "遠山 84",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "旭日 102",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "E",
+        "seed": "晨星 731",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "E",
+        "seed": "北海 12",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "E",
+        "seed": "旭日 102",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "晨星 731",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "A",
+        "seed": "北海 12",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "A",
+        "seed": "遠山 84",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "B",
+        "seed": "北海 12",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "B",
+        "seed": "遠山 84",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "B",
+        "seed": "旭日 102",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "C",
+        "seed": "晨星 731",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "C",
+        "seed": "北海 12",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "C",
+        "seed": "旭日 102",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "E",
+        "seed": "北海 12",
+        "height": 2,
+        "width": 3,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "A",
+        "seed": "晨星 731",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "北海 12",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "遠山 84",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "旭日 102",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "B",
+        "seed": "北海 12",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "B",
+        "seed": "遠山 84",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "B",
+        "seed": "旭日 102",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "晨星 731",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "遠山 84",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "旭日 102",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "E",
+        "seed": "晨星 731",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "E",
+        "seed": "北海 12",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "E",
+        "seed": "旭日 102",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "晨星 731",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "A",
+        "seed": "北海 12",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "A",
+        "seed": "旭日 102",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "B",
+        "seed": "北海 12",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "B",
+        "seed": "旭日 102",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "C",
+        "seed": "晨星 731",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "C",
+        "seed": "北海 12",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "C",
+        "seed": "旭日 102",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "E",
+        "seed": "北海 12",
+        "height": 4,
+        "width": 6,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "A",
+        "seed": "晨星 731",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "北海 12",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "遠山 84",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "旭日 102",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "B",
+        "seed": "北海 12",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "B",
+        "seed": "遠山 84",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "B",
+        "seed": "旭日 102",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "晨星 731",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "北海 12",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "遠山 84",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "C",
+        "seed": "旭日 102",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "E",
+        "seed": "晨星 731",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "E",
+        "seed": "北海 12",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "E",
+        "seed": "旭日 102",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "near"
+      },
+      {
+        "key": "A",
+        "seed": "晨星 731",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "A",
+        "seed": "北海 12",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "A",
+        "seed": "遠山 84",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "A",
+        "seed": "旭日 102",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "B",
+        "seed": "北海 12",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "B",
+        "seed": "遠山 84",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "B",
+        "seed": "旭日 102",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "C",
+        "seed": "晨星 731",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "C",
+        "seed": "北海 12",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "C",
+        "seed": "旭日 102",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      },
+      {
+        "key": "E",
+        "seed": "北海 12",
+        "height": 6,
+        "width": 9,
+        "islandCount": 1,
+        "islandScale": "regular",
+        "islandRange": "remote"
+      }
+    ]
+  }
+}
