@@ -29,7 +29,7 @@
 | [tests/](./tests/) 和 [fixtures/](./fixtures/) | 自動化檢查與跨版本測試資料 |
 | [docs/](./docs/) | 遊戲地格、範例設定及 v0.6.12 驗證紀錄 |
 
-第一階段移交包含目前版本和可獨立執行的測試。原始存檔、遊戲測試槽、完整歷史圖庫與歷版 ZIP 留在原工作區。舊版文件中的本機測試指令供追溯，這份副本的執行方式如下。公開散布前仍需確認內建空白統計庫的使用條件。
+第一階段移交包含目前版本和可獨立執行的測試。原始存檔、遊戲測試槽、完整歷史圖庫與歷版 ZIP 留在原工作區。舊版文件中的本機測試指令供追溯，這份副本的執行方式如下。本次網站含內建空白統計庫，範本來源見[技術筆記](./TECHNICAL.md#v0612)。
 
 ## 開發環境
 
@@ -52,4 +52,10 @@ npx playwright install --with-deps chromium
 | `npm run preview:coast` | 以遊戲地格重建六組海岸滑桿圖，輸出至 `驗證輸出/v0.6.11-驗證/遊戲地格對照.html` |
 | `npm run release:zip` | 驗證後在根目錄建立新版離線網站 ZIP，同名檔存在時停止 |
 
-一般修改先跑 `npm test`，依受影響功能加跑相關檢查。測試資料的來源和像素核對方式見[技術筆記](./TECHNICAL.md#github-import)。部署網站時只需要前端目錄。本專案目前未啟用自動發布。
+一般修改先跑 `npm test`，依受影響功能加跑相關檢查。測試資料的來源和像素核對方式見[技術筆記](./TECHNICAL.md#github-import)。
+
+## GitHub Pages
+
+[開啟線上工坊](https://reymnbvv-crypto.github.io/WorldBoxMapLab/) · [查看部署紀錄](https://github.com/reymnbvv-crypto/WorldBoxMapLab/actions/workflows/pages.yml)
+
+當 `main` 的 `WorldBox-Map-Lab/` 或 [Pages 工作流程](./.github/workflows/pages.yml) 有變更時，GitHub Actions 會執行 `npm test` 和 `npm run test:browser`。兩項都通過後，只發布前端目錄的內容。可在 Actions 選擇「Run workflow」並指定 `main` 重新部署。網站在瀏覽器內處理地圖與存檔，離線版仍可直接開啟。

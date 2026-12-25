@@ -1418,6 +1418,13 @@ node tests/release66.cjs
 
 舊版章節內的重跑命令保留為研究紀錄。第一階段可用的命令與檔案見 [README.md](./README.md)。
 
+<a id="pages-deployment"></a>
+### GitHub Pages 部署
+
+專案擁有者已確認本次可公開散布 v0.6.12 的內建空白統計庫。來源與資料隔離詳見 [v0.6.12](#v0612)。[工作流程](./.github/workflows/pages.yml) 只上傳 `WorldBox-Map-Lab/` 的內容，讓 `index.html` 位於網站的 `/WorldBoxMapLab/` 根目錄。文件、測試與開發依賴均留在網站外。
+
+Pages 來源設為 GitHub Actions，`github-pages` 環境限 `main`。檢查工作以 Node.js 24 和執行器的 Chrome 跑基本回歸、離線匯出與模擬子路徑測試。部署工作只在檢查通過後執行，並以 HTTP 請求核對線上工坊首頁。完整 W01 另需跨瀏覽器實測。
+
 ### 案例索引
 
 | 編號 | 測試內容 | 應記錄的結果 |
