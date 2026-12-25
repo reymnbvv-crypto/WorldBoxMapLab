@@ -36,6 +36,8 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
   const dice=()=>crypto.getRandomValues(new Uint32Array(1))[0];
   const adjustments=MapLab.adjustUI({current:()=>result,selected:()=>v,accept,job,notify,setView,locate,redraw,dice});
   MapLab.batch({current:()=>result,dirty:()=>dirty,accept,job,notify,dice});
+  const images=MapLab.imageUI({job,accept,notify,size:()=>result.c.terrain?result.c:
+    {width:+fields.width.value,height:+fields.height.value}});
   function read(){
     const c={version:core.version};
     for(const [key,f] of Object.entries(fields))c[key]=f.type==='checkbox'?f.checked:typeof generate.defaults[key]==='number'?Number(f.value):f.value;
@@ -239,7 +241,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
     const reset=change||!result||result.b.w!==r.b.w||result.b.h!==r.b.h||result.c.seed!==r.c.seed;
     adjustments.reset();
     result=r;v=sel||r.pick;
-    // Phase 0 only replays the source. Never rebuild it from the random-world form.
+    // External surfaces never rebuild from the random-world form.
     if(change){
       environment.cancel();
       $('tabs').hidden=$(tab).hidden=$('openBatch').disabled=source;
@@ -315,7 +317,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,exportMap,redraw})=>{
     if(key==='routes'&&v.t.port.ports[i])return '通海候選岸格';
     return '';
   }
-  return {init:()=>accept(generate.run(generate.defaults)),canvas,detail,place:pt=>adjustments.place(pt)||environment.place(pt),cancel:adjustments.cancel,
+  return {init:()=>accept(generate.run(generate.defaults)),images,canvas,detail,place:pt=>adjustments.place(pt)||environment.place(pt),cancel:adjustments.cancel,
     draw:(ctx,x,y,s)=>{
       if($('view').value==='routes')view.overlay(ctx,v,x,y,s);
       if($('view').value==='regions'&&v.analysis)view.network(ctx,v,x,y,s);

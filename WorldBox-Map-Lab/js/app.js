@@ -3,6 +3,8 @@
  const $=id=>document.getElementById(id);
  const {world:codec,archive,palette}=MapLab;
  const paths={
+  image:'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2zM3 17l5-5 4 4 4-5 5 6M14 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  sample:'M13 6l3-3a3 3 0 0 1 5 4l-4 4M10 5l9 9M12 7L4 15l-1 6 6-1 8-8',
   batch:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   folder:'M3 7V5q0-1 1-1h6l3 3h7q1 0 1 1v2M2 10h20l-2 10H4z',
   help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3q-1 0-1 2M12 17h.01',
@@ -70,8 +72,10 @@
  $('open').onclick=choose;
  $('guide').onclick=()=>modal('使用說明',
   '<h3>1　生成與比較</h3><p>選擇「風格」，在「世界」設定尺寸與種子，再按「套用並生成」。自訂混合按權重配置海岸與地勢，主構圖可手動指定。大陸差異會依同一種子調整各核心。主要大陸以河湖生成前的陸地計算。</p>'+
-  '<p>「儲存設定」保留種子、演算法版本與選定方案。每邊 2–23 區塊，共最多 299 區塊。v0.7.1 沿用 v0.6.11 地形，內建存檔範本尚未在遊戲中測試。</p>'+
-  '<p>載入含外部地形的設定檔後，可查看圖層、儲存設定及匯出原貌。按「回預設世界」可返回隨機生成器。本版尚未開放直接匯入圖片。</p>'+
+  '<p>「儲存設定」保留種子、演算法版本與選定方案。每邊 2–23 區塊，共最多 299 區塊。v0.8.0 沿用 v0.6.11 地形，內建存檔範本尚未在遊戲中測試。</p>'+
+  '<h3>圖片生成地圖</h3><p>按「匯入圖片」或拖入單張 PNG、JPEG。用「取海色」或「取陸色」點選原圖，調整色彩容差。透明剪影可用「透明度」。手繪圖選「線稿」會填滿封閉區域，湖泊也會填滿。缺口修補可能接合狹窄海峽，請用疊合預覽確認。</p>'+
+  '<p>拖曳或按方向鍵移動圖片，設定縮放及區塊尺寸。擴圖預設補海，貼邊大陸可選「延伸邊緣」。保留小島會嘗試替消失的島嶼補一格。生成前請儲存原世界設定。</p>'+
+  '<p>圖片只辨識海陸，採用距岸坡度。預設不新增河湖。儲存設定保留地格及可信度，可離線載入，若要重新辨識請保留原圖。按「回預設世界」返回隨機生成器。</p>'+
   '<h3>局部重算與加島</h3><p>使用 v0.6.11 地形，到「調整」選擇重算類別，或按「新增島嶼」點選海面。調整半徑或重抽輪廓，確認後會更新三案，可復原最近一次調整。換種子、尺寸或演算法會清除手動島嶼，建議先儲存設定。</p>'+
   '<h3>批量生成</h3><p>依相同參數生成 2 至 6 個不同種子的世界。點縮圖放大，保留喜歡的候選圖，再重抽其餘位置。選用後仍能比較三種地形方案。</p>'+
   '<h3>2　探索地圖</h3><p>滑鼠滾輪縮放，拖曳平移，點一下鎖定座標，再點同一格或按 Esc 解除。可用方向鍵移動、＋／－縮放、0 重設。左下角為 (0, 0)。地形圖按地格代表色繪製，原圖另外包含植被與建物。</p>'+
@@ -101,14 +105,29 @@
    const list=[...input.files];input.value='';importFiles(list);
  };
  let depth=0;
- window.addEventListener('dragenter',e=>{if(!e.dataTransfer.types.includes('Files'))return;e.preventDefault();depth++;$('drag').hidden=false;});
+ window.addEventListener('dragenter',e=>{
+   if(!e.dataTransfer.types.includes('Files'))return;
+   e.preventDefault();depth++;
+   if($('imageDialog').open){$('imageDialog').classList.add('dragging');return;}
+   set('drag',world.generated?'放開以匯入圖片或讀取存檔':'放開以讀取一個存檔');
+   $('drag').hidden=false;
+ });
  window.addEventListener('dragover',e=>e.preventDefault());
- window.addEventListener('dragleave',()=>{depth=Math.max(0,depth-1);if(!depth)$('drag').hidden=true;});
+ window.addEventListener('dragleave',()=>{
+   depth=Math.max(0,depth-1);
+   if(!depth){$('drag').hidden=true;$('imageDialog').classList.remove('dragging');}
+ });
  window.addEventListener('drop',async e=>{
    e.preventDefault();depth=0;$('drag').hidden=true;
+   $('imageDialog').classList.remove('dragging');
+   if(processing)return;
+   const list=[...e.dataTransfer.files];
+   if($('imageDialog').open)return studio.images.drop(list);
+   if(world.generated&&list.length===1&&/\.(png|jpe?g)$/i.test(list[0].name)&&!document.querySelector('dialog[open]'))
+     return studio.images.drop(list);
    const items=e.dataTransfer.items;
    const folder=items.length===1&&items[0].webkitGetAsEntry?.();
-   if(!folder?.isDirectory){importFiles([...e.dataTransfer.files]);return;}
+   if(!folder?.isDirectory){importFiles(list);return;}
    try{
      const reader=folder.createReader(),files=[];
      for(;;){

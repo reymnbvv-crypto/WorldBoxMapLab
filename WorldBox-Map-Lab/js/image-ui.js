@@ -1,0 +1,304 @@
+'use strict';
+MapLab.imageUI=({job,accept,notify,size})=>{
+  const {image,core,terrain,generate}=MapLab;
+  const $=id=>document.getElementById(id);
+  const dialog=$('imageDialog'),form=$('imageSettings'),canvas=$('imageCanvas'),stage=$('imageStage');
+  const apply=$('applyImage'),mode=$('imageMode'),target=$('imageTarget'),fit=$('imageFit');
+  const holes=$('imageHoles'),zoom=$('imageZoom'),color=$('imageColor');
+  const previews=dialog.querySelectorAll('[data-preview]');
+  const mask=document.createElement('canvas');
+  const num=id=>Number($(id).value);
+  const fmt=n=>n.toLocaleString('en-US');
+  const hex=rgb=>'#'+Array.from(rgb,v=>v.toString(16).padStart(2,'0')).join('');
+  let file,engine,grid,params,preview,picking,drag,dx=0,dy=0,lastZoom=100,revision=0,timer;
+  function message(text=''){
+    $('imageError').textContent=text;
+    $('imageError').hidden=!text;
+  }
+  function status(text,warn=false){
+    $('imageStatus').textContent=text;
+    $('imageStatus').classList.toggle('warn',warn);
+  }
+  function ready(){
+    apply.disabled=!grid||!!picking;
+  }
+  function invalidate(){
+    clearTimeout(timer);
+    revision++;
+    grid=null;ready();message();
+  }
+  function clear(){
+    invalidate();
+    engine?.close();engine=null;
+    file?.bitmap.close();file=params=drag=picking=null;
+    canvas.width=mask.width=0;
+    $('imageSize').textContent='';
+    $('imageWork').hidden=$('imageFooter').hidden=$('changeImage').hidden=true;
+    $('imageStart').hidden=false;
+    dialog.classList.remove('editing','dragging');
+  }
+  function open(){
+    if(!dialog.open){
+      clear();
+      dialog.showModal();
+    }
+  }
+  function center(){
+    dx=dy=0;zoom.value=lastZoom=100;
+  }
+  function defaults(){
+    form.reset();
+    const {width,height}=size();
+    $('imageWidth').value=width;
+    $('imageHeight').value=height;
+    const suggestion=image.suggest(file.pixels);
+    mode.value=suggestion.mode;
+    target.value=suggestion.target;
+    if(suggestion.color)color.value=hex(suggestion.color);
+    form.scrollTop=0;
+    center();
+    picking=null;preview='overlay';
+    schedule();
+  }
+  async function load(list){
+    open();clear();
+    const ticket=revision;
+    if(list.length!==1){message('請一次選擇一張 PNG 或 JPEG 圖片。');return;}
+    $('imageSize').textContent='讀取中…';
+    try{
+      const next=await image.decode(list[0]);
+      if(ticket!==revision||!dialog.open){next.bitmap.close();return;}
+      file=next;
+      const {width,height}=file.pixels;
+      engine=image.engine(file.pixels);
+      $('imageSize').textContent=width+' × '+height+' px';
+      $('imageWork').hidden=$('imageFooter').hidden=$('changeImage').hidden=false;
+      $('imageStart').hidden=true;
+      dialog.classList.add('editing');
+      defaults();
+    }catch(e){if(ticket===revision){clear();message(e.message);}}
+  }
+
+  function fields(){
+    const alpha=mode.value==='alpha',sample=!alpha&&['land','sea'].includes(target.value);
+    $('imageTargetField').hidden=$('imagePicks').hidden=alpha;
+    $('imageColorField').hidden=$('imageToleranceField').hidden=!sample;
+    $('imageThresholdField').hidden=sample;
+    $('thresholdName').textContent=alpha?'透明度門檻':'亮度門檻';
+    $('imageAreaField').hidden=holes.value!=='small';
+    for(const id of ['imageThreshold','imageTolerance','imageArea']){
+      const input=$(id);
+      input.nextElementSibling.textContent=input.value+(id==='imageArea'?' 格':'');
+    }
+    $('imageZoomValue').textContent=zoom.value+'%';
+    const note=[];
+    if(holes.value==='all')note.push('填滿輪廓會一併填平湖泊。');
+    if(num('imageGap'))note.push('修補可能封住窄海峽。');
+    if(num('imageDenoise'))note.push('雜點清理可能移除小島。');
+    if($('imageIslands').value==='preserve')note.push('盡量為縮小後消失的島嶼保留一格。');
+    if($('imageIslands').value==='simplify')note.push('移除未貼邊的 1 至 3 格孤島。');
+    if(!note.length)note.push(alpha?'透明背景為水，調高門檻可去除半透明邊緣。':'顏色相近時，點選海洋或陸地取色，再調整色彩容差。');
+    $('imageAdvice').textContent=note.join('');
+  }
+  function settings(){
+    const width=num('imageWidth'),height=num('imageHeight');
+    core.checkSize(width,height);
+    const w=64*width,h=64*height;
+    const p=file.pixels;
+    const frame=image.frame(p,w,h,fit.value,$('imagePad').value,+zoom.value/100,dx,dy);
+    // Convert the hole limit in output cells back to source pixels. Detect
+    // enclosed areas before cropping so clipping cannot open a closed outline.
+    const area=p.width*p.height/(frame.width*frame.height);
+    const cap=holes.value==='small'?Math.floor(num('imageArea')*area+1e-9):1;
+    const options={mode:mode.value,target:target.value,threshold:num('imageThreshold'),
+      color:color.value.slice(1).match(/../g).map(v=>parseInt(v,16)),tolerance:num('imageTolerance'),
+      denoise:num('imageDenoise'),gap:num('imageGap'),holes:cap?holes.value:'keep',holeArea:cap||1};
+    return {w,h,frame,options,policy:$('imageIslands').value};
+  }
+
+  function schedule(){
+    if(!file)return;
+    invalidate();
+    fields();
+    $('imageMetrics').textContent='';
+    try{params=settings();}
+    catch(e){
+      params=null;
+      $('imageResolution').textContent='尺寸無效';
+      status('請調整地圖尺寸',true);
+      message(e.message);
+      return;
+    }
+    const ticket=revision,{w,h}=params;
+    $('imageResolution').textContent=w+' × '+h+' 格';
+    status('正在辨識海陸…');
+    draw();
+    timer=setTimeout(()=>engine.run(params,result=>{
+      if(ticket!==revision||!dialog.open)return;
+      if(result.error){message(result.error);status('請檢查圖片與設定',true);return;}
+      grid=result.grid;
+      const {land,added,removed,repaired,filled,cleaned}=grid;
+      const total=land.reduce((s,v)=>s+v,0);
+      $('imageMetrics').textContent='陸地 '+(100*total/land.length).toFixed(1)+'%';
+      const changes=[];
+      if(cleaned)changes.push('清理 '+fmt(cleaned)+' px');
+      if(repaired)changes.push('補縫 '+fmt(repaired)+' px');
+      if(filled)changes.push('填補 '+fmt(filled)+' px');
+      if(added)changes.push('保留小島 +'+fmt(added)+' 格');
+      if(removed)changes.push('簡化 −'+fmt(removed)+' 格');
+      if(!total||total===land.length)status((total?'全陸':'全海')+'，請確認辨識設定',true);
+      else if(mode.value==='line'&&holes.value==='all'&&!filled)status('未找到封閉區域，可嘗試修補缺口',true);
+      else status(changes.join(' · ')||'已辨識 '+fmt(total)+' 格陸地');
+      ready();draw();
+    }),70);
+  }
+
+  // The comparison uses exactly the same grid as the export, aligned with the
+  // transformed source. An eyedropper always samples the original RGBA bytes.
+  function resize(){
+    if(!params)return;
+    const {w,h}=params,s=Math.min((stage.clientWidth-12)/w,(stage.clientHeight-12)/h);
+    if(s<=0)return;
+    canvas.style.width=w*s+'px';canvas.style.height=h*s+'px';
+  }
+  function paintMask(confidence){
+    const {w,h,land}=grid;
+    mask.width=w;mask.height=h;
+    const ctx=mask.getContext('2d'),pixels=ctx.createImageData(w,h);
+    const a=pixels.data;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const i=(h-1-y)*w+x,j=4*(y*w+x);
+      if(confidence){
+        const t=grid.confidence[i]/100;
+        a[j]=255-218*t;a[j+1]=165+19*t;a[j+2]=82+79*t;
+      }else if(land[i]){
+        a[j]=114;a[j+1]=222;a[j+2]=169;
+      }else{
+        a[j]=29;a[j+1]=82;a[j+2]=137;
+      }
+      a[j+3]=255;
+    }
+    ctx.putImageData(pixels,0,0);
+  }
+  function draw(){
+    if(!params)return;
+    const {w,h,frame:f}=params;
+    const layer=picking||!grid?'source':preview;
+    for(const btn of previews)btn.setAttribute('aria-pressed',btn.dataset.preview===layer);
+    for(const key of ['Sea','Land'])$('pick'+key).setAttribute('aria-pressed',picking===key.toLowerCase());
+    canvas.classList.toggle('picking',!!picking);
+    $('imageHint').classList.toggle('picking',!!picking);
+    $('imageHint').textContent=picking?'請點原圖中的'+(picking==='sea'?'海洋':'陸地')+'取色，再按一次取色鍵可取消。':
+      layer==='confidence'?'青綠代表高可信度，橘色表示邊界不明或經過修補。':
+      layer==='source'?'拖曳調整位置，格紋代表透明或留白區域。':
+      '綠色為陸地，藍色為水域。可拖曳圖片調整位置。';
+    resize();
+    const scale=Math.max(1,Math.floor(1800/Math.max(w,h)));
+    canvas.width=w*scale;canvas.height=h*scale;
+    const ctx=canvas.getContext('2d');
+    ctx.scale(scale,scale);
+    if(layer==='source'||layer==='overlay')ctx.drawImage(file.bitmap,f.x,f.y,f.width,f.height);
+    if(layer!=='source'){
+      paintMask(layer==='confidence');
+      ctx.imageSmoothingEnabled=false;
+      if(layer==='overlay')ctx.globalAlpha=.68;
+      ctx.drawImage(mask,0,0);
+    }
+  }
+  function sample(e){
+    const {frame:f,w,h}=params,{width,height,data}=file.pixels;
+    const rect=canvas.getBoundingClientRect();
+    const x=Math.floor(((e.clientX-rect.left)*w/rect.width-f.x)*width/f.width);
+    const y=Math.floor(((e.clientY-rect.top)*h/rect.height-f.y)*height/f.height);
+    const i=(y*width+x)*4;
+    if(x<0||x>=width||y<0||y>=height||!data[i+3]){
+      $('imageHint').textContent='這裡是留白或透明區域，請點選原圖中有顏色的位置。';
+      return;
+    }
+    color.value=hex(data.subarray(i,i+3));
+    target.value=picking;
+    picking=null;
+    schedule();
+  }
+  function move(x,y){
+    const {w,h,frame:f}=params;
+    const a=(w+f.width)/2,b=(h+f.height)/2;
+    dx=core.clamp(x,(-a+Math.min(1,f.width))/w,(a-Math.min(1,f.width))/w);
+    dy=core.clamp(y,(-b+Math.min(1,f.height))/h,(b-Math.min(1,f.height))/h);
+    schedule();
+  }
+  canvas.onpointerdown=e=>{
+    if(!params||!e.isPrimary||e.button!==0)return;
+    if(picking){sample(e);return;}
+    canvas.setPointerCapture(e.pointerId);
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,dx,dy};
+  };
+  canvas.onpointermove=e=>{
+    if(!drag||e.pointerId!==drag.id||!params)return;
+    const r=canvas.getBoundingClientRect();
+    move(drag.dx+(e.clientX-drag.x)/r.width,drag.dy+(e.clientY-drag.y)/r.height);
+  };
+  canvas.onlostpointercapture=canvas.onpointercancel=()=>{drag=null;};
+  canvas.onkeydown=e=>{
+    const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+    if(!delta||!params)return;
+    e.preventDefault();
+    const step=e.shiftKey?10:1;
+    move(dx+step*delta[0]/params.w,dy+step*delta[1]/params.h);
+  };
+  for(const btn of previews)btn.onclick=()=>{
+    picking=null;preview=btn.dataset.preview;ready();draw();
+  };
+  for(const [id,key] of [['pickSea','sea'],['pickLand','land']])$(id).onclick=()=>{
+    picking=picking===key?null:key;ready();draw();
+  };
+  new ResizeObserver(resize).observe(stage);
+  $('openImage').onclick=open;
+  $('closeImage').onclick=()=>dialog.close();
+  dialog.onclose=()=>{if(!dialog.open)clear();};
+  $('changeImage').onclick=$('chooseImage').onclick=()=>$('imageFile').click();
+  $('imageFile').onchange=e=>{
+    const list=[...e.target.files];e.target.value='';
+    if(list.length)load(list);
+  };
+  form.onsubmit=e=>e.preventDefault();
+  form.oninput=e=>{
+    if(e.target===$('imageLock'))return;
+    if(e.target===mode){
+      const line=mode.value==='line';
+      holes.value=line?'all':'keep';
+      if(line)target.value='dark';
+    }
+    if([fit,$('imageWidth'),$('imageHeight')].includes(e.target))center();
+    picking=null;schedule();
+  };
+  zoom.oninput=()=>{
+    // Keep the source point at the map centre fixed, or the nearest edge
+    // when the centre falls in padding. Zooming out cannot lose a panned image.
+    if(params){
+      const {w,h,frame:f}=params,delta=+zoom.value/lastZoom-1;
+      dx+=core.clamp(dx,-f.width/(2*w),f.width/(2*w))*delta;
+      dy+=core.clamp(dy,-f.height/(2*h),f.height/(2*h))*delta;
+    }
+    lastZoom=+zoom.value;
+    schedule();
+  };
+  $('imageCenter').onclick=()=>{center();schedule();};
+  $('resetImage').onclick=defaults;
+  apply.onclick=()=>{
+    if(!grid||picking)return;
+    const {w,h,land,confidence}=grid,locked=$('imageLock').checked;
+    dialog.close();
+    job('正在依照圖片輪廓生成世界…',()=>{
+      const surface=terrain.pack({w,h,land,confidence,...(locked?{locked:land}:{})});
+      // Derive a reproducible world seed without storing the filename or metadata.
+      let id=0;
+      for(const bit of land)id=(Math.imul(id,31)+bit)>>>0;
+      const seed='圖片世界 '+id.toString(36).toUpperCase();
+      const result=generate.run({...generate.defaults,seed,width:w/64,height:h/64,terrain:surface});
+      accept(result);
+      notify('已建立圖片世界，可儲存設定或匯出 ZIP');
+    });
+  };
+  return {drop:load};
+};
