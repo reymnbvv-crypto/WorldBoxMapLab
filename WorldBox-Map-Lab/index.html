@@ -15,6 +15,8 @@
 <link rel="stylesheet" href="./contour.css">
 <link rel="stylesheet" href="./height.css">
 <link rel="stylesheet" href="./prompts.css">
+<link rel="stylesheet" href="./height-distribution.css">
+<link rel="stylesheet" href="./legend.css">
 <link rel="icon" href="./island.svg">
 <script defer src="./js/archive.js"></script>
 <script defer src="./js/world.js"></script>
@@ -67,6 +69,11 @@
 <script defer src="./js/raster.js"></script>
 <script defer src="./js/altimetry.js"></script>
 <script defer src="./js/image.js"></script>
+<script defer src="./js/legend.js"></script>
+<script defer src="./js/prompt-library.js"></script>
+<script defer src="./js/legend-picker.js"></script>
+<script defer src="./js/legend-editor.js"></script>
+<script defer src="./js/height-distribution.js"></script>
 <script defer src="./js/height-ui.js"></script>
 <script defer src="./js/image-ui.js"></script>
 <script defer src="./js/division-view.js"></script>
@@ -75,12 +82,11 @@
 <script defer src="./js/studio.js"></script>
 <script defer src="./js/app.js"></script>
 <script defer src="./js/prompt-text.js"></script>
-<script defer src="./js/prompt-library.js"></script>
 <script defer src="./js/prompts.js"></script>
 </head>
 <body>
 <header>
-  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.13.1</small></div>
+  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.14.0</small></div>
   <div class="actions"><span class="offline"><i></i>本機離線</span>
     <button id="openImage"><i data-icon="image"></i>匯入圖片</button>
     <button id="openPrompts" class="plain" title="AI 地圖提示詞產生器">AI 提示詞</button>
@@ -219,6 +225,7 @@
       <section id="heightTerrain" hidden>
         <div class="row"><h2>高度與地格</h2><span id="heightSource" class="tag"></span></div>
         <p class="muted" id="heightSummary"></p>
+        <details id="heightDistribution"><summary>高度分布</summary><div id="heightBins"></div></details>
         <div class="heightLinks">
           <button data-height-view="evidence">原始色階</button><button data-height-view="elevation">海拔</button>
           <button data-height-view="gradient">坡度</button><button data-height-view="quality">可信度</button>
@@ -451,6 +458,7 @@
   <div class="row imageHeader">
     <h2 id="imageTitle"><i data-icon="image"></i>匯入圖片</h2>
     <div class="actions"><span id="imageSize"></span><button class="link" id="changeImage" hidden>更換圖片</button>
+      <button class="link" id="uncropImage" hidden>恢復原圖</button>
       <button class="icon" id="closeImage" aria-label="關閉圖片匯入"><i data-icon="close"></i></button></div>
   </div>
   <input type="file" id="imageFile" accept="image/png,image/jpeg,.png,.jpg,.jpeg" hidden>
@@ -504,14 +512,30 @@
         <label id="grayLimit" class="imageRange">海陸門檻<input type="range" min="0" max="255" value="8" id="graySea"><output></output></label>
         <p class="muted" id="heightMaskNote"></p>
         <button type="button" class="link" hidden id="zeroSea">以零海拔設定門檻</button>
+        <section id="legendStart" hidden>
+          <div class="row"><h3>建立圖例</h3><span id="bandCount"></span></div>
+          <div class="legendPair">
+            <button type="button" id="captureLegend">框選圖例</button>
+            <button type="button" id="estimateBands">無圖例推估</button>
+          </div>
+          <details id="legendLibrary"></details>
+          <div id="estimatedBands" hidden>
+            <p>高度與水深為色彩推估。請到下方核對用途與上下限。</p>
+            <button type="button" id="confirmBands" class="link">已確認刻度</button>
+          </div>
+        </section>
         <div id="heightCalibration"></div>
         <div id="bandTools" hidden>
+          <label class="colorMetric">比對方式<select id="bandMetric"><option value="rgb">RGB · 經典</option><option value="oklab">OKLab · 感知色差</option></select></label>
           <label class="imageRange">色差容許值<input id="bandTolerance" type="range" min="0" max="255" value="40"><output></output></label>
           <div class="row"><button type="button" id="standardBands" class="link">工坊標準圖例</button>
             <button type="button" class="link" id="oneBand" title="保留第一列，移除其餘色票">只留首列</button>
             <button type="button" id="findColors" class="link">分析主要顏色</button></div>
           <div id="mainColors" hidden></div>
-          <p class="muted">點「取」後到原圖取色。點色票編號查看對應範圍。用正值輸入水深。</p>
+          <div class="row"><button type="button" class="link" id="reverseHeights" title="分別反轉陸地與水域的上下限配對，保留顏色順序">反轉高度順序</button>
+            <button type="button" class="link" id="undoBands" disabled>復原圖例操作</button></div>
+          <p class="muted">點編號反白色帶、調整個別容差或移動整列。拖曳編號也能排序。水深請填正值。</p>
+          <div id="similarBands" hidden></div>
           <div class="bandHead" aria-hidden="true"><span>色票</span><span>用途</span><span>下限</span><span>上限</span></div>
           <div id="bandTable"></div>
           <div class="row"><button type="button" id="addBand" class="link">＋ 新增色票</button>
@@ -581,6 +605,35 @@
     <div class="actions"><button id="resetImage" class="plain">重設參數</button>
       <button id="applyImage" class="primary" disabled>生成地圖<i data-icon="right"></i></button></div>
   </div>
+</dialog>
+<dialog id="legendPicker" aria-labelledby="legendTitle">
+  <div class="row"><h2 id="legendTitle">框選圖例</h2><button id="closeLegend" class="icon" aria-label="取消"><i data-icon="close"></i></button></div>
+  <div id="legendLayout">
+    <div class="legendSource">
+      <div id="legendSteps" class="row">
+        <div class="switch"><button data-mark="key" aria-pressed="true">框選色帶</button><button data-mark="map" aria-pressed="false">裁切地圖</button></div>
+        <label>讀取方向<select id="legendAxis">
+          <option value="auto">自動</option><option value="x">橫向</option><option value="y">縱向</option>
+        </select></label>
+      </div>
+      <div id="legendStage"><canvas id="legendCanvas" tabindex="0" aria-label="原圖。拖曳框選，方向鍵微調，Shift 加方向鍵調整大小。" aria-describedby="legendHelp"></canvas></div>
+      <p id="legendHelp"></p>
+      <div id="legendBounds">
+        <label>左邊距<input type="number" min="0" id="legendX"></label>
+        <label>上邊距<input type="number" min="0" id="legendY"></label>
+        <label>寬度<input type="number" min="1" id="legendW"></label>
+        <label>高度<input type="number" min="1" id="legendH"></label>
+      </div>
+      <div id="legendCrop" class="row"><span id="cropSize"></span><button id="cropToKey" class="link">裁到色帶旁</button><button id="keepAll" class="link">保留全圖</button></div>
+    </div>
+    <section id="legendReview">
+      <h3 id="legendResult">尚未選取色帶</h3>
+      <p id="legendAdvice" role="status"></p>
+      <div id="legendSwatches"></div>
+      <div id="legendList"></div>
+    </section>
+  </div>
+  <div class="row legendActions"><p id="legendExclude"></p><div class="actions"><button id="cancelLegend">取消</button><button id="applyLegend" class="primary" disabled>套用色票</button></div></div>
 </dialog>
 <dialog id="batch" aria-labelledby="batchTitle">
   <div class="row"><h2 id="batchTitle"><i data-icon="batch"></i>批量生成</h2>

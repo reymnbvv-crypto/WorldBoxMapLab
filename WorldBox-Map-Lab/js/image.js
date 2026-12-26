@@ -30,6 +30,7 @@
         const grid=process(data.params);
         const buffers=[grid.land.buffer,grid.confidence.buffer];
         if(grid.values)buffers.push(grid.values.buffer,grid.quality.buffer,grid.unknown.buffer);
+        if(grid.ambiguous)buffers.push(grid.ambiguous.buffer);
         self.postMessage({grid},buffers);
       }catch(e){self.postMessage({error:e.message});}
     };
@@ -154,5 +155,13 @@
     const height=(fit==='stretch'?h:sh*scale)*zoom;
     return {x:(w-width)/2+w*dx,y:(h-height)/2+h*dy,width,height,pad};
   }
-  MapLab.image={decode,engine,frame,suggest};
+  // 匯入預覽和無圖例推估都以同一塊原圖為準，圖例框落在圖內的部分透明。
+  function drawSource(ctx,{bitmap,selection},{x,y,width,height}){
+    if(!selection){ctx.drawImage(bitmap,x,y,width,height);return;}
+    const {map:r,key:k}=selection;
+    ctx.drawImage(bitmap,r.x,r.y,r.w,r.h,x,y,width,height);
+    const sx=width/r.w,sy=height/r.h;
+    ctx.clearRect(x+(k.x-r.x)*sx,y+(k.y-r.y)*sy,k.w*sx,k.h*sy);
+  }
+  MapLab.image={decode,engine,frame,suggest,drawSource};
 })();

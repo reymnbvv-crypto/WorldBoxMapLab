@@ -10,8 +10,8 @@ MapLab.imageUI=({job,accept,notify,size})=>{
   const num=id=>Number($(id).value);
   const fmt=n=>n.toLocaleString('en-US');
   const hex=rgb=>'#'+Array.from(rgb,v=>v.toString(16).padStart(2,'0')).join('');
-  let file,engine,grid,params,preview,picking,drag,dx=0,dy=0,lastZoom=100,revision=0,timer;
-  const heights=MapLab.heightUI.importer({pixels:()=>file.pixels,message,
+  let file,pixels,engine,grid,params,preview,picking,drag,dx=0,dy=0,lastZoom=100,revision=0,timer;
+  const heights=MapLab.heightUI.importer({source:()=>file,pixels:()=>pixels,setRegion,message,
     rescan:()=>{picking=null;preview='evidence';schedule();},
     pick:i=>{
       picking=picking?.band===i?null:{band:i};
@@ -38,7 +38,8 @@ MapLab.imageUI=({job,accept,notify,size})=>{
   function clear(){
     invalidate();
     engine?.close();engine=null;
-    file?.bitmap.close();file=params=drag=picking=null;
+    file?.bitmap.close();file=pixels=params=drag=picking=null;
+    $('uncropImage').hidden=true;
     canvas.width=mask.width=0;
     $('imageSize').textContent='';
     $('imageWork').hidden=$('imageFooter').hidden=$('changeImage').hidden=true;
@@ -54,13 +55,42 @@ MapLab.imageUI=({job,accept,notify,size})=>{
   function center(){
     dx=dy=0;zoom.value=lastZoom=100;
   }
+  // 應用圖例與裁切時從完整原圖重取像素。重複框選不會累積裁切或縮放誤差。
+  function setRegion(selection){
+    const raw=file.pixels;
+    let next=raw;
+    if(selection){
+      const {map:{x,y,w,h},key}=selection;
+      next=new ImageData(w,h);
+      const left=Math.max(0,key.x-x),right=Math.min(w,key.x+key.w-x);
+      for(let j=0;j<h;j++){
+        const a=((j+y)*raw.width+x)*4;
+        next.data.set(raw.data.subarray(a,a+4*w),j*w*4);
+        if(left<right&&j+y>=key.y&&j+y<key.y+key.h)
+          next.data.fill(0,(j*w+left)*4,(j*w+right)*4);
+      }
+    }
+    engine?.close();
+    pixels=next;file.selection=selection;
+    picking=null;
+    $('mainColors').hidden=true;
+    engine=image.engine(pixels);
+    $('imageSize').textContent=pixels.width+' × '+pixels.height+' px';
+    $('uncropImage').hidden=!selection;
+    center();
+  }
+  $('uncropImage').onclick=()=>{
+    if($('imageBuild').value==='bands')heights.restoreImage();
+    else{setRegion(null);schedule();}
+  };
   function defaults(){
+    if(file.selection)setRegion(null);
     form.reset();
     buildMode(true);
     const {width,height}=size();
     $('imageWidth').value=width;
     $('imageHeight').value=height;
-    const suggestion=image.suggest(file.pixels);
+    const suggestion=image.suggest(pixels);
     mode.value=suggestion.mode;
     target.value=suggestion.target;
     if(suggestion.color)color.value=hex(suggestion.color);
@@ -78,9 +108,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
       const next=await image.decode(list[0]);
       if(ticket!==revision||!dialog.open){next.bitmap.close();return;}
       file=next;
-      const {width,height}=file.pixels;
-      engine=image.engine(file.pixels);
-      $('imageSize').textContent=width+' × '+height+' px';
+      setRegion(null);
       $('imageWork').hidden=$('imageFooter').hidden=$('changeImage').hidden=false;
       $('imageStart').hidden=true;
       dialog.classList.add('editing');
@@ -114,7 +142,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     const width=num('imageWidth'),height=num('imageHeight');
     core.checkSize(width,height);
     const w=64*width,h=64*height;
-    const p=file.pixels;
+    const p=pixels;
     const frame=image.frame(p,w,h,fit.value,$('imagePad').value,+zoom.value/100,dx,dy);
     // Convert the hole limit in output cells back to source pixels. Detect
     // enclosed areas before cropping so clipping cannot open a closed outline.
@@ -208,8 +236,8 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     $('imageHint').classList.toggle('picking',!!picking);
     $('imageHint').textContent=picking?.band!==undefined?'點原圖替'+(picking.band<0?'新色票':'第 '+(picking.band+1)+' 列')+'取色，按原按鈕可取消。':
       picking?'請點原圖中的'+(picking==='sea'?'海洋':'陸地')+'取色，再按一次取色鍵可取消。':
-      layer==='quality'?'高度可信度由橙至綠，桃紅為未知，深藍為留白或推估水深。':
-      layer==='evidence'?(heights.selected?'反白顯示第 '+heights.selected+' 層，點同一編號取消。':'原始灰階或匹配色票。桃紅為未知，深藍為留白。'):
+      layer==='quality'?'高度信度由橙至綠，桃紅為未知，深藍為留白或推估水深。'+(grid.ambiguous?.some(Boolean)?'紫色為難分色。':''):
+      layer==='evidence'?(heights.selected?'反白顯示第 '+heights.selected+' 層，點同一編號取消。':'原始灰階或匹配色票。桃紅為未知，深藍為留白。'+(grid.ambiguous?.some(Boolean)?'紫色為難分色。':'')):
       layer==='confidence'?'青綠代表高可信度，橘色表示邊界不明或經過修補。':
       layer==='source'?'拖曳調整位置，格紋代表透明或留白區域。':
       '綠色為陸地，藍色為水域。可拖曳圖片調整位置。';
@@ -218,7 +246,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     canvas.width=w*scale;canvas.height=h*scale;
     const ctx=canvas.getContext('2d');
     ctx.scale(scale,scale);
-    if(layer==='source'||layer==='overlay')ctx.drawImage(file.bitmap,f.x,f.y,f.width,f.height);
+    if(layer==='source'||layer==='overlay')image.drawSource(ctx,file,f);
     if(layer!=='source'){
       paintMask(layer);
       ctx.imageSmoothingEnabled=false;
@@ -227,7 +255,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     }
   }
   function sample(e){
-    const {frame:f,w,h}=params,{width,height,data}=file.pixels;
+    const {frame:f,w,h}=params,{width,height,data}=pixels;
     const rect=canvas.getBoundingClientRect();
     const x=Math.floor(((e.clientX-rect.left)*w/rect.width-f.x)*width/f.width);
     const y=Math.floor(((e.clientY-rect.top)*h/rect.height-f.y)*height/f.height);
@@ -306,6 +334,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
   form.onsubmit=e=>e.preventDefault();
   form.oninput=e=>{
     // 高度約束只影響成圖，不需重新辨識原圖或中斷取色。
+    if(e.target.closest('#legendLibrary'))return;
     if(e.target.closest('.heightPlan')){heights.syncPlan();ready();return;}
     if(e.target===$('imageBuild')){
       buildMode();preview=heights.enabled()?'evidence':'overlay';

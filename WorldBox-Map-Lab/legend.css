@@ -1,0 +1,83 @@
+/* 圖例與色差工具 */
+#legendStart{margin-top:11px;border:1px solid #365559;border-radius:9px;padding:10px 12px;background:#12272e}
+#legendStart h3{color:#bde4dd;font-size:14px}
+#bandCount{font-size:12px;color:#a6c6c3}
+.legendPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}
+.legendPair button,#legendLibrary button{background:#203845;border:1px solid #395867;color:#dbebfa;min-height:32px;padding:4px 7px;font-size:13px}
+#captureLegend{border-color:#478575;background:#1f4844;color:var(--accent)}
+.legendPair button:hover,#legendLibrary button:hover,#captureLegend:hover{border-color:var(--accent)}
+#legendLibrary{margin-top:10px;border-top:1px solid #304850;padding-top:8px}
+#legendLibrary summary{font-size:13px;color:var(--accent);cursor:pointer}
+#legendLibrary .libraryGrid{grid-template-columns:minmax(0,1fr);gap:8px;padding:0}
+#legendLibrary .libraryRow{grid-template-columns:minmax(0,1fr) auto;gap:5px}
+#legendLibrary .libraryActions{gap:4px}
+#legendLibrary .libraryActions button{flex:auto;font-size:12px}
+#legendLibrary input[type=text]{background:#0e1925;width:100%;min-width:0;border:1px solid #354558;border-radius:7px;height:36px;padding:6px;margin-top:4px}
+#legendLibrary :is(#legendPresetSave,#legendPresetLoad){color:var(--accent);min-height:36px}
+#legendLibrary #legendPresetDelete{color:#ffaf92}
+#legendPresetStatus{font-size:13px;overflow-wrap:anywhere;color:var(--accent)}
+#legendPresetStatus:empty{display:none}
+#legendPresetStatus[data-error=true]{color:#ffc38f}
+#estimatedBands,#similarBands{font-size:12.5px;line-height:1.6;padding:8px 10px;color:#ffce91;background:#412f20;border-radius:6px;margin-top:8px}
+#estimatedBands .link{min-height:25px}
+#similarBands button{margin:4px 4px 0 0;background:#283b49;color:#e4eaf4;font-size:12px;min-height:30px;gap:4px;padding:4px 6px}
+#similarBands i,#legendList i{width:16px;height:16px;border-radius:3px;border:1px solid #ffffff30}
+#imageSettings .colorMetric{display:flex;gap:8px;align-items:center;justify-content:space-between}
+#imageSettings #bandMetric{width:auto;max-width:70%;margin-top:0}
+#bandTable .bandExtra{display:flex;grid-column:1/-1;gap:5px;align-items:center;padding:3px 6px 6px;background:#112832;border-radius:6px}
+#bandTable .bandExtra label{margin:0;display:flex;gap:5px;align-items:center;flex:1;white-space:nowrap;font-size:12px}
+#bandTable .bandExtra input{max-width:70px}
+.bandExtra button{padding:2px 8px;background:#223948;white-space:nowrap}
+.bandRow [draggable]{cursor:grab}
+.bandRow.customTolerance [draggable]{box-shadow:inset 0 -2px #75dac2}
+.bandTarget{outline:2px solid #6de2c1;border-radius:6px}
+/* 擷取不受匯入預覽的裁切或縮放影響 */
+#legendPicker{width:min(1040px,96vw);max-height:96dvh;padding:18px 22px;overscroll-behavior:contain}
+#legendLayout{display:grid;grid-template-columns:minmax(0,1fr) minmax(215px,26%);gap:18px;margin:12px 0 14px}
+#legendLayout p,#legendExclude,#cropSize{font-size:13px;color:#becede;line-height:1.55}
+#legendSteps,#legendCrop,.legendActions{flex-wrap:wrap}
+#legendSteps .switch{margin:0}
+#legendSteps [aria-pressed=true]{background:#23493f;color:var(--accent)}
+#legendSteps [data-mark=key][aria-pressed=true]{background:#513a25;color:#ffca7a}
+#legendLayout label{font-size:13px;color:#c2d4e1}
+#legendLayout :is(input,select){font-size:14px;min-width:0;padding:5px 8px;height:33px;background:#0c1723;border:1px solid #395065;border-radius:6px}
+#legendAxis{margin-left:8px}
+#legendStage{display:grid;place-items:center;overflow:hidden;grid-template:100% / 100%;height:clamp(225px,47dvh,490px);margin:10px 0;min-width:0;border-radius:7px;background:repeating-conic-gradient(#1b2e3a 0 25%,#223740 0 50%) 0 0 / 20px 20px}
+#legendCanvas{display:block;cursor:crosshair;touch-action:none}
+.estimating #legendCanvas{cursor:default;touch-action:auto}
+#legendBounds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0}
+#legendBounds input{display:block;width:100%;margin-top:3px}
+#legendCrop{gap:4px 12px}
+#legendReview{background:#0f1a26;min-width:0;display:flex;flex-direction:column;padding:12px 14px;border:1px solid #283b4e;border-radius:9px}
+#legendReview h3{font-size:15px;color:#c2efe0;margin:0 0 6px}
+#legendReview #legendAdvice.warn{color:#ffcc90}
+#legendSwatches{display:flex;flex:none;height:10px;margin:12px 0 8px;overflow:hidden;border-radius:3px}
+#legendSwatches i{flex:1}
+#legendList{overflow:auto;scrollbar-width:thin;flex:1 1 0;min-height:0}
+#legendList>div{display:flex;align-items:center;gap:7px;padding:6px 0;font-size:13px;font-variant-numeric:tabular-nums;border-bottom:1px solid #283a4b}
+#legendList span{margin-right:auto;color:#b1c8d6}
+.legendActions{padding-top:12px;border-top:1px solid var(--line)}
+.legendActions .actions{margin-left:auto}
+@media(max-width:740px){
+ #legendPicker{padding:12px;width:100vw;max-width:100vw;max-height:100dvh}
+ #legendLayout{grid-template-columns:minmax(0,1fr);gap:9px;margin:4px 0 8px}
+ #legendStage{height:clamp(156px,28dvh,320px);margin-block:6px}
+ #legendPicker button,#legendLayout label{font-size:12px}
+ #legendLayout p,#legendExclude,#cropSize{font-size:12px}
+ #legendSteps{gap:5px}
+ #legendSteps button{padding:3px 5px}
+ #legendLayout :is(input,select){font-size:13px;padding:3px 4px}
+ #legendAxis{margin-left:4px}
+ #legendReview{padding:8px 10px}
+ #legendList{flex:0 1 auto;max-height:15dvh}
+ #legendList>div{padding:4px 2px}
+ #legendSwatches{margin:7px 0 4px}
+ .legendActions{position:sticky;bottom:-12px;background:var(--panel);padding:7px 0;gap:4px}
+ #legendCrop{gap:4px 8px}
+ #uncropImage{font-size:12px}
+}
+@media(max-width:490px){
+ #imageSize:has(+ #changeImage + #uncropImage:not([hidden])){display:none}
+ #legendBounds{gap:4px}
+ #legendStart{padding:9px}
+}

@@ -1,33 +1,34 @@
 'use strict';
-// 只存使用者明確儲存的提示詞。表單內容由產生器驗證，不帶入地圖設定。
-MapLab.promptLibrary=({root,read,validate,apply,changed})=>{
-  const format='WorldBoxMapLab.prompts',key=format+'.v1',maxBytes=2*1024*1024;
+// 提示詞和圖例共用本機範本管理，格式、儲存鍵及內容驗證分開。
+MapLab.presetLibrary=({kind,root,read,validate,apply,changed})=>{
+  const legends=kind==='legends',prefix=legends?'legendPreset':'preset',subject=legends?'圖例':'提示詞';
+  const format='WorldBoxMapLab.'+kind,key=format+'.v1',maxBytes=2*1024*1024;
   root.innerHTML=`
-    <summary>我的範本</summary>
+    <summary>我的${legends?'圖例':''}範本</summary>
     <div class="libraryGrid">
       <div class="libraryRow">
-        <label>新範本名稱<input id="presetName" type="text" autocomplete="off" placeholder="例如西嶺與東海"></label>
-        <button type="button" id="presetSave">儲存為新範本</button>
+        <label>新範本名稱<input id="${prefix}Name" type="text" autocomplete="off" placeholder="例如西嶺與東海"></label>
+        <button type="button" id="${prefix}Save">儲存為新範本</button>
       </div>
       <div class="libraryRow">
-        <label>已存範本<select id="presetList"></select></label>
-        <button type="button" id="presetLoad">載入</button>
+        <label>已存範本<select id="${prefix}List"></select></label>
+        <button type="button" id="${prefix}Load">載入</button>
       </div>
       <div class="libraryActions">
-        <button type="button" id="presetUpdate">以目前內容更新</button>
-        <button type="button" id="presetCopy">複製</button>
-        <button type="button" id="presetRename">重新命名</button>
-        <button type="button" id="presetDelete">刪除</button>
+        <button type="button" id="${prefix}Update">以目前內容更新</button>
+        <button type="button" id="${prefix}Copy">複製</button>
+        <button type="button" id="${prefix}Rename">重新命名</button>
+        <button type="button" id="${prefix}Delete">刪除</button>
       </div>
       <div class="libraryActions">
-        <button type="button" id="presetExport">匯出全部</button>
-        <button type="button" id="presetImport">匯入 JSON</button>
-        <input id="presetFile" type="file" accept=".json,application/json" hidden>
+        <button type="button" id="${prefix}Export">匯出全部</button>
+        <button type="button" id="${prefix}Import">匯入 JSON</button>
+        <input id="${prefix}File" type="file" accept=".json,application/json" hidden>
       </div>
-      <div id="presetStatus" role="status" aria-live="polite"></div>
-      <p class="muted">儲存時會包含手動編輯的文字。範本留在目前瀏覽器，換裝置或切換線上與離線版前請先匯出備份。</p>
+      <div id="${prefix}Status" role="status" aria-live="polite"></div>
+      <p class="muted">${legends?'包含色票、標尺、水深來源和色差設定。不含圖檔與裁切範圍。':'儲存時會包含手動編輯的文字。'}範本留在目前瀏覽器，換裝置或切換線上與離線版前請先匯出備份。</p>
     </div>`;
-  const get=id=>root.querySelector('#preset'+id);
+  const get=id=>root.querySelector('#'+prefix+id);
   const input=get('Name'),list=get('List'),file=get('File'),status=get('Status');
   let items=[],snapshot=null,warning='';
   function report(text='',error=false){
@@ -69,7 +70,7 @@ MapLab.promptLibrary=({root,read,validate,apply,changed})=>{
        !Array.isArray(data.items)||data.items.length>100)throw Error('不支援這個範本檔的格式、版本或數量。');
     const names=new Set();
     return data.items.map((item,i)=>{
-      if(!object(item,['name','payload'])||!object(item.payload,['fields','draft']))throw Error('第 '+(i+1)+' 筆範本格式錯誤。');
+      if(!object(item,['name','payload'])||(!legends&&!object(item.payload,['fields','draft'])))throw Error('第 '+(i+1)+' 筆範本格式錯誤。');
       const name=nameOf(item.name);
       if(names.has(name))throw Error('範本檔內有重複的名稱。');
       names.add(name);
@@ -132,7 +133,7 @@ MapLab.promptLibrary=({root,read,validate,apply,changed})=>{
   });
   action('Update',({name},i)=>{
     const payload=current();
-    if(!confirm('確定以目前的設定與提示詞更新「'+name+'」？'))return;
+    if(!confirm('確定以目前的'+subject+'設定更新「'+name+'」？'))return;
     const next=items.slice();next[i]={name,payload};
     save(next,i,'已更新「'+name+'」。');
   });
@@ -149,12 +150,12 @@ MapLab.promptLibrary=({root,read,validate,apply,changed})=>{
   });
   action('Delete',({name},i)=>{
     if(confirm('確定刪除「'+name+'」？此操作無法復原。'))
-      save(items.filter((_,j)=>j!==i),i,'已刪除「'+name+'」。目前的提示詞仍保留。');
+      save(items.filter((_,j)=>j!==i),i,'已刪除「'+name+'」。目前的'+subject+'仍保留。');
   });
   action('Export',()=>{
     const link=document.createElement('a');
     link.href=URL.createObjectURL(new Blob([serialize(items)],{type:'application/json'}));
-    link.download='WorldBox-Map-Lab-prompts.json';
+    link.download='WorldBox-Map-Lab-'+kind+'.json';
     link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
     report('已匯出 '+items.length+' 個已存範本。');
   });

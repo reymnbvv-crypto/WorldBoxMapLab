@@ -116,15 +116,20 @@ MapLab.raster=(()=>{
   function heights(source,result,cols,rows,frame){
     const {land,w,h}=result,n=w*h,gray=source.kind==='gray';
     const values=new Uint8Array(n),quality=new Uint8Array(n),unknown=new Uint8Array(n);
+    if(!gray)result.ambiguous=new Uint8Array(n);
     const areas=new Float64Array(256),scores=new Float64Array(256),used=new Uint8Array(256);
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){
       const col=cols[x],row=rows[y],t=(h-1-y)*w+x;
-      let weight=0,sum=0,score=0,count=0,missing=0;
+      let weight=0,sum=0,score=0,count=0,missing=0,tied=0;
       for(let a=0;a<row.length;a++)for(let b=0;b<col.length;b++){
         const i=row[a].index+col[b].index;
         if(source.land[i]!==land[t])continue;
         const q=source.quality[i];
-        if(!q){missing|=source.unknown[i];continue;}
+        if(!q){
+          missing|=source.unknown[i];
+          if(source.ambiguous?.[i])tied=1;
+          continue;
+        }
         const area=row[a].weight*col[b].weight,v=source.values[i];
         if(gray){
           weight+=area;sum+=v*area;score+=q*area;
@@ -142,10 +147,15 @@ MapLab.raster=(()=>{
           else if(area>second)second=area;
           areas[v]=scores[v]=0;
         }
-        if(weight-second<1e-10){score=0;missing=1;}
+        if(weight-second<1e-10){score=0;missing=tied=1;}
         else values[t]=best;
       }
-      if(!score){unknown[t]=missing;continue;}
+      // 地格仍無法決定色帶時，才標示同類像素歧義或主色面積平手。
+      if(!score){
+        unknown[t]=missing;
+        if(!gray&&missing)result.ambiguous[t]=tied;
+        continue;
+      }
       // 原圖以外的延邊與只占少量面積的島嶼都給予低可信度。
       if(frame.pad==='extend'){
         const dx=Math.max(0,Math.min(x+1,frame.x+frame.width)-Math.max(x,frame.x));
@@ -164,7 +174,9 @@ MapLab.raster=(()=>{
       throw Error('圖片或地格尺寸超出範圍。');
     if(![source.land,source.coverage,source.confidence].every(a=>a instanceof Uint8Array&&a.length===width*height))
       throw Error('圖片辨識圖層格式錯誤。');
-    if(source.values&&(!['gray','bands'].includes(source.kind)||![source.values,source.quality,source.unknown]
+    if(source.values&&(!['gray','bands'].includes(source.kind)||
+      source.ambiguous!==undefined&&(!(source.ambiguous instanceof Uint8Array)||source.ambiguous.length!==width*height)||
+      ![source.values,source.quality,source.unknown]
       .every(a=>a instanceof Uint8Array&&a.length===width*height)))
       throw Error('圖片高度圖層格式錯誤。');
     if(!frame||![frame.x,frame.y,frame.width,frame.height].every(Number.isFinite)||frame.width<=0||frame.height<=0||

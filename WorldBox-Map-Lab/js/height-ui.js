@@ -129,7 +129,8 @@ MapLab.heightUI=(()=>{
       '<option value="dark">暗處較高</option></select></label><div class="heightPair">'+
       number(prefix+'Low','最低點')+number(prefix+'High','最高點')+'</div></div>'+
       '<p class="muted" id="'+prefix+'UnitNote"></p><p class="bandAlert" id="'+prefix+'Overlap" hidden></p>'+
-      (editing?'<details id="bandEdit"><summary>重校色帶上下限</summary><div class="bandHead" aria-hidden="true"><span>色票</span><span>用途</span><span>下限</span><span>上限</span></div><div id="heightRanges"></div></details>'+
+      (editing?'<label class="tick" id="tuneConfirm" hidden><input id="tuneConfirmed" type="checkbox">色票高度為推估值 · 我已核對刻度</label>'+
+        '<details id="bandEdit"><summary>重校色帶上下限</summary><div class="bandHead" aria-hidden="true"><span>色票</span><span>用途</span><span>下限</span><span>上限</span></div><div id="heightRanges"></div></details>'+
         '<label>地格判定<select id="heightLandform" aria-describedby="heightLandformNote">'+
         '<option value="2">山脊與高原</option><option value="1">經典</option></select></label>'+
         '<p class="muted" id="heightLandformNote">「山脊與高原」參考山脊走向與平坦區的範圍。舊設定沿用「經典」，可切換後套用。</p>'+
@@ -146,7 +147,7 @@ MapLab.heightUI=(()=>{
     }
     function rows(palette){
       table.replaceChildren();
-      palette.forEach(({color,type,min,max},i)=>{
+      palette.forEach(({color,type,min,max,tolerance},i)=>{
         const row=document.createElement('div'),id='第 '+(i+1)+' 色';
         row.className='bandRow';
         // 顏色由原圖 RGB 或通過驗證的 #RRGGBB 產生，數字用 value 設定。
@@ -165,22 +166,28 @@ MapLab.heightUI=(()=>{
         }else{
           row.querySelector('input').value=color;
           row.querySelector('select').value=type;
+          MapLab.legendEditor.decorate(row,i,palette.length,tolerance);
         }
         row.querySelector('.lo').value=min;row.querySelector('.hi').value=max;
         table.append(row);
       });
     }
-    function palette(){
+    function palette(full=false){
       return Array.from(table.children,row=>{
         const type=editing?row.dataset.type:row.querySelector('select').value;
         const color=editing?row.dataset.color:row.querySelector('input').value.toUpperCase();
-        return {color,type,min:type==='ignore'?0:row.querySelector('.lo').valueAsNumber,
+        const item={color,type,min:type==='ignore'?0:row.querySelector('.lo').valueAsNumber,
           max:type==='ignore'?0:row.querySelector('.hi').valueAsNumber};
+        if(full){
+          const input=row.querySelector('.rowTolerance');
+          item.tolerance=input.value||input.validity.badInput?input.valueAsNumber:null;
+        }
+        return item;
       });
     }
     field('Unit').oninput=()=>{
       const factor=field('Unit').value==='m'?6000:1/6000;
-      const inputs=[field('Low'),field('High'),field('Ceiling'),...table.querySelectorAll('input[type=number]')];
+      const inputs=[field('Low'),field('High'),field('Ceiling'),...table.querySelectorAll('.lo,.hi')];
       for(const input of inputs)if(input.value)input.value=Number((input.valueAsNumber*factor).toPrecision(10));
       note();
     };
@@ -194,10 +201,13 @@ MapLab.heightUI=(()=>{
       field('Ceiling').value=config.ceiling;field('Unit').value=config.unit;
       field('Direction').value=config.reverse?'dark':'bright';
       if(editing){
+        $('tuneConfirm').hidden=!config.estimated;
+        $('tuneConfirmed').checked=false;
         $('heightLandform').value=config.landform??1;
         $('heightMountain').value=config.mountain;$('heightPlateau').value=config.plateau;
         $('bandEdit').hidden=kind!=='bands';
       }
+      if(!editing)$('estimatedBands').hidden=!config.estimated;
       rows(config.palette);note();
     }
     function syncBands(grid){
@@ -235,17 +245,20 @@ MapLab.heightUI=(()=>{
         reverse:field('Direction').value==='dark',ceiling:field('Ceiling').valueAsNumber,
         palette:kind==='bands'?palette():[],mountain:editing?+$('heightMountain').value:50,
         plateau:editing?+$('heightPlateau').value:70,...(coast()?{depth:'coast'}:{}),
+        ...(kind==='bands'&&(editing?!$('tuneConfirm').hidden&&!$('tuneConfirmed').checked:!$('estimatedBands').hidden)?{estimated:true}:{}),
         ...(editing&&$('heightLandform').value==='1'?{}:{landform:MapLab.heightLandform.version})});
     }
     return {populate,read,rows,palette,syncBands,coast};
   }
 
-  function importer({pixels,rescan,pick,highlight,message}){
+  function importer(actions){
+    const {rescan}=actions;
     const build=$('imageBuild'),mask=$('heightMask'),table=$('bandTable');
     const editor=calibration($('heightCalibration'),'alt',false);
     const plan=constraints($('heightImport'),'band','alt');
     const enabled=()=>['gray','bands'].includes(build.value);
-    let selected=0,blocked=false,previous;
+    const legend=MapLab.legendEditor.create({...actions,editor,initial:()=>initial('bands')});
+    let blocked=false,previous;
     const drafts=new Map();
     $('goToUnknown').onclick=()=>$('unknownChoice').focus();
     function reset(clear){
@@ -253,14 +266,14 @@ MapLab.heightUI=(()=>{
       else if(previous){
         // 在同一張圖片切換生成方式時保留有效的圖例與標尺。
         try{drafts.set(previous,{config:editor.read(),mask:mask.value,depth:$('bandDepth').value,
-          limits:plan.read(),draft:plan.draft()});}catch{}
+          legend:previous==='bands'?legend.read():null,limits:plan.read(),draft:plan.draft()});}catch{}
       }
       previous=enabled()?build.value:null;
       const gray=build.value==='gray',bands=build.value==='bands';
-      selected=0;blocked=false;
+      blocked=false;
       $('heightImport').hidden=!enabled();
-      $('bandTools').hidden=!bands;
-      $('mainColors').hidden=true;$('mainColors').replaceChildren();
+      $('legendStart').hidden=$('bandTools').hidden=!bands;
+      legend.reset();
       $('unknownChoice').value='review';$('unknownPolicy').hidden=true;
       $('heightCoverage').textContent='';
       mask.options[0].hidden=!gray;mask.options[1].hidden=!bands;
@@ -268,7 +281,8 @@ MapLab.heightUI=(()=>{
       mask.value=draft?.mask||(gray?'threshold':'legend');
       if(enabled()){
         const config=draft?.config||initial(build.value);
-        editor.populate(config,draft?.depth);
+        if(bands)legend.populate(draft?.legend);
+        else editor.populate(config,draft?.depth);
         plan.populate(config,draft?.limits,draft?.draft);
       }
       for(const k of ['evidence','quality'])document.querySelector('[data-preview="'+k+'"]').hidden=!enabled();
@@ -283,6 +297,7 @@ MapLab.heightUI=(()=>{
       if(!use)return;
       $('grayLimit').hidden=mask.value!=='threshold';
       syncPlan();editor.syncBands();
+      if(build.value==='bands')legend.sync();
       const lo=$('altLow').valueAsNumber,hi=$('altHigh').valueAsNumber;
       const zero=Math.floor(-lo*255/(hi-lo)+1e-10);
       $('zeroSea').hidden=mask.value!=='threshold'||!(lo<0&&hi>0);
@@ -304,14 +319,14 @@ MapLab.heightUI=(()=>{
     function options(){
       const config=editor.read();
       return {kind:config.kind,mask:mask.value,threshold:+$('graySea').value,
-        reverse:config.reverse,tolerance:+$('bandTolerance').value,palette:config.palette};
+        reverse:config.reverse,...(config.kind==='bands'?legend.options():{}),palette:config.palette};
     }
     function report(grid,total){
       if(build.value==='bands'&&$('bandDepth').value==='auto')editor.syncBands(grid);
-      let known=0,unknown=0,low=0;
+      let known=0,unknown=0,low=0,ambiguous=0;
       const counts=new Uint32Array(256);
       for(let i=0;i<grid.land.length;i++){
-        unknown+=grid.unknown[i];
+        unknown+=grid.unknown[i];ambiguous+=grid.ambiguous?.[i]||0;
         if(grid.quality[i]){
           known+=grid.land[i];
           if(grid.quality[i]<40)low++;
@@ -323,73 +338,18 @@ MapLab.heightUI=(()=>{
       blocked=review&&$('unknownChoice').value!=='estimate';
       $('unknownPolicy').hidden=!review;
       $('goToUnknown').hidden=!blocked;$('imageStatus').hidden=blocked;
-      $('heightCoverage').textContent='陸高覆蓋 '+pct(known,total)+' · 全圖未辨識 '+pct(unknown,n)+' · 低可信 '+pct(low,n)+
+      $('heightCoverage').textContent='陸高覆蓋 '+pct(known,total)+' · 全圖未辨識 '+pct(unknown,n)+
+        (ambiguous?'（含難分色 '+ambiguous.toLocaleString('en-US')+' 格）':'')+' · 低可信 '+pct(low,n)+
         (missing?'。陸地缺值 '+missing.toLocaleString('en-US')+' 格。忠實模式在同島補值，約束模式可自選補法。':'');
       for(let i=0;i<table.children.length;i++){
         const row=table.children[i],share=pct(counts[i+1],n);
-        row.firstChild.title='第 '+(i+1)+' 層 · '+share;
+        row.firstChild.title='第 '+(i+1)+' 層 · '+share+'。點選可調容差，拖曳可排序。';
         row.classList.toggle('noMatch',!counts[i+1]);
       }
-      return {blocked,unknown,known,selectedCount:counts[selected]};
+      return {blocked,unknown,known};
     }
-    function refresh(rows){
-      selected=0;editor.rows(rows);rescan();
-    }
-    function add(color,index=-1){
-      const rows=editor.palette();
-      const other=rows.findIndex(r=>r.color.toLowerCase()===color.toLowerCase());
-      if(other>=0&&other!==index){
-        message('與第 '+(other+1)+' 列顏色相同，請調整該列或選其他顏色。');return false;
-      }
-      if(index>=0)rows[index].color=color;
-      else{
-        if(rows.length>=32){message('最多設定 32 個色票。');return false;}
-        rows.push({color,type:'land',min:0,max:$('altUnit').value==='m'?200:.03});
-      }
-      refresh(rows);
-      if(index<0)table.lastElementChild.querySelector('select').focus();
-      return true;
-    }
-    $('addBand').onclick=()=>{
-      const used=editor.palette().map(x=>x.color.toLowerCase());
-      let c=0;
-      while(used.includes('#'+c.toString(16).padStart(6,'0')))c+=0x050505;
-      add('#'+c.toString(16).padStart(6,'0'));
-    };
-    $('sampleBand').onclick=()=>pick(-1);
-    $('oneBand').onclick=()=>refresh(editor.palette().slice(0,1));
-    $('standardBands').onclick=()=>{
-      selected=0;editor.populate(initial('bands'));$('bandTolerance').value=40;rescan();
-    };
-    table.onclick=e=>{
-      const b=e.target.closest('[data-action]');
-      if(!b)return;
-      const i=Array.from(table.children).indexOf(b.parentElement);
-      if(b.dataset.action==='pick')return pick(i);
-      if(b.dataset.action==='focus'){
-        selected=selected===i+1?0:i+1;
-        for(const [idx,row] of Array.from(table.children).entries())row.firstChild.setAttribute('aria-pressed',selected===idx+1);
-        highlight();return;
-      }
-      const rows=editor.palette();
-      if(rows.length===1)return message('請保留至少一個色票。');
-      rows.splice(i,1);refresh(rows);
-    };
-    $('findColors').onclick=()=>{
-      const box=$('mainColors'),chips=MapLab.altimetry.suggest(pixels());
-      box.hidden=false;box.replaceChildren();
-      const tip=document.createElement('p');tip.className='muted';
-      tip.textContent=chips.length?'點主要顏色可新增色票。選取編號後點顏色則替換該列。高度與用途請依圖例確認。':'沒有找到不透明的色塊。';
-      box.append(tip);
-      for(const chip of chips){
-        const button=document.createElement('button'),swatch=document.createElement('i');
-        button.type='button';button.title=chip.color;swatch.style.background=chip.color;
-        button.append(swatch,pct(chip.share,1));button.onclick=()=>add(chip.color,selected-1);
-        box.append(button);
-      }
-    };
-    return {reset,sync,syncPlan,enabled,options,report,add,read:editor.read,limits:plan.read,coast:editor.coast,
-      get selected(){return selected;},get blocked(){return blocked||enabled()&&plan.invalid();}};
+    return {reset,sync,syncPlan,enabled,options,report,restoreImage:legend.restoreImage,add:legend.add,read:editor.read,limits:plan.read,coast:editor.coast,
+      get selected(){return legend.selected;},get blocked(){return blocked||enabled()&&plan.invalid();}};
   }
 
   function tuner({changed,reveal,dice}){
@@ -416,7 +376,8 @@ MapLab.heightUI=(()=>{
       editor.populate(config);
       plan.populate(config,c.heightPlan?.limits,draft);
       rainSeed=c.rainSeed;
-      $('heightSource').textContent=config.kind==='bands'?config.palette.length+' 層色票':'8 位元灰階';
+      MapLab.heightDistribution.render($('heightBins'),v,config,c.heightPlan?.limits);
+      $('heightSource').textContent=config.kind==='bands'?config.palette.length+' 層色票'+(config.estimated?' · 推估':''):'8 位元灰階';
       $('heightWater').checked=c.hydrology.water;
       $('heightDensity').value=c.density;$('heightWidth').value=c.riverWidth;
       $('heightLakes').value=c.hydrology.lakes;

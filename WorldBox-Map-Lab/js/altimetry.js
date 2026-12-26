@@ -60,35 +60,80 @@ MapLab.altimetry=(()=>{
     }));
   }
 
-  // 沿用海陸取色的 RGB 均方根容差。快取使用整個 RGB 確認命中，
-  // 不將量化後的近似色用於正式辨識。回傳高位為可信度，低位為色票號碼。
-  function matcher(palette,tolerance){
+  // sRGB → 線性 RGB → OKLab（D65）。座標乘 255，黑白距離與 RGB 均方根同為 255。
+  const linear=Float64Array.from({length:256},(_,i)=>{
+    const c=i/255;
+    return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;
+  });
+  function oklab(r,g,b,out){
+    r=linear[r];g=linear[g];b=linear[b];
+    const l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b);
+    const m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b);
+    const s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b);
+    out.x=255*(.2104542553*l+.793617785*m-.0040720468*s);
+    out.y=255*(1.9779984951*l-2.428592205*m+.4505937099*s);
+    out.z=255*(.0259040371*l+.7827717662*m-.808675766*s);
+  }
+  function swatches(palette,{metric='rgb',tolerance=0,tolerances}){
     if(!byte(tolerance)||!Array.isArray(palette)||!palette.length||palette.length>32)
       throw Error('請建立 1 至 32 列圖例，色彩容差須為 0 至 255。');
-    const colors=[];
-    for(const row of palette){
+    if(!['rgb','oklab'].includes(metric))throw Error('請選擇 RGB 或 OKLab 色差比對。');
+    if(tolerances!==undefined&&(!Array.isArray(tolerances)||tolerances.length!==palette.length))
+      throw Error('個別容差的數量須與圖例一致。');
+    const colors=[],lab=metric==='oklab',scale=lab?1:3;
+    for(const [i,row] of palette.entries()){
       if(typeof row?.color!=='string'||!/^#[a-f0-9]{6}$/i.test(row.color)||!['land','water','ignore'].includes(row.type))
         throw Error('請檢查圖例的顏色與陸地、水域或忽略類別。');
-      const rgb=parseInt(row.color.slice(1),16);
-      colors.push({r:rgb>>16,g:rgb>>8&255,b:rgb&255});
+      const override=tolerances===undefined?null:tolerances[i];
+      if(override!==null&&!byte(override))throw Error('第 '+(i+1)+' 色的容差須留空或填入 0 至 255 的整數。');
+      const rgb=parseInt(row.color.slice(1),16),radius=override??tolerance;
+      const c={x:rgb>>16,y:rgb>>8&255,z:rgb&255,radius,limit:scale*radius*radius};
+      if(lab)oklab(c.x,c.y,c.z,c);
+      colors.push(c);
     }
-    const keys=new Uint32Array(65536),matches=new Uint16Array(65536),limit=3*tolerance*tolerance;
-    return (r,g,b)=>{
-      const key=(r<<16|g<<8|b)+1,slot=(key^(key>>12))&65535;
+    return {colors,lab,scale};
+  }
+
+  // 同類別、互相容得下對方原色且色差很小，才建議合併。保留原色供玩家決定。
+  function similar(palette,options){
+    const {colors,lab,scale}=swatches(palette,{tolerance:40,...options}),cap=scale*(lab?8:12)**2;
+    const pairs=[];
+    for(let i=0;i<colors.length;i++)for(let j=i+1;j<colors.length;j++){
+      if(palette[i].type!==palette[j].type)continue;
+      const a=colors[i],b=colors[j];
+      const d=(a.x-b.x)**2+(a.y-b.y)**2+(a.z-b.z)**2;
+      if(d<=Math.min(a.limit,b.limit,cap))pairs.push([i,j]);
+    }
+    return pairs;
+  }
+
+  // 保留完整 RGB 作快取鍵。最低位元組是色票編號，高位為可信度，
+  // 編號 0 表示無法辨識，其中最高位用來區分歧義及超出容差。
+  const ambiguousCode=1<<15;
+  function matcher(palette,options){
+    const {colors,lab,scale}=swatches(palette,options),point={x:0,y:0,z:0};
+    const keys=new Uint32Array(65536),matches=new Uint16Array(65536);
+    return (x,y,z)=>{
+      const key=(x<<16|y<<8|z)+1,slot=(key^(key>>12))&65535;
       if(keys[slot]===key)return matches[slot];
-      let best=Infinity,second=Infinity,id=0;
+      if(lab){oklab(x,y,z,point);x=point.x;y=point.y;z=point.z;}
+      let best=Infinity,second=Infinity,rejected=Infinity,id=0;
       for(let k=0;k<colors.length;k++){
-        const c=colors[k],d=(r-c.r)**2+(g-c.g)**2+(b-c.b)**2;
+        const c=colors[k],d=(x-c.x)**2+(y-c.y)**2+(z-c.z)**2;
+        if(d>c.limit){rejected=Math.min(rejected,d);continue;}
         if(d<best){second=best;best=d;id=k+1;}
         else if(d<second)second=d;
       }
       keys[slot]=key;
       // 同色多義和距離幾乎相同的兩色不任意擇一。完全符合單一色票時優先。
-      if(best>limit||best===second)return matches[slot]=0;
+      if(!id)return matches[slot]=0;
+      if(best===second)return matches[slot]=ambiguousCode;
       if(!best)return matches[slot]=100<<8|id;
-      const distance=Math.sqrt(best/3),margin=Math.sqrt(second/3)-distance;
-      if(second<=limit&&margin<=Math.min(2,tolerance/8))return matches[slot]=0;
-      const certainty=(1-distance/(tolerance+1))*Math.min(1,margin/(distance+1));
+      const radius=colors[id-1].radius,distance=Math.sqrt(best/scale);
+      if(Math.sqrt(second/scale)-distance<=Math.min(2,radius/8))return matches[slot]=ambiguousCode;
+      // 只有合格色票參與選色。更近但因個別容差排除的色票仍會拉低可信度。
+      const margin=Math.max(0,Math.sqrt(Math.min(second,rejected)/scale)-distance);
+      const certainty=(1-distance/(radius+1))*Math.min(1,margin/(distance+1));
       return matches[slot]=Math.max(1,Math.round(100*certainty))<<8|id;
     };
   }
@@ -128,17 +173,18 @@ MapLab.altimetry=(()=>{
   function read(pixels,options){
     check(pixels);
     const {width,height,data}=pixels,n=width*height;
-    const {kind,mask,reverse=false,threshold=0,palette,tolerance=0}=options?.altitude||{};
+    const {kind,mask,reverse=false,threshold=0,palette}=options?.altitude||{};
     const gray=kind==='gray',existing=mask==='existing',legend=mask==='legend';
     if(!['gray','bands'].includes(kind)||!['all','existing',gray?'threshold':'legend'].includes(mask)||
         gray&&(!byte(threshold)||typeof reverse!=='boolean'))
       throw Error('高度辨識方式、海陸來源或灰階門檻無效。');
-    const match=gray?null:matcher(palette,tolerance);
+    const match=gray?null:matcher(palette,options.altitude);
     const result=existing?MapLab.segment.read(pixels,options):{
       land:new Uint8Array(n),coverage:new Uint8Array(n),confidence:new Uint8Array(n),filled:0,repaired:0,removed:0
     };
     const {land,coverage,confidence}=result;
     const values=new Uint8Array(n),quality=new Uint8Array(n),unknown=new Uint8Array(n);
+    if(!gray)result.ambiguous=new Uint8Array(n);
     let missing=0;
     for(let i=0,p=0;i<n;i++,p+=4){
       const alpha=data[p+3];
@@ -152,6 +198,7 @@ MapLab.altimetry=(()=>{
         unknown[i]=1;continue;
       }
       const code=gray?Math.round((299*r+587*g+114*b)/1000):match(r,g,b);
+      if(code===ambiguousCode)result.ambiguous[i]=1;
       const id=code&255,type=gray?null:palette[id-1]?.type;
       if(!existing){
         if(legend&&!id){
@@ -174,5 +221,5 @@ MapLab.altimetry=(()=>{
     if(missing)inferMask(result,width,missing);
     return result;
   }
-  return {read,standard,suggest,waterBands};
+  return {read,standard,suggest,similar,waterBands};
 })();

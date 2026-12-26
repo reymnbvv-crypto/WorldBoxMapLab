@@ -46,12 +46,13 @@ MapLab.view=(()=>{
   // 取色時和生成後使用相同編號。未辨識的海陸邊界在匯入預覽中另行標示。
   function samples(config,grid,mode,selected=0){
     const colors=config.palette.map(row=>[1,3,5].map(k=>parseInt(row.color.slice(k,k+2),16)));
-    const {values,quality,land,unknown}=grid;
-    const dim=[30,40,52],missing=[245,78,157],water=[20,49,80];
+    const {values,quality,land,unknown,ambiguous}=grid;
+    const dim=[30,40,52],tie=[177,112,255],missing=[245,78,157],water=[20,49,80];
     return i=>{
       const value=values[i];
       // 距岸推估的水深沒有測值，原圖仍可能有可顯示的水色。
       const sourceWater=mode==='evidence'&&config.depth==='coast'&&!land[i]&&value;
+      if(ambiguous?.[i])return tie;
       if(!quality[i]&&!sourceWater)return land[i]||unknown?.[i]?missing:water;
       if(mode==='quality')return confidence[quality[i]];
       if(selected&&value!==selected)return dim;

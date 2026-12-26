@@ -15,6 +15,10 @@ MapLab.elevation=(()=>{
       if(c.landform!==MapLab.heightLandform.version)throw Error('不支援此高度圖的地格判定版本。');
       fields.push('landform');
     }
+    if(c&&Object.hasOwn(c,'estimated')){
+      if(c.kind!=='bands'||c.estimated!==true)throw Error('圖例推估標記無效。');
+      fields.push('estimated');
+    }
     // 只記錄已決定的距岸模式。舊版與明確採圖例的來源不帶此欄，重載時不再猜測。
     if(c&&Object.hasOwn(c,'depth')){
       if(c.kind!=='bands'||c.depth!=='coast')throw Error('分層設色的水深來源無效。');

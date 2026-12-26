@@ -176,7 +176,7 @@
     $('aiPrompts').append(builder);
     if(!ready){
       setFields(initial);refresh(true);
-      MapLab.promptLibrary({root:library,read,validate:validatePreset,apply,
+      MapLab.presetLibrary({kind:'prompts',root:library,read,validate:validatePreset,apply,
         changed:()=>output.value!==last||keys.some(k=>field(k).value!==initial[k])});
       ready=true;
     }
