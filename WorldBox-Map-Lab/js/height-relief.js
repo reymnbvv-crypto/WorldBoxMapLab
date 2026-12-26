@@ -89,32 +89,13 @@ MapLab.heightRelief=(()=>{
 
   // 在連續陸段上滑動視窗，先橫後縱。用局部均值消除 2H 原有的海拔基線，
   // 使用山脊、支脈與盆地的相對起伏，不把另一張圖的海拔硬裁進色帶。
-  function average({w,h,land},field,radius){
-    function line(start,length,step,source,out){
-      const end=start+length*step;
-      let left=start,right=start,sum=0;
-      for(let i=start;i<end;i+=step){
-        if(!land[i]){left=right=i+step;sum=0;continue;}
-        if(left<i-radius*step){sum-=source[left];left+=step;}
-        while(right<end&&right<=i+radius*step&&land[right]){
-          sum+=source[right];right+=step;
-        }
-        out[i]=sum*step/(right-left);
-      }
-    }
-    const tmp=new Float32Array(w*h),mean=new Float32Array(w*h);
-    for(let i=0;i<w*h;i+=w)line(i,w,1,field,tmp);
-    for(let i=0;i<w;i++)line(i,h,w,tmp,mean);
-    return mean;
-  }
-
   function shape(c,b,surface,inland,range,estimate){
     const {w,h}=surface,{seed,plan:{order,cells,start}}=b.contour;
     const {strength,scale,smooth:blur,continuity,fill}=c.heightPlan.limits;
     const {z,floor,roof,alt:{movable}}=range,{mask,steps}=estimate;
     const span=Math.min(w,h),size=2+span*(.005+.08*(scale/100)**1.6);
     const material=MapLab.contourRelief.build(c,b,surface,inland).z;
-    const mean=average(surface,material,Math.round(size));
+    const mean=MapLab.heightLandform.average(surface,material,Math.round(size));
     const offset=new Float32Array(w*h),link=continuity/100;
     // 僅兩個合法刻度時，保留兩者之間的原始參考值，待起伏完成再取整。
     // 若先取整，基準會落在端點，邊界衰減足以讓該格永遠無法換到另一端。
@@ -235,7 +216,7 @@ MapLab.heightRelief=(()=>{
       if(!Number.isFinite(heights[i])||heights[i]<lower[i]||heights[i]>upper[i])
         throw Error('生成高度超出允許區間（第 '+i+' 格）。');
     }
-    const {types,slope}=classify(surface,z,quality,config),passes=[];
+    const {types,slope}=classify(surface,z,quality,config,cuts),passes=[];
     for(const {i,step,cross,left,right} of cuts){
       let open=types[i-cross]>=7&&types[i+cross]>=7;
       for(let d=-left;open&&d<=right;d++)if(types[i+d*step]>=7)open=false;

@@ -158,6 +158,11 @@ const replay=snap=>generate.restore(snap).selected;
     await p.goto(pathToFileURL(path.join(site,'index.html')).href);await wait();
     const gray=await grayWorld(),v=replay(gray),config=gray.settings.elevation.config;
     assert.deepEqual([config.kind,config.reverse,config.low,config.high,config.ceiling],['gray',true,-200,4900,5100]);
+    assert.equal(config.landform,2);assert.equal(gray.stages.landform,2);
+    assert.equal(await p.inputValue('#heightLandform'),'2');
+    const {landform,...priorStages}=gray.stages;
+    assert.throws(()=>generate.restore({...gray,stages:priorStages}),/階段版本/);
+    assert.throws(()=>generate.restore({...gray,stages:{...priorStages,landform:landform+1}}),/階段版本/);
     assert(!gray.settings.hydrology.water&&!v.wet.some(Boolean));
     for(let i=0;i<w*h;i++){
       const g=level(i%w,Math.floor(i/w)),m=g*20-200;
@@ -171,7 +176,7 @@ const replay=snap=>generate.restore(snap).selected;
     assert(v.walk[plateau]&&!v.walk[peak]);
     assert.equal(v.z[plateau],v.z[peak]);
     const views=new Set();
-    for(const layer of ['evidence','elevation','gradient','quality']){
+    for(const layer of ['evidence','elevation','gradient','quality','mountains']){
       await click('[data-height-view='+layer+']');
       assert.equal(await p.inputValue('#view'),layer);
       assert.equal(await p.getAttribute('[data-height-view='+layer+']','aria-pressed'),'true');
@@ -179,7 +184,14 @@ const replay=snap=>generate.restore(snap).selected;
       assert.doesNotMatch(await p.innerText('#legend'),/undefined/);
       views.add((await painted()).toString('base64'));
     }
-    assert.equal(views.size,4);
+    assert.equal(views.size,5);
+    const mountains=await painted();
+    for(let i=0;i<w*h;i++){
+      const offset=((h-1-Math.floor(i/w))*w+i%w)*4;
+      assert.equal(mountains[offset]>200,v.types[i]>=7,'山地圖層與地格不符');
+    }
+    await click('[data-height-view=terrain]');
+    assert.equal(await p.inputValue('#view'),'terrain');
     const original=await exported(gray);
     await click('[data-contour-tab=contourAdjust]');
     assert(await p.isDisabled('[data-roll=ridge]'));
@@ -194,6 +206,22 @@ const replay=snap=>generate.restore(snap).selected;
     assert(!r.walk[plateau]&&!r.walk[peak]);
     assert(!original.equals(await exported(rugged)));
     await click('#contourUndo');assert.deepEqual(await save(),gray);
+
+    // 舊設定未記錄判定版本。讀回及取消草稿都須保留原格式，套用後才啟用新版。
+    const classic=structuredClone(gray);
+    delete classic.settings.elevation.config.landform;delete classic.stages.landform;
+    assert.throws(()=>generate.restore({...classic,stages:gray.stages}),/階段版本/);
+    await load(classic);
+    assert.equal(await p.inputValue('#heightLandform'),'1');
+    await p.selectOption('#heightLandform','2');
+    assert(await p.isDisabled('#saveConfig')&&await p.isDisabled('#generatorExport'));
+    await click('#contourUndo');
+    assert.equal(await p.inputValue('#heightLandform'),'1');
+    assert.deepEqual(await save(),classic);
+    await p.selectOption('#heightLandform','2');await click('#submitMap');
+    assert.deepEqual(await save(),gray);
+    assert(original.equals(await painted()));
+
     await p.check('#heightWater');await p.fill('#heightDensity','100');await click('#submitMap');
     const wet=await save(),flow=replay(wet);
     assert(wet.settings.hydrology.water&&flow.wet.some(Boolean));
@@ -215,6 +243,7 @@ const replay=snap=>generate.restore(snap).selected;
 
     await p.setViewportSize({width:360,height:820});
     const color=await colorWorld(),b=replay(color);
+    assert.equal(color.settings.elevation.config.landform,2);assert.equal(color.stages.landform,2);
     assert.equal(color.settings.elevation.config.palette.length,11);
     assert.equal(color.settings.elevation.config.palette[10].color.toUpperCase(),'#D135E0');
     assert(b.land.every((t,i)=>t===+(i%w>=32)));

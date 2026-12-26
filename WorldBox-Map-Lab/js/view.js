@@ -5,6 +5,7 @@ MapLab.view=(()=>{
     evidence:'原灰碼或主色帶 · 桃紅為陸地缺值',quality:'橙色到青綠為低到高可信度 · 桃紅為缺值 · 深藍為推估水深',
     deviation:'與忠實還原比較 · 橙色較高，青色較低 · 灰色相同',
     heightDelta:'與上一步比較 · 橙色升高，青色降低 · 灰色相同',
+    mountains:'<b>金色山地</b> · 白色山峰 · 綠色可通行陸地 · 淺藍河湖',
     gradient:'深綠為平坦，橙白為陡峭 · 相對坡度',elevation:'綠色低地 → 黃褐山地 → 白色高峰 · 藍色水深',
     skeleton:'大陸核心與大尺度起伏',outline:'加入岬角與灣岸',shore:'近岸擾動後 · 三案共用',land:'計算大陸數量的海陸圖',
     height:'低地　▂ ▄ ▆ █　高峰',flow:'淺藍為集水區低谷，亮青為河湖',
@@ -77,6 +78,10 @@ MapLab.view=(()=>{
           delta[i]/MapLab.elevation.top;
         color=land[i]?(d>0?higher:lower)[Math.min(1000,Math.ceil(Math.abs(d)*1000/.12))]:[20,49,80];
       }else if(sample)color=sample(i);
+      else if(alt&&mode==='mountains'){
+        color=!land[i]?[18,45,72]:wet[i]?[101,208,240]:types[i]===8?[255,250,224]:
+          types[i]===7?[238,179,79]:types[i]===6?[66,120,98]:[38,82,75];
+      }
       else if(alt&&mode==='gradient')color=land[i]?steep[alt.slope[i]*10]:[20,49,80];
       else if(alt&&mode==='elevation'){
         color=land[i]?altitude[Math.round(z[i]*1000/16640)]:ocean[Math.min(1600,Math.round(Math.sqrt(metres[i])*1.6))];

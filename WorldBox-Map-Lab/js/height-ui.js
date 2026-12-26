@@ -40,7 +40,7 @@ MapLab.heightUI=(()=>{
       <details id="${prefix}Details" hidden>
         <summary>地形微調與缺值處理</summary>
         ${ranges.map(([id,label,max,unit])=>slider(prefix+id,label,0,max,unit)).join('')}
-        <p class="muted">尺度愈大，山谷愈寬廣。平滑與開山口都會遵守高度限制。</p>
+        <p class="muted">尺度愈大，山谷愈寬廣。山脈連續性只影響新增的起伏，無法保證山地格相連。平滑與開山口都會遵守高度限制。</p>
         <label>缺值處理<select id="${prefix}Fill">
           <option value="nearest">保守補值 · 同島最近高度</option>
           <option value="natural">自然補全 · 參考周邊地勢</option>
@@ -130,6 +130,9 @@ MapLab.heightUI=(()=>{
       number(prefix+'Low','最低點')+number(prefix+'High','最高點')+'</div></div>'+
       '<p class="muted" id="'+prefix+'UnitNote"></p><p class="bandAlert" id="'+prefix+'Overlap" hidden></p>'+
       (editing?'<details id="bandEdit"><summary>重校色帶上下限</summary><div class="bandHead" aria-hidden="true"><span>色票</span><span>用途</span><span>下限</span><span>上限</span></div><div id="heightRanges"></div></details>'+
+        '<label>地格判定<select id="heightLandform" aria-describedby="heightLandformNote">'+
+        '<option value="2">山脊與高原</option><option value="1">經典</option></select></label>'+
+        '<p class="muted" id="heightLandformNote">「山脊與高原」參考山脊走向與平坦區的範圍。舊設定沿用「經典」，可切換後套用。</p>'+
         slider('heightMountain','山地敏感度')+slider('heightPlateau','高原保留程度')+
         '<p class="muted">敏感度愈高愈容易成山。保留程度愈高，平坦高地愈適合通行。兩者都不會改動高程。</p>':'');
     const table=$(editing?'heightRanges':'bandTable'),depth=$(depthId);
@@ -138,7 +141,8 @@ MapLab.heightUI=(()=>{
     function note(){
       const m=field('Unit').value==='m';
       field('UnitNote').textContent=(m?'換算上限對應工坊最高地勢，原海拔會另行保留。':'無標尺時可用 0～1 表示相對高低。水深 1 對應 6,000 公尺。')+
-        (kind==='gray'?(editing?'重新校準會保留原海陸。':'灰階以 8 位元讀取，有負值才解讀水深。'):'');
+        (kind==='gray'?(editing?'重新校準會保留原海陸。':'灰階以 8 位元讀取，有負值才解讀水深。'):'')+
+        (editing?'':'預設採用「山脊與高原」，生成後可在「高度」切換地格判定。');
     }
     function rows(palette){
       table.replaceChildren();
@@ -190,6 +194,7 @@ MapLab.heightUI=(()=>{
       field('Ceiling').value=config.ceiling;field('Unit').value=config.unit;
       field('Direction').value=config.reverse?'dark':'bright';
       if(editing){
+        $('heightLandform').value=config.landform??1;
         $('heightMountain').value=config.mountain;$('heightPlateau').value=config.plateau;
         $('bandEdit').hidden=kind!=='bands';
       }
@@ -229,7 +234,8 @@ MapLab.heightUI=(()=>{
         low:field('Low').valueAsNumber,high:field('High').valueAsNumber,
         reverse:field('Direction').value==='dark',ceiling:field('Ceiling').valueAsNumber,
         palette:kind==='bands'?palette():[],mountain:editing?+$('heightMountain').value:50,
-        plateau:editing?+$('heightPlateau').value:70,...(coast()?{depth:'coast'}:{})});
+        plateau:editing?+$('heightPlateau').value:70,...(coast()?{depth:'coast'}:{}),
+        ...(editing&&$('heightLandform').value==='1'?{}:{landform:MapLab.heightLandform.version})});
     }
     return {populate,read,rows,palette,syncBands,coast};
   }

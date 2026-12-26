@@ -354,6 +354,10 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
       }
       const source=!q?(v.land[i]?'推估':'依距岸推估'):band?'色帶 '+value+' · '+band.min+'～'+band.max:'灰碼 '+value;
       const amount=(v.land[i]?'海拔 ':'水深 ')+number(v.land[i]?heights[i]:-heights[i])+scale;
+      if(key==='mountains'){
+        const tile=!v.land[i]?'原圖水域':v.wet[i]?'河湖':v.types[i]===8?'山峰':v.types[i]===7?'山地':'可通行陸地';
+        return tile+' · '+source+' · '+amount;
+      }
       const extra=key==='gradient'&&v.land[i]?' · 坡度指標 '+slope[i]:key==='quality'?' · 可信度 '+q+'%':'';
       return source+' · '+amount+extra;
     }

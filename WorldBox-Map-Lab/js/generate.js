@@ -52,6 +52,7 @@ MapLab.generate=(()=>{
   }
   const stages=c=>c.terrain?{terrain:MapLab.terrain.version,rain:core.revisions.rain,latitude:1,...MapLab.biomes.revisions,
     ...(c.elevation!==undefined?{elevation:1,altitudeFlow:1}:{}),
+    ...(c.elevation?.config?.landform!==undefined?{landform:MapLab.heightLandform.version}:{}),
     ...(c.heightPlan!==undefined?{heightPlan:MapLab.heightPlan.version}:{}),
     ...(c.contour!==undefined?MapLab.contour.stages(c.contour):{}),
     ...(c.divisions!==undefined?{divisions:MapLab.divisions.version}:{})}:
@@ -127,7 +128,7 @@ MapLab.generate=(()=>{
   }
   function external(c,cache){
     const resolved=MapLab.terrain.resolve(c.terrain),{w,h,land}=resolved.surface;
-    if(c.elevation!==undefined)resolved.surface=MapLab.elevation.resolve(c.elevation,resolved.surface);
+    if(c.elevation!==undefined)resolved.surface=MapLab.elevation.reference(c.elevation,resolved.surface);
     const old=((c.contour&&!cache?.c.elevation)||(c.elevation&&cache?.c.elevation))&&cache?.c.terrain;
     const same=old&&old.w===w&&old.h===h&&old.layers.land===c.terrain.layers.land;
     const divisions=same?cache.divisions.rebuild(c.seed,c.divisions):MapLab.divisions.build(resolved.surface,c.seed,c.divisions);
@@ -153,7 +154,8 @@ MapLab.generate=(()=>{
     const same=prior&&prior.keys.height===keys.height&&old.elevation.values===c.elevation.values&&
       old.elevation.quality===c.elevation.quality&&old.terrain.layers.locked===c.terrain.layers.locked&&
       old.terrain.layers.confidence===c.terrain.layers.confidence;
-    const map=work.height=same?prior.height:limits?MapLab.heightRelief.build(model,b,surface,inland):{surface,passes:[]};
+    const map=work.height=same?prior.height:limits?MapLab.heightRelief.build(model,b,surface,inland):
+      {surface:MapLab.elevation.label(surface,c.elevation.config),passes:[]};
     const locked=c.hydrology.water?map.surface.locked||v.protect:map.surface.land;
     const reuse=same&&prior.keys.flow===keys.flow;
     const flow=work.flow=reuse?prior.flow:MapLab.contourFlow.build(model,b,map.surface,locked);
@@ -342,7 +344,7 @@ MapLab.generate=(()=>{
     if(!json?.settings||!json.stages||!Object.hasOwn(names,json.variant))throw Error('設定檔缺少方案或階段版本。');
     const expected=stages(json.settings),hasTerrain=json.settings.terrain!==undefined;
     if(hasTerrain!==Object.hasOwn(json.stages,'terrain')||
-      ['elevation','altitudeFlow','heightPlan'].some(k=>Object.hasOwn(expected,k)!==Object.hasOwn(json.stages,k))||
+      ['elevation','altitudeFlow','landform','heightPlan'].some(k=>Object.hasOwn(expected,k)!==Object.hasOwn(json.stages,k))||
       Object.keys(MapLab.contour.revisions).some(k=>Object.hasOwn(expected,k)!==Object.hasOwn(json.stages,k))||
       Object.hasOwn(expected,'divisions')!==Object.hasOwn(json.stages,'divisions')||
       (hasTerrain&&(json.variant!=='natural'||Object.keys(json.stages).length!==Object.keys(expected).length))||

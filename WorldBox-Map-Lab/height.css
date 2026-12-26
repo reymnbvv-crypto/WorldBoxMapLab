@@ -52,8 +52,7 @@
 #bandEdit{margin-top:10px}
 #bandEdit summary{color:var(--accent);font-size:13px;cursor:pointer}
 .heightLinks{display:flex;align-items:center;flex-wrap:wrap;margin-top:12px;background:#101b26;padding:4px;gap:3px;border-radius:7px}
-.heightLinks button{font-size:12px;color:#b6cede;white-space:nowrap;flex:auto;min-height:30px;padding:4px}
-.heightLinks:has(:is([data-height-view=deviation],[data-height-view=heightDelta]):not([hidden])) button{flex-basis:30%}
+.heightLinks button{font-size:12px;color:#b6cede;white-space:nowrap;flex:1 0 30%;min-height:30px;padding:4px}
 .heightLinks button[aria-pressed=true]{background:#1e403e;color:var(--accent)}
 #imageDialog:has(#heightImport:not([hidden])) .switch{flex-wrap:wrap;gap:1px}
 #imageDialog:has(#heightImport:not([hidden])) .switch button{padding-inline:8px}

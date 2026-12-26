@@ -10,6 +10,11 @@ MapLab.elevation=(()=>{
 
   function settings(c){
     const fields=['kind','unit','low','high','reverse','palette','ceiling','mountain','plateau'];
+    // 省略判定版本時沿用經典地格，避免舊設定重載後改變。
+    if(c&&Object.hasOwn(c,'landform')){
+      if(c.landform!==MapLab.heightLandform.version)throw Error('不支援此高度圖的地格判定版本。');
+      fields.push('landform');
+    }
     // 只記錄已決定的距岸模式。舊版與明確採圖例的來源不帶此欄，重載時不再猜測。
     if(c&&Object.hasOwn(c,'depth')){
       if(c.kind!=='bands'||c.depth!=='coast')throw Error('分層設色的水深來源無效。');
@@ -173,7 +178,7 @@ MapLab.elevation=(()=>{
 
   // 以四向近鄰落差和較大範圍的起伏判斷山地。沿陸上射線取樣，
   // 遇海、圖框或未知格停止。只改地格，不動排水和氣候使用的工作高程。
-  function classifier({w,h,land},z,quality,{mountain,plateau}){
+  function classifier({w,h,land},z,quality,{mountain,plateau,landform}){
     const radius=Math.max(2,Math.round(Math.min(w,h)/96));
     const threshold=7100+(50-mountain)*48;
     // 灰階圖的平頂仍可能帶有少量紋理。讓高原保留程度也決定緩坡何時轉為丘陵。
@@ -198,20 +203,24 @@ MapLab.elevation=(()=>{
       }
       const steep=clamp((.5*near+.5*far)/2400);
       if(slope)slope[i]=Math.round(100*steep);
-      // 只有向下落差才強化山脊，谷底不因兩側山壁變成山峰。
-      const rugged=steep*drop/Math.max(1,far);
-      const score=e+1800*rugged-plateau*160*(1-rugged)**2;
-      return score>threshold+3200?8:score>threshold?7:
-        e>4650&&steep>hillSlope?6:coast&&e<900?3:e>2440?5:4;
+      // 經典判定也用於試降鞍部。新版先取得基底地格，再以整張圖判定山地。
+      if(!landform){
+        const rugged=steep*drop/Math.max(1,far);
+        const score=e+1800*rugged-plateau*160*(1-rugged)**2;
+        if(score>threshold)return score>threshold+3200?8:7;
+      }
+      return e>4650&&steep>hillSlope?6:coast&&e<900?3:e>2440?5:4;
     };
   }
-  function classify(surface,z,quality,config){
+  function classify(surface,z,quality,config,cuts){
     const {land}=surface,n=land.length,types=new Uint8Array(n),slope=new Uint8Array(n);
     const at=classifier(surface,z,quality,config);
     for(let i=0;i<n;i++)if(land[i])types[i]=at(i,slope);
+    if(config.landform)MapLab.heightLandform.apply(surface,z,quality,config,types,cuts);
     return {types,slope};
   }
-  function resolve(source,surface){
+  // 先讀取與校準來源，約束模式只需在完成起伏後進行一次地貌判定。
+  function reference(source,surface){
     if(!exact(source,['version','values','quality','config'])||source.version!==version)
       throw Error('不支援此高度來源版本或格式。');
     const {w,h,land}=surface,n=w*h;
@@ -221,8 +230,14 @@ MapLab.elevation=(()=>{
     const config=settings(source.config),values=decode(source.values,n),quality=decode(source.quality,n);
     check(values,quality,config,land);
     const {z,depth,heights}=calibrate(surface,values,quality,config);
-    const {types,slope}=classify(surface,z,quality,config);
-    return {...surface,z,depth,alt:{values,quality,heights,types,slope}};
+    return {...surface,z,depth,alt:{values,quality,heights}};
   }
-  return {version,settings,pack,resolve,top,fill,classifier,classify};
+  function label(surface,config){
+    const {alt,z}=surface;
+    return {...surface,alt:{...alt,...classify(surface,z,alt.quality,config)}};
+  }
+  function resolve(source,surface){
+    return label(reference(source,surface),source.config);
+  }
+  return {version,settings,pack,reference,label,resolve,top,fill,classifier,classify};
 })();

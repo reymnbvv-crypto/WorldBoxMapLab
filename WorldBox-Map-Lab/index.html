@@ -45,6 +45,7 @@
 <script defer src="./js/probes.js"></script>
 <script defer src="./js/adjust.js"></script>
 <script defer src="./js/terrain.js"></script>
+<script defer src="./js/height-landform.js"></script>
 <script defer src="./js/elevation.js"></script>
 <script defer src="./js/spine.js"></script>
 <script defer src="./js/landmasses.js"></script>
@@ -79,7 +80,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.13.0</small></div>
+  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.13.1</small></div>
   <div class="actions"><span class="offline"><i></i>本機離線</span>
     <button id="openImage"><i data-icon="image"></i>匯入圖片</button>
     <button id="openPrompts" class="plain" title="AI 地圖提示詞產生器">AI 提示詞</button>
@@ -102,6 +103,7 @@
             <option id="sourceDeviation" value="deviation" hidden disabled>來源高度偏差</option>
             <option id="previousHeight" value="heightDelta" hidden disabled>上一步高度差</option>
             <option value="gradient">局部坡度</option>
+            <option value="mountains">山地分布</option>
             <option value="quality">高度可信度</option>
           </optgroup>
           <optgroup id="divisionViews" label="輪廓分析" hidden disabled>
@@ -220,6 +222,7 @@
         <div class="heightLinks">
           <button data-height-view="evidence">原始色階</button><button data-height-view="elevation">海拔</button>
           <button data-height-view="gradient">坡度</button><button data-height-view="quality">可信度</button>
+          <button data-height-view="mountains">山地分布</button><button data-height-view="terrain">遊戲地格</button>
           <button data-height-view="deviation" hidden>來源偏差</button><button data-height-view="heightDelta" hidden>上步高度差</button>
         </div>
         <div id="heightTune"></div>
