@@ -3,6 +3,8 @@ MapLab.view=(()=>{
   const {clamp,coastDistance,noise}=MapLab.core;
   const legends={relief:'地勢示意 · 匯出顏色請看遊戲地格',terrain:'以存檔的地格代表色顯示',
     evidence:'原灰碼或主色帶 · 桃紅為陸地缺值',quality:'橙色到青綠為低到高可信度 · 桃紅為缺值 · 深藍為推估水深',
+    deviation:'與忠實還原比較 · 橙色較高，青色較低 · 灰色相同',
+    heightDelta:'與上一步比較 · 橙色升高，青色降低 · 灰色相同',
     gradient:'深綠為平坦，橙白為陡峭 · 相對坡度',elevation:'綠色低地 → 黃褐山地 → 白色高峰 · 藍色水深',
     skeleton:'大陸核心與大尺度起伏',outline:'加入岬角與灣岸',shore:'近岸擾動後 · 三案共用',land:'計算大陸數量的海陸圖',
     height:'低地　▂ ▄ ▆ █　高峰',flow:'淺藍為集水區低谷，亮青為河湖',
@@ -55,18 +57,26 @@ MapLab.view=(()=>{
       return config.kind==='gray'?gray[value]:colors[value-1];
     };
   }
-  function render(result,v,mode,changes){
+  // 以換算上限的 12% 為飽和點。偏離參考值與超出允許範圍是兩件事。
+  const higher=ramp([[0,[91,103,109]],[.06,[176,124,77]],[.45,[245,146,68]],[1,[255,224,146]]]);
+  const lower=ramp([[0,[91,103,109]],[.06,[41,139,165]],[.45,[47,193,204]],[1,[170,251,241]]]);
+  function render(result,v,mode,changes,delta){
     if(mode==='terrain')return MapLab.palette.render(v.data);
     const {b}=result,{w,h,s}=b,{z,types,t,land,wet}=v;
     const canvas=typeof document==='undefined'?new OffscreenCanvas(w,h):document.createElement('canvas');canvas.width=w;canvas.height=h;
     const ctx=canvas.getContext('2d'),img=ctx.createImageData(w,h);
     const metres=v.terrain?.depth,alt=v.terrain?.alt;
+    const difference=alt&&(mode==='deviation'||mode==='heightDelta');
     const sample=alt&&(mode==='evidence'||mode==='quality')?samples(result.c.elevation.config,{...alt,land},mode):null;
     const depth=mode==='relief'&&!metres?coastDistance(land.map(a=>1-a),w,h):null;
     const mask={skeleton:b.skeleton,outline:b.outline,shore:result.shore,land}[mode];
     for(let y=h-1,k=0;y>=0;y--)for(let x=0;x<w;x++){
       const i=y*w+x;let color,shade=1;
-      if(sample)color=sample(i);
+      if(difference){
+        const d=mode==='deviation'?(alt.heights[i]-alt.reference[i])/result.c.elevation.config.ceiling:
+          delta[i]/MapLab.elevation.top;
+        color=land[i]?(d>0?higher:lower)[Math.min(1000,Math.ceil(Math.abs(d)*1000/.12))]:[20,49,80];
+      }else if(sample)color=sample(i);
       else if(alt&&mode==='gradient')color=land[i]?steep[alt.slope[i]*10]:[20,49,80];
       else if(alt&&mode==='elevation'){
         color=land[i]?altitude[Math.round(z[i]*1000/16640)]:ocean[Math.min(1600,Math.round(Math.sqrt(metres[i])*1.6))];

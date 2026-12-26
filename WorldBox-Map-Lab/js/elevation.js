@@ -122,12 +122,13 @@ MapLab.elevation=(()=>{
   }
 
   // 多源廣度優先搜尋，只沿同一陸塊補最近高度，不改原始碼與可信度。
-  function fill({w,land},heights,queue){
+  function fill({w,land},heights,queue,steps){
     let tail=0;
     for(let i=0;i<land.length;i++)if(land[i]&&Number.isFinite(heights[i]))queue[tail++]=i;
     function visit(i,j){
       if(land[j]&&Number.isNaN(heights[j])){
         heights[j]=heights[i];queue[tail++]=j;
+        if(steps)steps[j]=steps[i]+1;
       }
     }
     for(let p=0;p<tail;p++){
@@ -172,13 +173,12 @@ MapLab.elevation=(()=>{
 
   // 以四向近鄰落差和較大範圍的起伏判斷山地。沿陸上射線取樣，
   // 遇海、圖框或未知格停止。只改地格，不動排水和氣候使用的工作高程。
-  function classify({w,h,land},z,quality,{mountain,plateau}){
-    const n=land.length,types=new Uint8Array(n),slope=new Uint8Array(n);
+  function classifier({w,h,land},z,quality,{mountain,plateau}){
     const radius=Math.max(2,Math.round(Math.min(w,h)/96));
     const threshold=7100+(50-mountain)*48;
     // 灰階圖的平頂仍可能帶有少量紋理。讓高原保留程度也決定緩坡何時轉為丘陵。
     const hillSlope=.12+plateau*.004;
-    for(let i=0;i<n;i++)if(land[i]){
+    return (i,slope)=>{
       const x=i%w,e=z[i];
       let near=0,far=0,drop=0,coast=false;
       for(let d=0;d<4;d++){
@@ -197,13 +197,18 @@ MapLab.elevation=(()=>{
         }
       }
       const steep=clamp((.5*near+.5*far)/2400);
-      slope[i]=Math.round(100*steep);
+      if(slope)slope[i]=Math.round(100*steep);
       // 只有向下落差才強化山脊，谷底不因兩側山壁變成山峰。
       const rugged=steep*drop/Math.max(1,far);
       const score=e+1800*rugged-plateau*160*(1-rugged)**2;
-      types[i]=score>threshold+3200?8:score>threshold?7:
+      return score>threshold+3200?8:score>threshold?7:
         e>4650&&steep>hillSlope?6:coast&&e<900?3:e>2440?5:4;
-    }
+    };
+  }
+  function classify(surface,z,quality,config){
+    const {land}=surface,n=land.length,types=new Uint8Array(n),slope=new Uint8Array(n);
+    const at=classifier(surface,z,quality,config);
+    for(let i=0;i<n;i++)if(land[i])types[i]=at(i,slope);
     return {types,slope};
   }
   function resolve(source,surface){
@@ -219,5 +224,5 @@ MapLab.elevation=(()=>{
     const {types,slope}=classify(surface,z,quality,config);
     return {...surface,z,depth,alt:{values,quality,heights,types,slope}};
   }
-  return {version,settings,pack,resolve};
+  return {version,settings,pack,resolve,top,fill,classifier,classify};
 })();

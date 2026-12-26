@@ -45,9 +45,19 @@ MapLab.contour=(()=>{
        typeof f.water!=='boolean'||typeof f.release!=='boolean')
       throw Error('輪廓生成設定無效。請檢查風格權重、山勢、山口和河湖。');
     if(f.release!==(f.water&&completeLock(c)))throw Error('河湖設定與原始陸地鎖定不符。');
+    const rolls=validateRolls(c,f);
+    const o=f.origin;
+    if(!exact(o,['seed','latitude','density','riverWidth','environment']))throw Error('缺少原始圖片世界的生成參數。');
+    core.config({...core.defaults,seed:o.seed,density:o.density,riverWidth:o.riverWidth});
+    const {latitude}=MapLab.insular.settings({latitude:o.latitude});
+    const environment=MapLab.biomes.validate(o.environment,c.terrain.w,c.terrain.h);
+    return {...f,mix:f.mix.slice(),...rolls,origin:{...o,latitude,environment}};
+  }
+  // 高度圖與輪廓圖共用相同陸塊識別碼和四組重算次數。
+  function validateRolls(c,f){
     const salts=o=>parts.every(k=>valid(o[k],0xffffffff));
     if(!exact(f.salts,parts)||!salts(f.salts)||!Array.isArray(f.local)||
-       f.local.length>Math.ceil(c.terrain.w*c.terrain.h/2))throw Error('輪廓重算種子格式無效。');
+       f.local.length>Math.ceil(c.terrain.w*c.terrain.h/2))throw Error('重算種子格式無效。');
     const used=new Set(),local=[];
     for(const entry of f.local){
       if(!exact(entry,['key',...parts])||!salts(entry)||!valid(entry.key,c.terrain.w*c.terrain.h-1)||
@@ -55,18 +65,15 @@ MapLab.contour=(()=>{
       used.add(entry.key);local.push({...entry});
     }
     local.sort((a,b)=>a.key-b.key);
-    const o=f.origin;
-    if(!exact(o,['seed','latitude','density','riverWidth','environment']))throw Error('缺少原始圖片世界的生成參數。');
-    core.config({...core.defaults,seed:o.seed,density:o.density,riverWidth:o.riverWidth});
-    const {latitude}=MapLab.insular.settings({latitude:o.latitude});
-    const environment=MapLab.biomes.validate(o.environment,c.terrain.w,c.terrain.h);
-    return {...f,mix:f.mix.slice(),salts:{...f.salts},local,origin:{...o,latitude,environment}};
+    return {salts:{...f.salts},local};
   }
 
   // 新設定與舊設定不共用可修改的種子。局部重算只更換一塊陸地的一組偏移值。
-  function roll(c,layer,key){
-    if(!c.contour||layer!=='all'&&!parts.includes(layer))throw Error('請先選擇可重算的輪廓圖層。');
-    const f=structuredClone(c.contour);
+  const emptyRolls=()=>({salts:zero(),local:[]});
+  function advance(c,record,layer,key,allowRidge=true){
+    if(!record||layer!=='all'&&!parts.includes(layer))throw Error('請先選擇可重算的輪廓或高度圖層。');
+    if(!allowRidge&&layer==='ridge')throw Error('沒有可變高度，請先設定允許起伏的範圍。');
+    const f=structuredClone(record);
     let selected=f.salts;
     if(key!==undefined){
       if(!valid(key,c.terrain.w*c.terrain.h-1))throw Error('陸塊識別碼不符。');
@@ -76,15 +83,21 @@ MapLab.contour=(()=>{
         f.local.sort((a,b)=>a.key-b.key);
       }
     }
-    for(const part of layer==='all'?parts:[layer])selected[part]=(selected[part]+1)>>>0;
+    for(const part of layer==='all'?parts:[layer]){
+      if(part!=='ridge'||allowRidge)selected[part]=(selected[part]+1)>>>0;
+    }
     if(key!==undefined&&!parts.some(part=>selected[part]))f.local=f.local.filter(item=>item!==selected);
-    return {...c,contour:f};
+    return f;
+  }
+  function clear(record,key){
+    if(key===undefined)return emptyRolls();
+    return {salts:{...record.salts},local:record.local.filter(item=>item.key!==key).map(item=>({...item}))};
+  }
+  function roll(c,layer,key){
+    return {...c,contour:advance(c,c.contour,layer,key)};
   }
   function reset(c,key){
-    const f=structuredClone(c.contour);
-    if(key===undefined){f.salts=zero();f.local=[];}
-    else f.local=f.local.filter(item=>item.key!==key);
-    return {...c,contour:f};
+    return {...c,contour:{...c.contour,...clear(c.contour,key)}};
   }
   function runtime(c,plan){
     const {salts,local}=c.contour;
@@ -135,5 +148,6 @@ MapLab.contour=(()=>{
     compare(old.contour.local,c.contour.local,'ridge');
     return changed;
   }
-  return {version,revisions,stages,parts,completeLock,supports,withRelief,start,stop,validate,runtime,roll,reset,keys,reliefChanges};
+  return {version,revisions,stages,parts,completeLock,supports,withRelief,start,stop,validate,runtime,roll,reset,keys,reliefChanges,
+    emptyRolls,validateRolls,advance,clear};
 })();

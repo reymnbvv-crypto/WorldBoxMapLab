@@ -181,6 +181,10 @@ const replay=snap=>generate.restore(snap).selected;
     }
     assert.equal(views.size,4);
     const original=await exported(gray);
+    await click('[data-contour-tab=contourAdjust]');
+    assert(await p.isDisabled('[data-roll=ridge]'));
+    assert(await p.isEnabled('[data-roll=river]'));
+    await click('[data-contour-tab=heightTerrain]');
     await p.fill('#heightPlateau','0');
     assert(await p.isDisabled('#saveConfig')&&await p.isDisabled('#generatorExport'));
     await click('#submitMap');
@@ -230,6 +234,35 @@ const replay=snap=>generate.restore(snap).selected;
     await load(tuned);assert.deepEqual(await save(),tuned);
     await exported(tuned);
 
+    // 在同一張窄螢幕彩圖上切換約束，驗證草稿、兩種高度比較與重算紀錄。
+    await p.selectOption('#tuneMode','bounded');
+    await p.fill('#tuneError','-1');
+    assert(await p.isDisabled('#submitMap')&&await p.isDisabled('#saveConfig'));
+    await p.click('#tunePresets button[value="0"]');
+    await click('#submitMap');
+    const bounded=await save();
+    assert.equal(bounded.settings.heightPlan.limits.error,0);
+    assert.deepEqual(bounded.settings.elevation,tuned.settings.elevation);
+    await click('[data-height-view=deviation]');
+    assert.equal(await p.inputValue('#view'),'deviation');
+    const initialDeviation=await painted();
+    await click('[data-contour-tab=contourAdjust]');
+    await click('[data-scope=local]');
+    await click('[data-roll=ridge]');
+    const rolled=await save();
+    assert.deepEqual(rolled.settings.heightPlan.local,[{key:32,ridge:1,river:0,climate:0,plant:0}]);
+    await click('#compareHeights');
+    assert.equal(await p.inputValue('#view'),'heightDelta');
+    assert(!(await painted()).equals(initialDeviation));
+    assert(await p.locator('#scrollArea').evaluate(s=>s.scrollWidth<=s.clientWidth+1));
+    await click('#contourUndo');
+    assert.deepEqual(await save(),bounded);
+    await click('[data-contour-tab=heightTerrain]');
+    await p.selectOption('#tuneMode','faithful');
+    await click('#submitMap');
+    assert.deepEqual(await save(),tuned);
+    assert(await p.isHidden('[data-height-view=deviation]'));
+
     // 僅攔截網站子路徑的靜態資源。禁用主執行緒高度辨識以揭露靜默回退。
     const base='https://example.invalid/WorldBoxMapLab/';
     p.off('request',rejectNetwork);
@@ -249,6 +282,6 @@ const replay=snap=>generate.restore(snap).selected;
     assert(workers.filter(url=>url===base+'js/image.js').length>=2);
     assert.deepEqual(errors,[]);
     assert(logs.every(line=>rejected.some(msg=>msg&&line.includes(msg))),logs.join('\n'));
-    console.log('G63 PASS 離線灰階、反向、全陸、圖例取色、缺值、高度圖層、微調、復原、窄螢幕、設定、五檔 ZIP 和 Worker');
+    console.log('G63 PASS 離線灰階、反向、全陸、圖例取色、缺值、高度圖層、微調、復原、高度約束與重抽、窄螢幕、設定、五檔 ZIP 和 Worker');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

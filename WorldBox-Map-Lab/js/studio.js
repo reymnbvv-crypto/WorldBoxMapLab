@@ -140,7 +140,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
       }
     }
     legend.hidden=['relief','terrain'].includes(key);legend.innerHTML=view.legends[key];
-    return view.render(result,v,key,contours.mask);
+    return view.render(result,v,key,contours.mask,contours.delta);
   }
   function xy(i){return '('+i%result.b.w+', '+Math.floor(i/result.b.w)+')';}
   function mark(i){
@@ -223,7 +223,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
   }
   function showSource(){
     const {layers}=result.c.terrain,{t,data}=v;
-    const height=result.c.elevation?'忠實高度還原':result.c.contour?'依輪廓生成':layers.z?'指定高度':layers.minZ?'距岸坡度與高度區間':'距岸坡度';
+    const height=result.c.heightPlan?.limits?'高度約束生成':result.c.elevation?'忠實高度還原':result.c.contour?'依輪廓生成':layers.z?'指定高度':layers.minZ?'距岸坡度與高度區間':'距岸坡度';
     const depth=result.c.elevation?.config.depth==='coast'?'依距岸推估':
       result.c.elevation?'圖例／標尺或距岸':layers.depth?'指定水深':'距岸距離';
     $('terrainSummary').innerHTML=line('地圖尺寸',data.w+' × '+data.h+' 格')+
@@ -250,7 +250,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
     if(!v.analysis&&$('view').value==='regions')$('view').value='routes';
     if(!v.climate&&$('ecoViews').contains($('view').selectedOptions[0]))$('view').value='relief';
     show(v.data,reset);
-    $('title').textContent=c.seed;$('title').title=c.seed+' · '+(c.elevation?'忠實高度還原':c.contour?'依輪廓生成':generate.names[v.id]);
+    $('title').textContent=c.seed;$('title').title=c.seed+' · '+(c.heightPlan?.limits?'高度約束生成':c.elevation?'忠實高度還原':c.contour?'依輪廓生成':generate.names[v.id]);
     $('badge').textContent=v.data.w+' × '+v.data.h;
     $('mapHint').textContent='陸地 '+pct(v.ratio)+'　·　主要大陸 '+v.t.counts[1]+' 塊　·　'+count(v.data.tiles.length)+' 格';
     if(c.terrain)return showSource();
@@ -343,6 +343,15 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
       const value=values[i],band=c.palette[value-1],q=quality[i];
       const number=n=>Number(n.toFixed(c.unit==='m'?1:5));
       const scale=c.unit==='m'?' m':'（相對）';
+      if(key==='heightDelta'&&v.land[i]){
+        const d=contours.delta[i],pct=(100*d/MapLab.elevation.top).toFixed(3);
+        return d?'工作高程 '+(d>0?'+':'')+pct+'%（相對換算上限）':'工作高程與上一步相同';
+      }
+      if(key==='deviation'&&v.land[i]){
+        const {reference,lower,upper}=v.terrain.alt;
+        const d=number(heights[i]-reference[i]);
+        return '偏差 '+(d>0?'+':'')+d+scale+' · 參考 '+number(reference[i])+' · 允許 '+number(lower[i])+'～'+number(upper[i]);
+      }
       const source=!q?(v.land[i]?'推估':'依距岸推估'):band?'色帶 '+value+' · '+band.min+'～'+band.max:'灰碼 '+value;
       const amount=(v.land[i]?'海拔 ':'水深 ')+number(v.land[i]?heights[i]:-heights[i])+scale;
       const extra=key==='gradient'&&v.land[i]?' · 坡度指標 '+slope[i]:key==='quality'?' · 可信度 '+q+'%':'';

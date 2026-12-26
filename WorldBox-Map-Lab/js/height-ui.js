@@ -1,5 +1,5 @@
 'use strict';
-// 辨識只在原圖仍開啟時進行。產生地圖後只編輯既有格網的校準和地格規則。
+// 辨識只在原圖仍開啟時進行。高度模式與山勢參數作用於已取樣的格網。
 MapLab.heightUI=(()=>{
   const $=id=>document.getElementById(id);
   const pct=(v,n)=>n?(100*v/n).toFixed(1)+'%':'—';
@@ -12,6 +12,107 @@ MapLab.heightUI=(()=>{
     for(const input of box.querySelectorAll('input[type=range]')){
       input.closest('label').querySelector('output').value=input.value+(input.dataset.unit||'');
     }
+  }
+  // 匯入與生成後共用同一組全圖參數。切換模式保留欄位，忠實模式不送出約束。
+  function constraints(root,prefix,scale){
+    const field=name=>$(prefix+name);
+    const ranges=[
+      ['Strength','局部起伏強度'],['Scale','地形變化尺度'],['Smooth','地形平滑程度'],
+      ['Continuity','山脈連續性'],['Passes','山口數量上限',5,' 處']
+    ];
+    const box=document.createElement('div');
+    box.className='heightPlan';
+    box.innerHTML=`
+      <div class="planHead"><label for="${prefix}Mode">高度模式</label><span>全圖共用</span></div>
+      <select id="${prefix}Mode" aria-describedby="${prefix}Hint">
+        <option value="faithful">忠實高度還原</option><option value="bounded">高度約束生成</option>
+      </select>
+      <fieldset id="${prefix}Bounds" hidden disabled>
+        <div class="heightPair">
+          <label><span id="${prefix}Label"></span><input id="${prefix}Error" type="number" min="0" step="any" required aria-describedby="${prefix}Hint"></label>
+          <label>誤差單位<select id="${prefix}ErrorUnit"><option value="m">公尺</option><option value="percent">百分比</option></select></label>
+        </div>
+        <div class="planPresets" id="${prefix}Presets" role="group" aria-label="快速設定容許誤差">
+          ${[0,1,2,3].map(()=>'<button type="button"></button>').join('')}
+        </div>
+      </fieldset>
+      <p class="muted" id="${prefix}Hint" role="status"></p>
+      <details id="${prefix}Details" hidden>
+        <summary>地形微調與缺值處理</summary>
+        ${ranges.map(([id,label,max,unit])=>slider(prefix+id,label,0,max,unit)).join('')}
+        <p class="muted">尺度愈大，山谷愈寬廣。平滑與開山口都會遵守高度限制。</p>
+        <label>缺值處理<select id="${prefix}Fill">
+          <option value="nearest">保守補值 · 同島最近高度</option>
+          <option value="natural">自然補全 · 參考周邊地勢</option>
+          <option value="free">自由生成 · 依陸塊造山</option>
+        </select></label>
+        <label class="tick"><input type="checkbox" id="${prefix}LowQuality">將低可信陸格視為缺值</label>
+        <p class="muted">勾選後，可信度 1～39 的陸格也會重新補值，原圖的高度限制不再套用到這些格子。</p>
+      </details>`;
+    root.prepend(box);
+    const mode=field('Mode'),unit=field('ErrorUnit'),error=field('Error'),hint=field('Hint');
+    const presets=Array.from(field('Presets').children);
+    const bounded=()=>mode.value==='bounded';
+    const invalid=()=>bounded()&&!error.validity.valid;
+    let kind,lastUnit,wasBounded;
+    for(const button of presets)button.onclick=()=>{
+      error.value=button.value;
+      error.dispatchEvent(new Event('input',{bubbles:true}));
+    };
+    function sync(){
+      const relative=$(scale+'Unit').value==='relative',ceiling=$(scale+'Ceiling').valueAsNumber;
+      if(relative)unit.value='percent';
+      unit.disabled=relative;
+      const percent=unit.value==='percent';
+      // 在同一標尺下切換單位時，盡量維持使用者輸入的實際高度範圍。
+      if(lastUnit!==unit.value&&ceiling>0&&error.value){
+        const onePercent=ceiling*(relative?6000:1)/100;
+        error.value=Number((error.valueAsNumber*(percent?1/onePercent:onePercent)).toPrecision(10));
+      }
+      lastUnit=unit.value;
+      error.max=percent?100:65535;
+      field('Bounds').hidden=field('Bounds').disabled=field('Details').hidden=!bounded();
+      error.setAttribute('aria-invalid',String(invalid()));
+      hint.classList.toggle('planWarn',invalid());
+      if(!bounded()){
+        hint.textContent=wasBounded?'切回忠實高度後，套用會清除山勢重抽次數，保留其他圖層的次數。':
+          '固定原圖高度。想生成不同山勢，可改選「高度約束生成」。';
+        return;
+      }
+      const gray=kind==='gray',amount=error.valueAsNumber;
+      field('Label').textContent=gray?'容許誤差 ±':'色帶額外誤差 ±';
+      presets.forEach((button,i)=>{
+        const value=(percent?[0,2,5,10]:[0,100,300,500])[i];
+        button.value=value;
+        button.textContent=value?'±'+value+(percent?'%':' m'):'0';
+        button.setAttribute('aria-pressed',String(amount===value));
+      });
+      const equivalent=percent&&ceiling>0?'換算上限的 '+amount+'% 為 '+Number((ceiling*amount/100).toPrecision(5))+(relative?'。':' 公尺。'):'';
+      hint.textContent=invalid()?'請輸入 0 到 '+error.max+(percent?'%':' 公尺')+' 的誤差。':
+        !+field('Strength').value?'起伏強度為 0，保留原始山勢。':
+        !amount?(gray?'已知灰階高度固定。選擇大於 0 的誤差，才可重抽這些格子的山勢。':'嚴守原色帶上下限。在色帶內生成山脊、谷地與山口。'):
+        equivalent+(gray?'在各格高度的誤差內生成山勢。':'各陸地色帶的上下限都會向外放寬。');
+    }
+    function populate(config,limits,draft){
+      kind=config.kind;wasBounded=prefix==='tune'&&!!limits;
+      const values=limits||draft||MapLab.heightPlan.defaults(config);
+      mode.value=limits?'bounded':'faithful';
+      unit.value=lastUnit=values.unit;error.value=values.error;
+      field('Fill').value=values.fill;field('LowQuality').checked=values.low;
+      for(const [name] of ranges)field(name).value=values[name.toLowerCase()];
+      sync();
+    }
+    function draft(){
+      if(!error.value||error.valueAsNumber<0||error.valueAsNumber>+error.max)return null;
+      const values={unit:unit.value,error:error.valueAsNumber,fill:field('Fill').value,low:field('LowQuality').checked};
+      for(const [name] of ranges)values[name.toLowerCase()]=+field(name).value;
+      return values;
+    }
+    function read(){
+      if(invalid())throw Error(hint.textContent);
+      return bounded()?draft():null;
+    }
+    return {populate,sync,invalid,read,draft};
   }
   function calibration(root,prefix,editing){
     const field=k=>$(prefix+k);
@@ -136,6 +237,7 @@ MapLab.heightUI=(()=>{
   function importer({pixels,rescan,pick,highlight,message}){
     const build=$('imageBuild'),mask=$('heightMask'),table=$('bandTable');
     const editor=calibration($('heightCalibration'),'alt',false);
+    const plan=constraints($('heightImport'),'band','alt');
     const enabled=()=>['gray','bands'].includes(build.value);
     let selected=0,blocked=false,previous;
     const drafts=new Map();
@@ -144,7 +246,8 @@ MapLab.heightUI=(()=>{
       if(clear)drafts.clear();
       else if(previous){
         // 在同一張圖片切換生成方式時保留有效的圖例與標尺。
-        try{drafts.set(previous,{config:editor.read(),mask:mask.value,depth:$('bandDepth').value});}catch{}
+        try{drafts.set(previous,{config:editor.read(),mask:mask.value,depth:$('bandDepth').value,
+          limits:plan.read(),draft:plan.draft()});}catch{}
       }
       previous=enabled()?build.value:null;
       const gray=build.value==='gray',bands=build.value==='bands';
@@ -157,8 +260,15 @@ MapLab.heightUI=(()=>{
       mask.options[0].hidden=!gray;mask.options[1].hidden=!bands;
       const draft=drafts.get(previous);
       mask.value=draft?.mask||(gray?'threshold':'legend');
-      if(enabled())editor.populate(draft?.config||initial(build.value),draft?.depth);
+      if(enabled()){
+        const config=draft?.config||initial(build.value);
+        editor.populate(config,draft?.depth);
+        plan.populate(config,draft?.limits,draft?.draft);
+      }
       for(const k of ['evidence','quality'])document.querySelector('[data-preview="'+k+'"]').hidden=!enabled();
+    }
+    function syncPlan(){
+      plan.sync();outputs($('heightImport'));
     }
     function sync(){
       const use=enabled(),existing=!use||mask.value==='existing';
@@ -166,7 +276,7 @@ MapLab.heightUI=(()=>{
       $('maskControls').hidden=$('imageModeTip').hidden=$('imageAdvice').hidden=!existing;
       if(!use)return;
       $('grayLimit').hidden=mask.value!=='threshold';
-      outputs($('heightImport'));editor.syncBands();
+      syncPlan();editor.syncBands();
       const lo=$('altLow').valueAsNumber,hi=$('altHigh').valueAsNumber;
       const zero=Math.floor(-lo*255/(hi-lo)+1e-10);
       $('zeroSea').hidden=mask.value!=='threshold'||!(lo<0&&hi>0);
@@ -208,7 +318,7 @@ MapLab.heightUI=(()=>{
       $('unknownPolicy').hidden=!review;
       $('goToUnknown').hidden=!blocked;$('imageStatus').hidden=blocked;
       $('heightCoverage').textContent='陸高覆蓋 '+pct(known,total)+' · 全圖未辨識 '+pct(unknown,n)+' · 低可信 '+pct(low,n)+
-        (missing?'。陸地缺值 '+missing.toLocaleString('en-US')+' 格，沿同島補值，整島未知時採距岸坡度。':'');
+        (missing?'。陸地缺值 '+missing.toLocaleString('en-US')+' 格。忠實模式在同島補值，約束模式可自選補法。':'');
       for(let i=0;i<table.children.length;i++){
         const row=table.children[i],share=pct(counts[i+1],n);
         row.firstChild.title='第 '+(i+1)+' 層 · '+share;
@@ -272,13 +382,15 @@ MapLab.heightUI=(()=>{
         box.append(button);
       }
     };
-    return {reset,sync,enabled,options,report,add,read:editor.read,coast:editor.coast,get selected(){return selected;},get blocked(){return blocked;}};
+    return {reset,sync,syncPlan,enabled,options,report,add,read:editor.read,limits:plan.read,coast:editor.coast,
+      get selected(){return selected;},get blocked(){return blocked||enabled()&&plan.invalid();}};
   }
 
   function tuner({changed,reveal,dice}){
     const editor=calibration($('heightTune'),'tune',true);
+    const plan=constraints($('heightTune'),'tune','tune');
     const panel=$('heightTerrain');
-    let rainSeed;
+    let rainSeed,previous;
     $('heightRivers').innerHTML=slider('heightDensity','支流密度')+slider('heightWidth','河道最大筆寬',1,5,' 格')+
       slider('heightLakes','湖泊多寡');
     panel.oninput=changed;
@@ -287,12 +399,16 @@ MapLab.heightUI=(()=>{
     $('heightRain').onclick=()=>{rainSeed=dice()%10000000;changed();};
     function sync(){
       $('heightRivers').hidden=!$('heightWater').checked;
-      $('heightRain').textContent='重抽降雨 · '+rainSeed;
-      outputs(panel);editor.syncBands();
+      $('heightRain').textContent='重抽全圖降雨 · '+rainSeed;
+      outputs(panel);editor.syncBands();plan.sync();
     }
     function populate(r){
-      const {c,pick:v}=r,config=c.elevation.config,{quality,heights}=v.terrain.alt;
+      const {c,pick:v}=r,config=c.elevation.config,{quality,heights,movable,unrepresentable}=v.terrain.alt;
+      // 同一張圖在本頁切回約束模式時，保留尚未寫進忠實設定的調整值。
+      const draft=previous===c.elevation.values?plan.draft():null;
+      previous=c.elevation.values;
       editor.populate(config);
+      plan.populate(config,c.heightPlan?.limits,draft);
       rainSeed=c.rainSeed;
       $('heightSource').textContent=config.kind==='bands'?config.palette.length+' 層色票':'8 位元灰階';
       $('heightWater').checked=c.hydrology.water;
@@ -306,12 +422,17 @@ MapLab.heightUI=(()=>{
       const num=x=>Number(x.toFixed(config.unit==='m'?1:5));
       $('heightSummary').textContent=(known?num(lo)+'～'+num(hi)+(config.unit==='m'?' m':' 相對高度')+' · 陸高覆蓋 '+pct(known,v.t.landTotal):
         '缺少有效陸高，請檢查原圖和海陸。')+(clipped?'。'+clipped.toLocaleString('en-US')+' 格超出工坊換算範圍，原值保留。':'');
+      if(movable){
+        const count=movable.reduce((n,x)=>n+x,0);
+        $('heightSummary').textContent+=count?' · 可重抽 '+count.toLocaleString('en-US')+' 格':' · 目前沒有可重抽高度的陸格';
+        if(unrepresentable)$('heightSummary').textContent+='。'+unrepresentable.toLocaleString('en-US')+' 格沒有適用的高度刻度，保留原值。';
+      }
       sync();
     }
     function read(c){
       const config=editor.read();
-      return {...c,elevation:{...c.elevation,config},rainSeed,density:+$('heightDensity').value,
-        riverWidth:+$('heightWidth').value,hydrology:{water:$('heightWater').checked,lakes:+$('heightLakes').value}};
+      return MapLab.heightPlan.configure({...c,elevation:{...c.elevation,config},rainSeed,density:+$('heightDensity').value,
+        riverWidth:+$('heightWidth').value,hydrology:{water:$('heightWater').checked,lakes:+$('heightLakes').value}},plan.read());
     }
     return {populate,read,sync};
   }

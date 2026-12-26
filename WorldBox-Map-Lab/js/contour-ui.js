@@ -1,7 +1,7 @@
 'use strict';
 // 圖片與天然生成共用環境表單。輪廓的編輯只更新草稿，重算與復原都以已生成的設定為準。
 MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locate,dice,redraw,setDirty})=>{
-  const $=id=>document.getElementById(id),{contour,generate,styles,divisionView}=MapLab;
+  const $=id=>document.getElementById(id),{contour,generate,styles,divisionView,heightPlan}=MapLab;
   const tabs=document.querySelectorAll('[data-contour-tab]');
   const heights=MapLab.heightUI.tuner({changed,reveal,dice});
   const scopes=document.querySelectorAll('[data-scope]');
@@ -15,7 +15,7 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
   const tips=['低地寬廣，山系集中在平原外側。','起伏平緩，保留零散丘陵與短山脊。',
     '主脊連綿，高地和低地的落差較大。','沿海山地較多，平原分布較零碎。','各地山勢的變化較大。'];
   const style=$('contourStyle'),water=$('contourWater'),seed=$('contourSeed'),model=$('contourModel');
-  let panel='contourTerrain',local=true,dirty=false,baseline,history,difference,resume;
+  let panel='contourTerrain',local=true,dirty=false,baseline,history,difference,resume,movable;
   for(const [j,name] of styles.labels.entries())style.add(new Option(styles.ids[j]+' · '+name,j));
   style.add(new Option('混合風格','mix'));
   $('contourMix').innerHTML=styles.labels.map(name=>'<label>'+name+'<input type="number" min="0" max="100" required></label>').join('');
@@ -35,8 +35,8 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
     return input;
   }
   // 原始遮罩可能有數百萬格。滑動控制項時只比對編輯中的參數。
-  function signature({seed,density,riverWidth,latitude,environment,contour:f,elevation,hydrology,rainSeed}){
-    if(elevation)return JSON.stringify([elevation.config,hydrology,density,riverWidth,rainSeed,latitude,environment]);
+  function signature({seed,density,riverWidth,latitude,environment,contour:f,elevation,hydrology,rainSeed,heightPlan}){
+    if(elevation)return JSON.stringify([elevation.config,heightPlan?.limits,hydrology,density,riverWidth,rainSeed,latitude,environment]);
     return JSON.stringify([seed,density,riverWidth,latitude,environment,f.reliefVersion,f.mix,f.spread,f.relief,f.passes,f.water,f.lakes]);
   }
   function populate(c){
@@ -142,12 +142,12 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
   function load(r,state){
     const {c}=r,height=!!c.elevation,enabled=!!c.contour||height;
     $('contourTabs').classList.toggle('fromHeight',height);
-    $('contourTabs').setAttribute('aria-label',height?'忠實高度還原':'依輪廓生成');
+    $('contourTabs').setAttribute('aria-label',height?'高度圖':'依輪廓生成');
     for(const tab of tabs){
       const id=tab.dataset.contourTab;
-      tab.hidden=id==='heightTerrain'?!height:height&&['contourTerrain','contourAdjust'].includes(id);
+      tab.hidden=id==='heightTerrain'?!height:height&&id==='contourTerrain';
     }
-    set('sourceMode',height?'高度還原':'輪廓生成');
+    set('sourceMode',c.heightPlan?.limits?'高度約束':height?'高度還原':'輪廓生成');
     history=state?.history;
     difference=state?.difference;
     resume=state?.resume;
@@ -158,6 +158,20 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
     $('classic').parentElement.hidden=enabled;
     $('contourEntry').hidden=!c.terrain||enabled;
     $('contourDiff').hidden=$('contourDiff').disabled=!difference;
+    $('compareHeights').hidden=!difference?.delta;
+    for(const [id,active] of [['sourceDeviation',c.heightPlan?.limits],['previousHeight',difference?.delta]]){
+      const option=$(id);
+      option.hidden=option.disabled=!active;
+      document.querySelector('[data-height-view="'+option.value+'"]').hidden=!active;
+      if(!active&&layer()===option.value)$('view').value='terrain';
+    }
+    // 一次統計所有可動陸格，切換陸塊時不必掃描整張地圖。
+    movable=null;
+    if(c.heightPlan?.limits){
+      const {labels,sizes}=r.divisions,flags=r.pick.terrain.alt.movable;
+      movable=new Uint32Array(sizes.length);
+      for(let i=0;i<flags.length;i++)if(flags[i]){movable[labels[i]]++;movable[0]++;}
+    }
     $('submitMap').disabled=false;
     if(!enabled){
       $('divisionControls').prepend($('massChooser'));
@@ -178,20 +192,25 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
     $('scrollArea').scrollTop=state?.top||0;
   }
 
-  // 只保留上一次的設定和每格一個位元組的差異，復原時走同一條設定重播路徑。
+  // 只保留上次設定、差異遮罩和高度圖的工作高程差。復原時重新載入設定。
   function compare(old,next){
     const a=old.data,b=next.data,mask=new Uint8Array(a.tiles.length);
-    let changed=0,cover=0;
+    const delta=next.terrain?.alt&&old.terrain?.alt?new Int16Array(mask.length):null;
+    let changed=0,cover=0,shifted=0,peak=0;
     for(let i=0;i<mask.length;i++){
       const ground=a.tiles[i]!==b.tiles[i];
       const life=a.plants[i]!==b.plants[i]||a.ice.has(i)!==b.ice.has(i);
+      if(delta&&next.land[i]){
+        delta[i]=next.z[i]-old.z[i];
+        if(delta[i]){shifted++;peak=Math.max(peak,Math.abs(delta[i]));}
+      }
       if(ground){mask[i]=1;changed++;}
       else if(life){mask[i]=2;cover++;}
     }
-    return {mask,changed,cover};
+    return {mask,changed,cover,delta,shifted,peak};
   }
   function state(){
-    return {panel,local,focus:divisions.selected,top:$('scrollArea').scrollTop,view:layer()==='changes'?'terrain':layer()};
+    return {panel,local,focus:divisions.selected,top:$('scrollArea').scrollTop,view:['changes','heightDelta'].includes(layer())?'terrain':layer()};
   }
   function commit(input,message,view){
     const old=current(),nextState=state();
@@ -202,7 +221,8 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
       nextState.difference=compare(old.pick,next.pick);
       accept(next,null,nextState);
       const d=nextState.difference;
-      notify(message+' · '+fmt(d.changed+d.cover)+' 格有變化');
+      notify(message+(d.delta?' · 高度變化 '+fmt(d.shifted)+' 格，地格或生態變化 '+fmt(d.changed+d.cover)+' 格':
+        ' · '+fmt(d.changed+d.cover)+' 格有變化'));
     });
   }
   function submit(){
@@ -249,24 +269,38 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
     ['all','重算全部圖層','保留輪廓與分區','terrain']
   ];
   function key(){return local?mass()?.key:undefined;}
+  const available=()=>movable?.[local?divisions.selected:0]||0;
+  const roller=()=>current().c.elevation?heightPlan:contour;
   const scope=()=>local?title():'全圖';
   for(const [part,name,reason,view] of actions){
     const b=document.createElement('button');
     b.dataset.roll=part;
     b.innerHTML='<span>'+name+'</span><small>'+reason+'</small>';
-    b.onclick=()=>commit(contour.roll(current().c,part,key()),scope()+'已重算'+(part==='all'?'':name),view);
+    b.onclick=()=>{
+      const next=roller().roll(current().c,part,key(),available()>0);
+      commit(next,scope()+'已重算'+(part==='all'?'':b.firstChild.textContent),view);
+    };
     $('contourRolls').append(b);
   }
   function rolls(){
-    const f=current().c.contour,k=key();
+    const {c}=current(),height=!!c.elevation,k=key();
+    const f=c.contour||c.heightPlan||contour.emptyRolls(),vary=!height||available()>0;
     for(const b of scopes)b.setAttribute('aria-pressed',local===(b.dataset.scope==='local'));
     const salts=local?f.local.find(row=>row.key===k):f.salts;
     const none=!divisions.selected;
-    set('scopeNote',none?'全圖為水域，沒有可重算的陸地。':local?
-      '只重算'+title()+'。可在大陸分區圖上點選其他陸塊。':'重算全圖會保留個別重算次數。「清除全部重算」會一併重設個別次數。');
+    const note=local?'只重抽'+title()+'。可在大陸分區圖上點選其他陸塊。':
+      '重算全圖會保留個別重算次數。「清除全部重算」會一併重設個別次數。';
+    const guidance=!height?'':!c.heightPlan?.limits?'忠實高度固定山勢，仍能重抽降雨、氣候和植被。':
+      vary?'目前範圍有 '+fmt(available())+' 格可調整高度。':
+      '沒有可變高度。請在「高度」調整全圖誤差、起伏強度或換算上限。';
+    set('scopeNote',none?'全圖為水域，沒有可重算的陸地。':note+guidance);
     const buttons=$('contourRolls').children;
     for(const b of buttons)b.disabled=dirty||none;
-    buttons[1].firstChild.textContent=f.water?'降雨與河湖':'降雨';
+    buttons[0].disabled||=!vary;
+    buttons[0].lastChild.textContent=vary?actions[0][2]:'高度固定';
+    buttons[1].firstChild.textContent=(c.contour||c.hydrology).water?'降雨與河湖':'降雨';
+    buttons[4].firstChild.textContent=vary?actions[4][1]:'重算可用圖層';
+    buttons[4].lastChild.textContent=vary?actions[4][2]:'保留山勢';
     $('contourReset').disabled=dirty||none||(!contour.parts.some(key=>salts?.[key])&&(local||!f.local.length));
     $('contourReset').title=local?'清除所選陸塊的個別重算次數':'一併清除全圖與個別陸塊的重算次數';
     set('contourReset',local?'清除此陸塊重算':'清除全部重算');
@@ -274,9 +308,14 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
     set('contourCounts','山脈、降雨、氣候、植被的重算次數\n全圖　'+counts(f.salts)+
       (local&&!none?'\n'+title()+'　'+counts(salts):'\n個別重算過 '+fmt(f.local.length)+' 塊'));
     $('contourCompare').hidden=!difference;
-    if(difference)set('contourChangeNote','地格變化 '+fmt(difference.changed)+' 格，另有 '+fmt(difference.cover)+' 格只改變植被或冰雪。');
+    if(difference){
+      const {changed,cover,shifted,peak,delta}=difference;
+      set('contourChangeNote','地格變化 '+fmt(changed)+' 格，另有 '+fmt(cover)+' 格只改變植被或冰雪。'+
+        (delta?'工作高程變化 '+fmt(shifted)+' 格'+(peak?'，最大差距為換算上限的 '+(100*peak/MapLab.elevation.top).toFixed(2)+'%':'')+'。':''));
+    }
   }
-  $('contourReset').onclick=()=>commit(contour.reset(current().c,key()),'已清除'+scope()+'重算紀錄','terrain');
+  $('compareHeights').onclick=()=>reveal('heightDelta');
+  $('contourReset').onclick=()=>commit(roller().reset(current().c,key()),'已清除'+scope()+'重算紀錄','terrain');
   $('contourChanges').onclick=()=>reveal('changes');
   $('contourRoutes').onclick=()=>reveal('routes');
 
@@ -313,7 +352,7 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
   }
   function detail(i){
     const change=difference?.mask[i];
-    return change===1?'地格改變':change===2?'植被或冰雪改變':'與上一步相同';
+    return change===1?'地格改變':change===2?'植被或冰雪改變':difference?.delta?.[i]?'地格相同，高程改變':'與上一步相同';
   }
-  return {load,changed,submit,selected,resize,overlay,detail,get mask(){return difference?.mask;}};
+  return {load,changed,submit,selected,resize,overlay,detail,get mask(){return difference?.mask;},get delta(){return difference?.delta;}};
 };

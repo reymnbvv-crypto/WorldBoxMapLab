@@ -54,6 +54,8 @@
 <script defer src="./js/contour-relief.js"></script>
 <script defer src="./js/contour-flow.js"></script>
 <script defer src="./js/contour-survey.js"></script>
+<script defer src="./js/height-plan.js"></script>
+<script defer src="./js/height-relief.js"></script>
 <script defer src="./js/generate.js"></script>
 <script defer src="./js/view.js"></script>
 <script defer src="./js/environment-ui.js"></script>
@@ -77,7 +79,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.12.1</small></div>
+  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.13.0</small></div>
   <div class="actions"><span class="offline"><i></i>本機離線</span>
     <button id="openImage"><i data-icon="image"></i>匯入圖片</button>
     <button id="openPrompts" class="plain" title="AI 地圖提示詞產生器">AI 提示詞</button>
@@ -94,9 +96,11 @@
       <div class="actions">
         <select id="view" aria-label="生成圖層" hidden>
           <option value="relief">地勢著色</option><option value="terrain" selected>遊戲地格</option>
-          <optgroup id="heightViews" label="忠實高度" hidden disabled>
+          <optgroup id="heightViews" label="高度圖" hidden disabled>
             <option value="evidence">原始灰階／色帶</option>
-            <option value="elevation">還原海拔</option>
+            <option value="elevation">海拔</option>
+            <option id="sourceDeviation" value="deviation" hidden disabled>來源高度偏差</option>
+            <option id="previousHeight" value="heightDelta" hidden disabled>上一步高度差</option>
             <option value="gradient">局部坡度</option>
             <option value="quality">高度可信度</option>
           </optgroup>
@@ -211,11 +215,12 @@
         </details>
       </section>
       <section id="heightTerrain" hidden>
-        <div class="row"><h2>忠實高度還原</h2><span id="heightSource" class="tag"></span></div>
+        <div class="row"><h2>高度與地格</h2><span id="heightSource" class="tag"></span></div>
         <p class="muted" id="heightSummary"></p>
         <div class="heightLinks">
           <button data-height-view="evidence">原始色階</button><button data-height-view="elevation">海拔</button>
           <button data-height-view="gradient">坡度</button><button data-height-view="quality">可信度</button>
+          <button data-height-view="deviation" hidden>來源偏差</button><button data-height-view="heightDelta" hidden>上步高度差</button>
         </div>
         <div id="heightTune"></div>
         <div class="row contourSection"><h2>降雨與河湖</h2><button id="heightFlowView" class="link">查看流量</button></div>
@@ -258,6 +263,7 @@
         <div id="contourCompare" hidden>
           <div class="row contourSection"><h2>和上一步比較</h2><button id="contourChanges" class="link">查看差異</button></div>
           <p id="contourChangeNote" class="muted"></p>
+          <button id="compareHeights" class="link" hidden>查看上一步高度差</button>
         </div>
       </section>
       <section id="contourSurvey" hidden>
@@ -449,7 +455,7 @@
     <button id="chooseImage"><i data-icon="image"></i><b>選擇圖片或拖曳到這裡</b>
       <span>PNG、JPEG　·　最大 24 MiB</span></button>
     <p>彩色地圖可點選海洋或陸地取色。透明剪影會依透明度辨識，手繪海岸線可用「線稿」填滿封閉輪廓。</p>
-    <p>有高度圖？選好圖片後，將生成方式改為「灰階圖」或「分層設色」。需要 AI 範本可從使用說明開啟。</p>
+    <p>匯入高度圖時，先選「高度圖 · 灰階」或「高度圖 · 分層設色」，再選擇忠實還原或高度約束生成。</p>
     <p class="muted">圖片只在本機處理。確認生成前會保留目前的世界。</p>
   </div>
   <div id="imageWork" hidden>
@@ -482,8 +488,8 @@
       <select id="imageBuild" aria-describedby="imageBuildNote">
         <option value="faithful">忠實還原 · 距岸坡度</option>
         <option value="contour">依輪廓生成 · 山川與生態</option>
-        <option value="gray">忠實高度 · 灰階圖</option>
-        <option value="bands">忠實高度 · 分層設色</option>
+        <option value="gray">高度圖 · 灰階</option>
+        <option value="bands">高度圖 · 分層設色</option>
       </select>
       <p class="muted" id="imageBuildNote"></p>
       <label id="imageLockField"><input type="checkbox" id="imageLock" checked>保留全部陸格，不新增河湖</label>

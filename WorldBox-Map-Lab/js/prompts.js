@@ -112,8 +112,8 @@
       const chip=document.createElement('i');chip.style.background=hex;chip.title=hex;scale.append(chip);
     }
     get('promptImport').textContent=gray?
-      '匯入 PNG 時選「忠實高度 · 灰階圖」，亮處較高，0～6,000 公尺，海陸門檻 8。':
-      '匯入 PNG 時選「忠實高度 · 分層設色」。水深來源可自動判斷，也可指定「'+
+      '匯入 PNG 時選「高度圖 · 灰階」，亮處較高，0～6,000 公尺，海陸門檻 8。':
+      '匯入 PNG 時選「高度圖 · 分層設色」。水深來源可自動判斷，也可指定「'+
       (single?'單色海洋 · 依距岸生成':'分層水深 · 依圖例還原')+'」。請先檢查海岸與色階。';
   }
   function refresh(replace=false){

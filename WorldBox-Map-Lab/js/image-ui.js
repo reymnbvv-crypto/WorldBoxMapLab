@@ -296,8 +296,8 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     heights.reset(clear);
     $('imageLock').checked=!sculpt;
     if(heights.enabled()){
-      $('imageBuildNote').textContent=gray?'保留灰階的高低分布。可在生成後調整換算與地格判定。':
-        '依色票辨識海陸與高度區間，再沿相鄰色階內插。生成後可重校區間。';
+      $('imageBuildNote').textContent=(gray?'灰階明暗決定高度。':'色票決定海陸與高度區間。')+
+        '在下方「高度模式」選擇忠實還原或約束生成，生成後仍可切換。';
       return;
     }
     $('imageBuildNote').textContent=sculpt?'依海陸輪廓生成山系、平原與河湖。生成後可單獨重算一塊陸地。':
@@ -305,6 +305,8 @@ MapLab.imageUI=({job,accept,notify,size})=>{
   }
   form.onsubmit=e=>e.preventDefault();
   form.oninput=e=>{
+    // 高度約束只影響成圖，不需重新辨識原圖或中斷取色。
+    if(e.target.closest('.heightPlan')){heights.syncPlan();ready();return;}
     if(e.target===$('imageBuild')){
       buildMode();preview=heights.enabled()?'evidence':'overlay';
     }
@@ -334,13 +336,13 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     if(!grid||picking)return;
     const {w,h,land,confidence}=grid,locked=$('imageLock').checked,sculpt=$('imageBuild').value==='contour';
     if(heights.blocked)return;
-    let elevation;
+    let elevation,limits;
     if(heights.enabled()){
-      try{elevation=MapLab.elevation.pack(grid,heights.read());}
+      try{elevation=MapLab.elevation.pack(grid,heights.read());limits=heights.limits();}
       catch(e){message(e.message);return;}
     }
     dialog.close();
-    job(elevation?'正在還原地形高度與水系…':'正在依照圖片輪廓生成世界…',()=>{
+    job(limits?'正在高度限制內生成山勢與水系…':elevation?'正在還原地形高度與水系…':'正在依照圖片輪廓生成世界…',()=>{
       const surface=terrain.pack({w,h,land,confidence,...(locked&&!elevation?{locked:land}:{})});
       // Derive a reproducible world seed without storing the filename or metadata.
       let id=0;
@@ -348,9 +350,11 @@ MapLab.imageUI=({job,accept,notify,size})=>{
       const seed='圖片世界 '+id.toString(36).toUpperCase();
       const base={...generate.defaults,seed,width:w/64,height:h/64,terrain:surface,divisions:[]};
       if(elevation)Object.assign(base,{elevation,hydrology:{water:!locked,lakes:40}});
-      const result=generate.run(sculpt?MapLab.contour.start(base):base);
+      const result=generate.run(elevation?MapLab.heightPlan.configure(base,limits):sculpt?MapLab.contour.start(base):base);
       accept(result);
-      notify(elevation?'已還原高度，可查看色階、海拔及地格判定':sculpt?'已依輪廓生成，可調整山川、環境或選取陸塊重算':'已建立圖片世界，可在「大陸分區」查看輪廓與分區');
+      if(limits)notify(result.pick.terrain.alt.movable.some(Boolean)?
+        '已依高度約束生成，可在「重算」重抽所選陸塊的山勢':'沒有可重抽高度的陸格，請到「高度」查看誤差與起伏強度');
+      else notify(elevation?'已還原高度，可在「重算」重抽河湖與生態':sculpt?'已依輪廓生成，可調整山川、環境或選取陸塊重算':'已建立圖片世界，可在「大陸分區」查看輪廓與分區');
     });
   };
   return {drop:load};
