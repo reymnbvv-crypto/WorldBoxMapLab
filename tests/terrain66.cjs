@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 global.MapLab={archive:{check:assert}};
 for(const name of ['world','core','coast','relief','hydro','routes','palette','climate','biomes','ecology',
-  'styles','strategy','littoral','ridges','drainage','morphology','landforms','atlas','insular','coast-budget','straits','archipelago','geography','probes','adjust','terrain','spine','landmasses','divisions','contour','contour-ranges','contour-relief','contour-flow','contour-survey','generate','view'])
+  'styles','strategy','littoral','ridges','drainage','morphology','landforms','atlas','insular','coast-budget','straits','archipelago','geography','probes','adjust','terrain','elevation','spine','landmasses','divisions','contour','contour-ranges','contour-relief','contour-flow','contour-survey','generate','view'])
   require('../WorldBox-Map-Lab/js/'+name+'.js');
 const {generate,styles,core,routes,geography}=MapLab;
 const version=require.main===module&&process.argv.includes('--v611')?'0.6.11':

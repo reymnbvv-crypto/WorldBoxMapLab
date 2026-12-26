@@ -111,6 +111,52 @@ MapLab.raster=(()=>{
     });
   }
 
+  // 先決定海陸與小島去留，才從相同座標的同類樣本取高度。不混入海水、
+  // 透明和補海像素。色階採覆蓋面積最大的圖例，兩層等大時保留為未知。
+  function heights(source,result,cols,rows,frame){
+    const {land,w,h}=result,n=w*h,gray=source.kind==='gray';
+    const values=new Uint8Array(n),quality=new Uint8Array(n),unknown=new Uint8Array(n);
+    const areas=new Float64Array(256),scores=new Float64Array(256),used=new Uint8Array(256);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const col=cols[x],row=rows[y],t=(h-1-y)*w+x;
+      let weight=0,sum=0,score=0,count=0,missing=0;
+      for(let a=0;a<row.length;a++)for(let b=0;b<col.length;b++){
+        const i=row[a].index+col[b].index;
+        if(source.land[i]!==land[t])continue;
+        const q=source.quality[i];
+        if(!q){missing|=source.unknown[i];continue;}
+        const area=row[a].weight*col[b].weight,v=source.values[i];
+        if(gray){
+          weight+=area;sum+=v*area;score+=q*area;
+        }else{
+          if(!areas[v])used[count++]=v;
+          areas[v]+=area;scores[v]+=q*area;
+        }
+      }
+      if(gray&&weight)values[t]=Math.round(sum/weight);
+      if(count){
+        let best=0,second=0;
+        for(let j=0;j<count;j++){
+          const v=used[j],area=areas[v];
+          if(area>weight){second=weight;weight=area;best=v;score=scores[v];}
+          else if(area>second)second=area;
+          areas[v]=scores[v]=0;
+        }
+        if(weight-second<1e-10){score=0;missing=1;}
+        else values[t]=best;
+      }
+      if(!score){unknown[t]=missing;continue;}
+      // 原圖以外的延邊與只占少量面積的島嶼都給予低可信度。
+      if(frame.pad==='extend'){
+        const dx=Math.max(0,Math.min(x+1,frame.x+frame.width)-Math.max(x,frame.x));
+        const dy=Math.max(0,Math.min(y+1,frame.y+frame.height)-Math.max(y,frame.y));
+        score*=.25+.75*dx*dy;
+      }
+      quality[t]=Math.max(1,Math.min(100,Math.round(score)));
+    }
+    Object.assign(result,{values,quality,unknown});
+  }
+
   function grid(source,w,h,frame,policy='faithful'){
     const {width,height}=source||{};
     if(![width,height,w,h].every(n=>Number.isInteger(n)&&n>0)||
@@ -118,6 +164,9 @@ MapLab.raster=(()=>{
       throw Error('圖片或地格尺寸超出範圍。');
     if(![source.land,source.coverage,source.confidence].every(a=>a instanceof Uint8Array&&a.length===width*height))
       throw Error('圖片辨識圖層格式錯誤。');
+    if(source.values&&(!['gray','bands'].includes(source.kind)||![source.values,source.quality,source.unknown]
+      .every(a=>a instanceof Uint8Array&&a.length===width*height)))
+      throw Error('圖片高度圖層格式錯誤。');
     if(!frame||![frame.x,frame.y,frame.width,frame.height].every(Number.isFinite)||frame.width<=0||frame.height<=0||
       !['sea','extend'].includes(frame.pad)||!['faithful','preserve','simplify'].includes(policy))
       throw Error('圖片位置、大小或島嶼處理方式無效。');
@@ -141,6 +190,7 @@ MapLab.raster=(()=>{
     const result={w,h,land,confidence,added:0,removed:0};
     if(policy==='preserve')preserve(source,result,frame);
     if(policy==='simplify')simplify(result,frame);
+    if(source.values)heights(source,result,cols,rows,frame);
     return result;
   }
   return {grid};

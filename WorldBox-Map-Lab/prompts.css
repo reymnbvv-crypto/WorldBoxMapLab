@@ -1,0 +1,59 @@
+#openPrompts{white-space:nowrap}
+@media(max-width:1080px){
+  .generating .offline{display:none}
+}
+@media(max-width:960px){
+  header .brand small,header #guide span{display:none}
+  header .actions{gap:5px}
+}
+@media(max-width:805px){
+  header .actions button{padding-inline:6px}
+}
+@media(max-width:700px){
+  header #openPrompts{font-size:12px;padding-inline:5px}
+}
+@media(max-width:500px){
+  body:not(.generating) header{flex-wrap:wrap;height:auto;justify-content:center;padding-block:6px}
+  .generating header .actions{gap:3px}
+  .generating header :is(#openImage,#openBatch,#open,#openPrompts){flex:1;white-space:nowrap;padding-inline:3px}
+}
+#modal:has(#promptBuilder[open]){width:min(904px,95vw)}
+#modal:has(#promptBuilder[open])>.row{position:sticky;top:-23px;z-index:1;background:var(--panel);border-bottom:1px solid var(--line);padding-block:9px}
+#promptBuilder{border-block:1px solid var(--line);scroll-margin-top:56px;padding-block:4px}
+#promptBuilder summary{padding-block:10px;color:var(--accent);cursor:pointer;font-size:16px;font-weight:600}
+#promptBuilder summary:focus-visible,#promptBuilder textarea:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#content #promptBuilder p{margin:0 0 12px;font-size:13px;line-height:1.65}
+#promptBuilder .promptColumns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:24px;margin-bottom:14px}
+#promptFields,.promptPair,.promptSize,.promptResult{display:grid;min-width:0;gap:10px}
+.promptPair,.promptSize{grid-template-columns:repeat(2,minmax(0,1fr))}
+.promptPair>label:last-child:nth-child(odd){grid-column:1/-1}
+#promptBuilder label{display:grid;gap:4px;min-width:0;color:var(--text);font-size:13px}
+#content #promptBuilder :is(input,select,textarea){width:100%;min-width:0;font:inherit;font-size:14px;line-height:1.45;padding:7px 8px;margin:0;border:1px solid #354558;border-radius:7px;background:#0d1721;color:#dceafa}
+#promptBuilder :disabled{opacity:.45}
+#promptBuilder textarea{resize:vertical}
+#promptBuilder textarea::placeholder{color:var(--muted)}
+#promptScale{display:flex;overflow:hidden;height:9px;border-radius:4px;background:linear-gradient(to right,black,white)}
+#promptScale i{flex:1}
+.promptSize{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.4fr);align-items:end}
+#promptRatio{color:var(--accent);font-size:13px;padding-block:8px;text-align:right;line-height:1.35}
+#content #promptBuilder #promptOutline{margin:0;color:var(--accent)}
+.promptResult{display:flex;flex-direction:column}
+.promptResult label{grid-template-rows:auto 1fr;flex:1}
+#content #promptBuilder #promptText{line-height:1.65;padding:12px}
+.promptButtons{display:flex;gap:8px;flex-wrap:wrap}
+.promptButtons button{flex:auto;min-height:40px}
+#promptBuild{border:1px solid #3b655f;color:var(--accent)}
+#promptStatus,#promptError{color:var(--accent);font-size:13px}
+#promptError{color:#ffca8d}
+#promptStatus:empty,#promptError:empty{display:none}
+@media(max-width:815px){
+  #modal:has(#promptBuilder[open]){width:min(540px,95vw);padding:12px 16px}
+  #modal:has(#promptBuilder[open])>.row{top:-12px}
+  #promptBuilder .promptColumns{grid-template-columns:1fr;gap:12px}
+}
+@media(max-width:440px){
+  #promptBuilder .promptSize{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #promptRatio{grid-column:1/-1;padding:0;text-align:left}
+  #promptBuilder .promptPair:first-child{grid-template-columns:1fr}
+  #promptBuilder button{padding-inline:9px}
+}

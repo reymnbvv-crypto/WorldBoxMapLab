@@ -10,7 +10,7 @@ MapLab.contour=(()=>{
   const exact=(o,fields)=>o&&typeof o==='object'&&!Array.isArray(o)&&
     Object.keys(o).length===fields.length&&fields.every(k=>Object.hasOwn(o,k));
   const completeLock=c=>c.terrain.layers.locked!==undefined&&c.terrain.layers.locked===c.terrain.layers.land;
-  const supports=c=>!!c?.terrain?.layers&&c.terrain.layers.z===undefined&&c.terrain.layers.minZ===undefined;
+  const supports=c=>!!c?.terrain?.layers&&c.elevation===undefined&&c.terrain.layers.z===undefined&&c.terrain.layers.minZ===undefined;
   const baseline=({seed,latitude,density,riverWidth,environment})=>
     ({seed,latitude,density,riverWidth,environment:structuredClone(environment)});
 

@@ -13,6 +13,8 @@
 <link rel="stylesheet" href="./image.css">
 <link rel="stylesheet" href="./divisions.css">
 <link rel="stylesheet" href="./contour.css">
+<link rel="stylesheet" href="./height.css">
+<link rel="stylesheet" href="./prompts.css">
 <link rel="icon" href="./island.svg">
 <script defer src="./js/archive.js"></script>
 <script defer src="./js/world.js"></script>
@@ -43,6 +45,7 @@
 <script defer src="./js/probes.js"></script>
 <script defer src="./js/adjust.js"></script>
 <script defer src="./js/terrain.js"></script>
+<script defer src="./js/elevation.js"></script>
 <script defer src="./js/spine.js"></script>
 <script defer src="./js/landmasses.js"></script>
 <script defer src="./js/divisions.js"></script>
@@ -59,19 +62,23 @@
 <script defer src="./js/batch.js"></script>
 <script defer src="./js/segment.js"></script>
 <script defer src="./js/raster.js"></script>
+<script defer src="./js/altimetry.js"></script>
 <script defer src="./js/image.js"></script>
+<script defer src="./js/height-ui.js"></script>
 <script defer src="./js/image-ui.js"></script>
 <script defer src="./js/division-view.js"></script>
 <script defer src="./js/division-ui.js"></script>
 <script defer src="./js/contour-ui.js"></script>
 <script defer src="./js/studio.js"></script>
 <script defer src="./js/app.js"></script>
+<script defer src="./js/prompts.js"></script>
 </head>
 <body>
 <header>
-  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.11.1</small></div>
+  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.12.0</small></div>
   <div class="actions"><span class="offline"><i></i>本機離線</span>
     <button id="openImage"><i data-icon="image"></i>匯入圖片</button>
+    <button id="openPrompts" class="plain" title="AI 地圖提示詞產生器">AI 提示詞</button>
     <button id="openBatch"><i data-icon="batch"></i>批量生成</button>
     <button id="guide" class="plain" title="使用說明" aria-label="使用說明"><i data-icon="help"></i><span>使用說明</span></button>
     <button id="returnStudio" class="link" hidden>回生成器</button>
@@ -85,6 +92,12 @@
       <div class="actions">
         <select id="view" aria-label="生成圖層" hidden>
           <option value="relief">地勢著色</option><option value="terrain" selected>遊戲地格</option>
+          <optgroup id="heightViews" label="忠實高度" hidden disabled>
+            <option value="evidence">原始灰階／色帶</option>
+            <option value="elevation">還原海拔</option>
+            <option value="gradient">局部坡度</option>
+            <option value="quality">高度可信度</option>
+          </optgroup>
           <optgroup id="divisionViews" label="輪廓分析" hidden disabled>
             <option value="divisions">大陸分區</option><option value="spine">輪廓骨架</option>
             <option id="contourDiff" value="changes" hidden disabled>上一步差異</option>
@@ -146,6 +159,7 @@
     <div id="contourTabs" role="group" aria-label="依輪廓生成" hidden>
       <button data-contour-tab="terrainInfo">分區</button>
       <button data-contour-tab="contourTerrain">山川</button>
+      <button data-contour-tab="heightTerrain" hidden>高度</button>
       <button data-contour-tab="environment">環境</button>
       <button data-contour-tab="contourAdjust">重算</button>
       <button data-contour-tab="contourSurvey">測點</button>
@@ -193,6 +207,20 @@
           <div id="terrainSummary"></div>
           <p class="muted">在河湖生成前，按上下左右相連的陸格分組。占全部陸地至少 10% 的陸塊計為主要大陸。每個島嶼至少有一個分區。</p>
         </details>
+      </section>
+      <section id="heightTerrain" hidden>
+        <div class="row"><h2>忠實高度還原</h2><span id="heightSource" class="tag"></span></div>
+        <p class="muted" id="heightSummary"></p>
+        <div class="heightLinks">
+          <button data-height-view="evidence">原始色階</button><button data-height-view="elevation">海拔</button>
+          <button data-height-view="gradient">坡度</button><button data-height-view="quality">可信度</button>
+        </div>
+        <div id="heightTune"></div>
+        <div class="row contourSection"><h2>降雨與河湖</h2><button id="heightFlowView" class="link">查看流量</button></div>
+        <label class="tick"><input type="checkbox" id="heightWater">允許河湖占用原陸格</label>
+        <p class="muted">關閉仍計算降雨與匯流。調整河湖和環境會保留原始高度。</p>
+        <div id="heightRivers"></div>
+        <button class="link" id="heightRain">重抽全圖降雨</button>
       </section>
       <section id="contourTerrain" hidden>
         <div class="row"><h2><i data-icon="layers"></i>依輪廓生成</h2><button class="link" id="contourStop">回距岸坡度</button></div>
@@ -373,7 +401,7 @@
     </div>
     <div id="studioActions">
       <div class="row" id="contourTools" hidden>
-        <span>輪廓生成</span><button id="contourUndo" class="link" disabled>復原上一步</button>
+        <span id="sourceMode">輪廓生成</span><button id="contourUndo" class="link" disabled>復原上一步</button>
         <button id="contourReturn" class="link">回預設世界</button>
       </div>
       <p id="warning" role="status" hidden></p>
@@ -419,6 +447,7 @@
     <button id="chooseImage"><i data-icon="image"></i><b>選擇圖片或拖曳到這裡</b>
       <span>PNG、JPEG　·　最大 24 MiB</span></button>
     <p>彩色地圖可點選海洋或陸地取色。透明剪影會依透明度辨識，手繪海岸線可用「線稿」填滿封閉輪廓。</p>
+    <p>有高度圖？選好圖片後，將生成方式改為「灰階圖」或「分層設色」。需要 AI 範本可從使用說明開啟。</p>
     <p class="muted">圖片只在本機處理。確認生成前會保留目前的世界。</p>
   </div>
   <div id="imageWork" hidden>
@@ -429,8 +458,10 @@
           <button data-preview="overlay" aria-pressed="true">疊合</button>
           <button data-preview="land" aria-pressed="false">海陸</button>
           <button data-preview="confidence" aria-pressed="false">可信度</button>
+          <button data-preview="evidence" aria-pressed="false" hidden>色階</button>
+          <button data-preview="quality" aria-pressed="false" hidden>高程信度</button>
         </div>
-        <button id="imageCenter" class="link"><i data-icon="fit"></i>重設位置</button>
+        <button id="imageCenter" class="link" aria-label="重設位置" title="重設位置"><i data-icon="fit"></i>重設位置</button>
       </div>
       <div id="imageStage">
         <canvas id="imageCanvas" tabindex="0" aria-label="圖片預覽。可拖曳或按方向鍵移動圖片。" aria-describedby="imageHint imageModeTip"></canvas>
@@ -449,9 +480,36 @@
       <select id="imageBuild" aria-describedby="imageBuildNote">
         <option value="faithful">忠實還原 · 距岸坡度</option>
         <option value="contour">依輪廓生成 · 山川與生態</option>
+        <option value="gray">忠實高度 · 灰階圖</option>
+        <option value="bands">忠實高度 · 分層設色</option>
       </select>
       <p class="muted" id="imageBuildNote"></p>
       <label id="imageLockField"><input type="checkbox" id="imageLock" checked>保留全部陸格，不新增河湖</label>
+      <div id="heightImport" hidden>
+        <label>海陸來源<select id="heightMask">
+          <option value="threshold">灰階門檻</option><option value="legend">依圖例的陸地與水域</option>
+          <option value="all">不透明處全為陸地</option><option value="existing">沿用下方輪廓辨識</option>
+        </select></label>
+        <label id="grayLimit" class="imageRange">海陸門檻<input type="range" min="0" max="255" value="8" id="graySea"><output></output></label>
+        <p class="muted" id="heightMaskNote"></p>
+        <button type="button" class="link" hidden id="zeroSea">以零海拔設定門檻</button>
+        <div id="heightCalibration"></div>
+        <div id="bandTools" hidden>
+          <label class="imageRange">色差容許值<input id="bandTolerance" type="range" min="0" max="255" value="40"><output></output></label>
+          <div class="row"><button type="button" id="standardBands" class="link">工坊標準圖例</button>
+            <button type="button" class="link" id="oneBand" title="保留第一列，移除其餘色票">只留首列</button>
+            <button type="button" id="findColors" class="link">分析主要顏色</button></div>
+          <div id="mainColors" hidden></div>
+          <p class="muted">點「取」後到原圖取色。點色票編號查看對應範圍。用正值輸入水深。</p>
+          <div class="bandHead" aria-hidden="true"><span>色票</span><span>用途</span><span>下限</span><span>上限</span></div>
+          <div id="bandTable"></div>
+          <div class="row"><button type="button" id="addBand" class="link">＋ 新增色票</button>
+            <button type="button" id="sampleBand" class="link">從原圖新增</button></div>
+        </div>
+        <p id="heightCoverage" class="muted" role="status"></p>
+        <label id="unknownPolicy" hidden>大量未辨識區域<select id="unknownChoice"><option value="review">先調整圖例與色差</option>
+          <option value="estimate">接受預覽海陸，推估缺值</option></select></label>
+      </div>
       <div class="imageDivider"></div>
       <div class="row"><h3>地圖範圍</h3><span id="imageResolution"></span></div>
       <div class="imagePair">
@@ -465,6 +523,7 @@
         <label>空白區域<select id="imagePad"><option value="sea">填入海洋</option><option value="extend">延伸邊緣</option></select></label>
       </div>
       <div class="imageDivider"></div>
+      <div id="maskControls">
       <h3>輪廓辨識</h3>
       <div class="imagePair">
         <label>辨識模式<select id="imageMode"><option value="color">色彩</option><option value="alpha">透明度</option><option value="line">線稿</option></select></label>
@@ -492,11 +551,14 @@
       </div>
       <div class="imagePair">
         <label>封閉水域<select id="imageHoles"><option value="keep">全部保留</option><option value="small">填補小洞</option><option value="all">全部填滿</option></select></label>
+      </div>
+      <label id="imageAreaField" class="imageRange" hidden>小洞上限<input type="range" id="imageArea" min="1" max="100" value="4"><output></output></label>
+      </div>
+      <div class="imagePair">
         <label>小島處理<select id="imageIslands">
           <option value="faithful">忠實比例</option><option value="preserve">保留小島</option><option value="simplify">簡化輪廓</option>
         </select></label>
       </div>
-      <label id="imageAreaField" class="imageRange" hidden>小洞上限<input type="range" id="imageArea" min="1" max="100" value="4"><output></output></label>
       <p class="muted" id="imageAdvice"></p>
       <p class="muted">生成後可調整每塊陸地的區數。儲存設定不含原圖。</p>
     </form>
@@ -504,6 +566,7 @@
   <p id="imageError" role="alert" hidden></p>
   <div class="row" id="imageFooter" hidden>
     <span id="imageStatus" role="status"></span>
+    <button type="button" id="goToUnknown" class="link" hidden>檢查未辨識區域</button>
     <div class="actions"><button id="resetImage" class="plain">重設參數</button>
       <button id="applyImage" class="primary" disabled>生成地圖<i data-icon="right"></i></button></div>
   </div>

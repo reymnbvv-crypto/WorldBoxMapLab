@@ -9,7 +9,8 @@
       if(!source||previous!==key){
         source=null;
         const {width,height}=pixels;
-        source={...MapLab.segment.read(pixels,options),width,height};
+        const reader=options?.altitude?MapLab.altimetry:MapLab.segment;
+        source={...reader.read(pixels,options),width,height};
         previous=key;
       }
       const {filled,repaired,removed}=source;
@@ -21,13 +22,15 @@
   // double-clicked local file works without Worker support or a web server.
   if(typeof document==='undefined'){
     self.MapLab={};
-    importScripts('segment.js','raster.js');
+    importScripts('segment.js','altimetry.js','raster.js');
     let process;
     self.onmessage=({data})=>{
       try{
         if(data.pixels)process=processor(data.pixels);
         const grid=process(data.params);
-        self.postMessage({grid},[grid.land.buffer,grid.confidence.buffer]);
+        const buffers=[grid.land.buffer,grid.confidence.buffer];
+        if(grid.values)buffers.push(grid.values.buffer,grid.quality.buffer,grid.unknown.buffer);
+        self.postMessage({grid},buffers);
       }catch(e){self.postMessage({error:e.message});}
     };
     return;

@@ -3,6 +3,7 @@
 MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locate,dice,redraw,setDirty})=>{
   const $=id=>document.getElementById(id),{contour,generate,styles,divisionView}=MapLab;
   const tabs=document.querySelectorAll('[data-contour-tab]');
+  const heights=MapLab.heightUI.tuner({changed,reveal,dice});
   const scopes=document.querySelectorAll('[data-scope]');
   const layer=()=>$('view').value;
   const fmt=n=>n.toLocaleString('en-US');
@@ -26,6 +27,7 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
   }
   function read(){
     const c=current().c;
+    if(c.elevation)return heights.read({...c,latitude:$('latitude').value,environment:environment.read()});
     const f={...contour.withRelief(c.contour,+model.value),mix:weights.map(x=>x.valueAsNumber),water:water.checked,
       release:water.checked&&contour.completeLock(c)};
     const input={...c,seed:seed.value,latitude:$('latitude').value,environment:environment.read(),contour:f};
@@ -33,10 +35,18 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
     return input;
   }
   // 原始遮罩可能有數百萬格。滑動控制項時只比對編輯中的參數。
-  function signature({seed,density,riverWidth,latitude,environment,contour:f}){
+  function signature({seed,density,riverWidth,latitude,environment,contour:f,elevation,hydrology,rainSeed}){
+    if(elevation)return JSON.stringify([elevation.config,hydrology,density,riverWidth,rainSeed,latitude,environment]);
     return JSON.stringify([seed,density,riverWidth,latitude,environment,f.reliefVersion,f.mix,f.spread,f.relief,f.passes,f.water,f.lakes]);
   }
   function populate(c){
+    $('latitude').value=c.latitude;
+    $('latitudeField').hidden=false;
+    environment.populate(c.environment);
+    if(c.elevation){
+      heights.populate(current());baseline=signature(read());
+      return;
+    }
     seed.value=c.seed;
     model.value=c.contour.reliefVersion??1;
     water.checked=c.contour.water;
@@ -44,13 +54,16 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
     style.value=one>=0&&mix.filter(Boolean).length===1?String(one):'mix';
     weights.forEach((x,i)=>{x.value=mix[i];});
     for(const [key] of ranges)$('ct-'+key).value=c.contour[key]??c[key];
-    $('latitude').value=c.latitude;
-    $('latitudeField').hidden=false;
-    environment.populate(c.environment);
     baseline=signature(read());
     set('contourWaterLabel',contour.completeLock(c)?'允許河湖占用原本鎖定的陸格':'允許生成河湖');
   }
   function changed(){
+    if(current().c.elevation){
+      heights.sync();
+      let error='',input;
+      try{input=read();}catch(e){error=e.message;}
+      return draft(input,error);
+    }
     const input=read(),f=input.contour,mix=style.value==='mix';
     $('contourMix').hidden=!mix;
     const validMix=weights.every(x=>x.checkValidity())&&f.mix.some(Boolean);
@@ -61,16 +74,21 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
     set('contourWaterNote',!water.checked?'保留全部陸格，降雨仍會影響氣候與植被。':
       input.terrain.layers.locked&&!f.release?'局部鎖定的格子不會變成河湖。':'沿地勢匯流，可能切斷狹窄陸橋。');
     $('contourRivers').hidden=!water.checked;
-    const actual={...input,land:100*current().divisions.total/current().pick.land.length};
-    set('latitudeNote','本圖採用'+MapLab.climate.latitude(actual).name+'。只影響溫度、群系、冰雪與植被。');
     for(const [key] of ranges){
       const x=$('ct-'+key);
       $('cout-'+key).value=x.value+x.dataset.unit;
     }
-    dirty=signature(input)!==baseline||!!error;
+    draft(input,error);
+  }
+  function draft(input,error){
+    if(input){
+      const actual={...input,land:100*current().divisions.total/current().pick.land.length};
+      set('latitudeNote','本圖採用'+MapLab.climate.latitude(actual).name+'。只影響溫度、群系、冰雪與植被。');
+    }
+    dirty=!!error||signature(input)!==baseline;
     setDirty(dirty);
     $('submitMap').disabled=!!error;
-    set('submitMap',dirty?'套用並生成':panel==='contourAdjust'?'查看遊戲地格':'同種子重算');
+    set('submitMap',dirty?'套用並生成':panel==='contourAdjust'||input?.elevation?'查看遊戲地格':'同種子重算');
     $('contourUndo').disabled=!dirty&&!history;
     set('contourUndo',dirty?'取消修改':'復原上一步');
     $('contourStop').disabled=dirty;
@@ -109,7 +127,7 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
     environment.cancel();
     panel=next;layout();
     $('scrollArea').scrollTop=0;
-    setView(({terrainInfo:'divisions',contourTerrain:'terrain',environment:'biomes',
+    setView(({terrainInfo:'divisions',contourTerrain:'terrain',heightTerrain:'terrain',environment:'biomes',
       contourAdjust:'terrain',contourSurvey:'routes'})[next]);
   }
   for(const tab of tabs)tab.onclick=()=>showTab(tab.dataset.contourTab);
@@ -122,11 +140,18 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
     }
   }
   function load(r,state){
-    const {c}=r,enabled=!!c.contour;
+    const {c}=r,height=!!c.elevation,enabled=!!c.contour||height;
+    $('contourTabs').classList.toggle('fromHeight',height);
+    $('contourTabs').setAttribute('aria-label',height?'忠實高度還原':'依輪廓生成');
+    for(const tab of tabs){
+      const id=tab.dataset.contourTab;
+      tab.hidden=id==='heightTerrain'?!height:height&&['contourTerrain','contourAdjust'].includes(id);
+    }
+    set('sourceMode',height?'高度還原':'輪廓生成');
     history=state?.history;
     difference=state?.difference;
     resume=state?.resume;
-    panel=state?.panel||'contourTerrain';
+    panel=state?.panel||(height?'heightTerrain':'contourTerrain');
     local=state?.local??true;
     dirty=false;
     $('contourTools').hidden=$('contourTabs').hidden=!enabled;
@@ -137,7 +162,7 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
     if(!enabled){
       $('divisionControls').prepend($('massChooser'));
       $('massChooser').hidden=false;
-      for(const id of ['contourTerrain','contourSurvey','contourAdjust'])$(id).hidden=true;
+      for(const id of ['contourTerrain','contourSurvey','contourAdjust','heightTerrain'])$(id).hidden=true;
       if(c.terrain){
         const supported=contour.supports(c);
         $('contourStart').hidden=!supported;
@@ -171,7 +196,7 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
   function commit(input,message,view){
     const old=current(),nextState=state();
     if(view)nextState.view=view;
-    job('正在依輪廓計算山川與生態…',()=>{
+    job(input.elevation?'正在校準高度與重建水系生態…':'正在依輪廓計算山川與生態…',()=>{
       const next=generate.run(input,old);
       nextState.history=generate.snapshot(old,old.pick);
       nextState.difference=compare(old.pick,next.pick);
@@ -182,7 +207,7 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
   }
   function submit(){
     if(dirty)return commit(read(),'已更新全圖');
-    if(panel==='contourAdjust')reveal('terrain');
+    if(panel==='contourAdjust'||current().c.elevation)reveal('terrain');
     else{
       showTab('contourAdjust');
       $('contourTabs').scrollIntoView({block:'nearest'});

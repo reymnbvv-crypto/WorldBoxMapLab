@@ -60,7 +60,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
     return input;
   }
   function update(){
-    if(result?.c.contour)return contours.changed();
+    if(result?.c.contour||result?.c.elevation)return contours.changed();
     geography.sync();
     const active=!!geography.read()&&atlas.supports($('terrainVersion').value);
     fields.land.min=active?10:20;fields.land.max=active?95:70;
@@ -125,6 +125,8 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
   }
   function canvas(){
     const key=$('view').value,legend=$('legend');
+    if(result.c.elevation)for(const b of document.querySelectorAll('[data-height-view]'))
+      b.setAttribute('aria-pressed',b.dataset.heightView===key);
     if(result.divisions){
       divisions.sync(key);
       if(divisions.analysing(key)){
@@ -134,7 +136,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
       if(v.survey){
         const {rivers,lakes,mountains}=v.survey.summary;
         $('divisionKey').textContent='山地與山峰 '+count(mountains)+' 格　'+
-          (result.c.contour.water?'河 '+count(rivers)+' 格　湖 '+count(lakes)+' 格':'河湖已關閉');
+          ((result.c.contour||result.c.hydrology).water?'河 '+count(rivers)+' 格　湖 '+count(lakes)+' 格':'河湖已關閉');
       }
     }
     legend.hidden=['relief','terrain'].includes(key);legend.innerHTML=view.legends[key];
@@ -221,15 +223,15 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
   }
   function showSource(){
     const {layers}=result.c.terrain,{t,data}=v;
-    const height=result.c.contour?'依輪廓生成':layers.z?'指定高度':layers.minZ?'距岸坡度與高度區間':'距岸坡度';
+    const height=result.c.elevation?'忠實高度還原':result.c.contour?'依輪廓生成':layers.z?'指定高度':layers.minZ?'距岸坡度與高度區間':'距岸坡度';
     $('terrainSummary').innerHTML=line('地圖尺寸',data.w+' × '+data.h+' 格')+
       line('來源陸地',count(t.landTotal)+' 格')+line('成圖陸地率',pct(v.ratio))+
-      line('高度來源',height)+line('水深來源',layers.depth?'指定水深':'距岸距離')+
+      line('高度來源',height)+line('水深來源',result.c.elevation?'圖例／標尺或距岸':layers.depth?'指定水深':'距岸距離')+
       line('最大可達陸地',pct(t.reach))+line('通外海水域',pct(t.open))+
       line('植被',count(data.plantCount)+' 株')+line('凍結',count(data.ice.size)+' 格');
     $('variants').hidden=true;
     $('variants').replaceChildren();
-    if(result.c.contour)return contours.changed();
+    if(result.c.contour||result.c.elevation)return contours.changed();
     $('warning').hidden=true;
     $('submitMap').textContent='回預設世界';
     $('saveConfig').disabled=$('generatorExport').disabled=dirty=false;
@@ -246,7 +248,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
     if(!v.analysis&&$('view').value==='regions')$('view').value='routes';
     if(!v.climate&&$('ecoViews').contains($('view').selectedOptions[0]))$('view').value='relief';
     show(v.data,reset);
-    $('title').textContent=c.seed;$('title').title=c.seed+' · '+(c.contour?'依輪廓生成':generate.names[v.id]);
+    $('title').textContent=c.seed;$('title').title=c.seed+' · '+(c.elevation?'忠實高度還原':c.contour?'依輪廓生成':generate.names[v.id]);
     $('badge').textContent=v.data.w+' × '+v.data.h;
     $('mapHint').textContent='陸地 '+pct(v.ratio)+'　·　主要大陸 '+v.t.counts[1]+' 塊　·　'+count(v.data.tiles.length)+' 格';
     if(c.terrain)return showSource();
@@ -260,7 +262,8 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
     adjustments.reset();
     environment.cancel();
     result=r;v=sel||r.pick;
-    divisions.load(r.divisions,state?.focus,!!r.c.contour);
+    divisions.load(r.divisions,state?.focus,!!v.survey);
+    $('heightViews').hidden=$('heightViews').disabled=!r.c.elevation;
     // External surfaces never rebuild from the random-world form.
     $('tabs').hidden=$('openBatch').disabled=source;
     $('terrainInfo').hidden=!source;
@@ -269,7 +272,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
     if(change)$('scrollArea').scrollTop=0;
     for(const option of $('view').options){
       if(['skeleton','outline','shore','diff'].includes(option.value))option.disabled=source;
-      if(option.value==='routes')option.disabled=source&&!r.c.contour;
+      if(option.value==='routes')option.disabled=source&&!v.survey;
     }
     if(source||change)$('view').value=state?.view||'terrain';
     contours.load(r,state);
@@ -288,7 +291,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
   document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>setTab(btn.dataset.tab));
   $('contourReturn').onclick=()=>job('正在重建預設世界…',()=>accept(generate.run(generate.defaults)));
   $('submitMap').onclick=()=>{
-    if(result.c.contour)return contours.submit();
+    if(result.c.contour||result.c.elevation)return contours.submit();
     if(result.c.terrain)return $('contourReturn').click();
     const fresh=!dirty;
     for(const f of forms)if(!f.checkValidity()){setTab(f.id);f.reportValidity();return;}
@@ -333,6 +336,16 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
     const key=$('view').value;
     if(result.divisions&&divisions.analysing(key))return divisions.detail(i);
     if(key==='changes')return contours.detail(i);
+    if(v.terrain?.alt&&(['terrain','relief'].includes(key)||$('heightViews').contains($('view').selectedOptions[0]))){
+      const {heights,quality,values,slope}=v.terrain.alt,c=result.c.elevation.config;
+      const value=values[i],band=c.palette[value-1],q=quality[i];
+      const number=n=>Number(n.toFixed(c.unit==='m'?1:5));
+      const scale=c.unit==='m'?' m':'（相對）';
+      const source=!q?'推估':band?'色帶 '+value+' · '+band.min+'～'+band.max:'灰碼 '+value;
+      const amount=(v.land[i]?'海拔 ':'水深 ')+number(v.land[i]?heights[i]:-heights[i])+scale;
+      const extra=key==='gradient'&&v.land[i]?' · 坡度指標 '+slope[i]:key==='quality'?' · 可信度 '+q+'%':'';
+      return source+' · '+amount+extra;
+    }
     if(key==='relief'&&v.terrain?.depth&&!v.land[i])return '水深 '+count(v.terrain.depth[i])+' 公尺';
     const mask={skeleton:result.b.skeleton,outline:result.b.outline,shore:result.shore,land:v.land}[key];
     if(mask)return mask[i]?'陸地':'水域';
@@ -354,7 +367,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
     draw:(ctx,x,y,s)=>{
       divisions.overlay(ctx,x,y,s);
       if($('view').value==='routes'){
-        if(result.c.contour)contours.overlay(ctx,x,y,s);
+        if(v.survey)contours.overlay(ctx,x,y,s);
         else view.overlay(ctx,v,x,y,s);
       }
       if($('view').value==='regions'&&v.analysis)view.network(ctx,v,x,y,s);

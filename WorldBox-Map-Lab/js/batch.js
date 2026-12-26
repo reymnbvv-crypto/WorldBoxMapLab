@@ -24,7 +24,7 @@
     importScripts('world.js','palette.js','core.js','coast.js','relief.js','hydro.js','routes.js',
       'climate.js','biomes.js','ecology.js','styles.js','strategy.js','littoral.js','ridges.js',
       'drainage.js','morphology.js','landforms.js','atlas.js','insular.js','coast-budget.js',
-      'straits.js','archipelago.js','geography.js','probes.js','adjust.js','terrain.js','spine.js','landmasses.js','divisions.js','contour.js','contour-ranges.js','contour-relief.js','contour-flow.js','contour-survey.js','generate.js','view.js');
+      'straits.js','archipelago.js','geography.js','probes.js','adjust.js','terrain.js','elevation.js','spine.js','landmasses.js','divisions.js','contour.js','contour-ranges.js','contour-relief.js','contour-flow.js','contour-survey.js','generate.js','view.js');
     self.onmessage=({data})=>{
       try{
         const item=candidate(data);
@@ -115,7 +115,7 @@
       cancel();render();
       message('已完成 '+done+' / '+items.length+' 張'+(errors?'，失敗 '+errors+' 張':'')+' · '+((performance.now()-started)/1000).toFixed(1)+' 秒');
     }
-    function next(){
+    function next(first=false){
       active=items.indexOf(null);
       if(active<0){finish();return;}
       message('生成第 '+(active+1)+' / '+items.length+' 張，已完成的地圖可直接選用。');
@@ -128,13 +128,14 @@
         next();
       }
       // Classic file:// pages cannot import local worker scripts in Chrome.
-      // Yield between maps so offline users can stop or use finished cards.
+      // 離線生成會占用主執行緒。第一張之前留時間顯示停止按鈕並接收點擊，
+      // 後續每張之間也讓瀏覽器處理停止或選用候選圖的操作。
       function local(){
         timer=setTimeout(()=>{
           let item;
           try{item=candidate(settings);}catch(e){item={error:e.message};}
           receive(item);
-        },80);
+        },first?400:160);
       }
       if(worker){
         // A worker still loading its scripts can report an error after
@@ -156,7 +157,7 @@
       if(location.protocol!=='file:'&&window.Worker&&window.OffscreenCanvas){
         try{worker=new Worker(script);}catch{worker=null;}
       }
-      next();
+      next(true);
     };
     stop.onclick=()=>{cancel();render();message('已停止，已完成的候選圖仍可選用。');};
     $('clearBatch').onclick=()=>{items=[];zoom=-1;render();message('選擇張數後開始生成。');};

@@ -19,12 +19,24 @@ MapLab.generate=(()=>{
     if(terrain?.w!==width*64||terrain?.h!==height*64)throw Error('外部地形尺寸與世界設定不符。');
     const {latitude}=MapLab.insular.settings({latitude:input.latitude});
     const environment=MapLab.biomes.validate(input.environment,terrain.w,terrain.h);
+    const hasElevation=input.elevation!==undefined;
+    if(hasElevation){
+      const flow=input.hydrology;
+      if(input.contour!==undefined||!Array.isArray(input.divisions)||
+         !terrain.layers||['z','minZ','maxZ','depth','river','biome'].some(k=>Object.hasOwn(terrain.layers,k)))
+        throw Error('高度還原需要原始海陸與分區，不能同時指定其他高程或輪廓山系。');
+      if(!flow||Object.keys(flow).length!==2||typeof flow.water!=='boolean'||
+         !Number.isInteger(flow.lakes)||flow.lakes<0||flow.lakes>100)
+        throw Error('高度圖的河湖設定不完整或超出範圍。');
+    }else if(input.hydrology!==undefined)throw Error('河湖設定缺少高度來源。');
     return {version,...common,latitude,environment,terrain,
+      ...(hasElevation?{elevation:structuredClone(input.elevation),hydrology:{...input.hydrology}}:{}),
       ...(input.contour!==undefined?{contour:MapLab.contour.validate(input)}:{}),
       ...(input.divisions!==undefined?{divisions:input.divisions}:{})};
   }
   function settings(input){
     if(input.terrain!==undefined)return sourceSettings(input);
+    if(input.elevation!==undefined||input.hydrology!==undefined)throw Error('高度還原缺少原始海陸。');
     if(input.contour!==undefined)throw Error('輪廓生成需要原始地形。');
     if(input.divisions!==undefined)throw Error('陸塊分區只適用於外部地形。');
     const latest=MapLab.styles&&(modern(input)||input.version===MapLab.styles.version);
@@ -38,6 +50,7 @@ MapLab.generate=(()=>{
     return result;
   }
   const stages=c=>c.terrain?{terrain:MapLab.terrain.version,rain:core.revisions.rain,latitude:1,...MapLab.biomes.revisions,
+    ...(c.elevation!==undefined?{elevation:1,altitudeFlow:1}:{}),
     ...(c.contour!==undefined?MapLab.contour.stages(c.contour):{}),
     ...(c.divisions!==undefined?{divisions:MapLab.divisions.version}:{})}:
     c.environment?{...core.revisions,...MapLab.biomes.revisions,...(c.adjust?{adjust:1}:{}),...(c.style?{profile:1,regions:1,scoring:1}:{}),
@@ -55,7 +68,7 @@ MapLab.generate=(()=>{
     }
     return {...world.measure(w,h,[...ids.keys()],tiles),ice:new Set(),generated:true,version:17,name};
   }
-  function mapTiles(c,b,protect,{land,z,depth},inland,wet){
+  function mapTiles(c,b,protect,{land,z,depth,alt},inland,wet){
     const {w,h,s}=b;
     const bands=b.modern?MapLab.littoral.bands(c,b,land,inland,z):null;
     const offshore=bands||depth?null:core.distance(land.map(t=>1-t),w,h);
@@ -64,7 +77,7 @@ MapLab.generate=(()=>{
       const e=z[i];
       const sand=bands?bands[i]===3:inland[i]<=Math.max(1,s*.005)&&e<900;
       let type;
-      if(land[i])type=e>10300?8:e>7100?7:e>4650?6:sand?3:e>2440?5:4;
+      if(land[i])type=alt?alt.types[i]:e>10300?8:e>7100?7:e>4650?6:sand?3:e>2440?5:4;
       else if(depth)type=depth[i]>2000?0:depth[i]>200?1:2;
       else type=bands?bands[i]:offshore[i]>s*.044?0:offshore[i]>s*.016?1:2;
       types[i]=wet[i]?2:type;
@@ -112,7 +125,8 @@ MapLab.generate=(()=>{
   }
   function external(c,cache){
     const resolved=MapLab.terrain.resolve(c.terrain),{w,h,land}=resolved.surface;
-    const old=c.contour&&cache?.c.terrain;
+    if(c.elevation!==undefined)resolved.surface=MapLab.elevation.resolve(c.elevation,resolved.surface);
+    const old=c.contour&&!cache?.c.elevation&&cache?.c.terrain;
     const same=old&&old.w===w&&old.h===h&&old.layers.land===c.terrain.layers.land;
     const divisions=same?cache.divisions.rebuild(c.seed,c.divisions):MapLab.divisions.build(resolved.surface,c.seed,c.divisions);
     if(c.divisions!==undefined)c.divisions=divisions.overrides();
@@ -120,11 +134,22 @@ MapLab.generate=(()=>{
     c.terrain={...c.terrain,layers:{...c.terrain.layers}};
     const b={w,h,s:Math.min(w,h),stages:stages(c)};
     const v={id:'natural',land,protect:new Uint8Array(w*h)};
-    const map=c.contour?interior(c,b,v,resolved,divisions,same?cache:null):
+    const map=c.elevation?faithful(c,b,v,resolved,divisions):
+      c.contour?interior(c,b,v,resolved,divisions,same?cache:null):
       populate(c,b,v,resolved,hydro.rainfall(c,b));
     const pick=measure(c,b,map,null);
-    if(c.contour)pick.survey=MapLab.contourSurvey.build(b,pick);
+    if(b.contour)pick.survey=MapLab.contourSurvey.build(b,pick);
     return {c,b,shore:land,list:[pick],pick,divisions};
+  }
+  // 只共用按陸塊隔離的水系與生態。相同海岸也可能有不同海拔，不借用山系快取。
+  function faithful(c,b,v,{surface,inland},plan){
+    const model={...c,contour:{...c.hydrology,mix:[0,0,0,0,100],spread:45,
+      salts:{ridge:0,river:0,climate:0,plant:0},local:[]}};
+    b.contour=MapLab.contour.runtime(model,plan);
+    const locked=c.hydrology.water?surface.locked||v.protect:surface.land;
+    const flow=MapLab.contourFlow.build(model,b,surface,locked);
+    const tiles=mapTiles(c,b,v.protect,surface,inland,flow.wet);
+    return {...v,terrain:surface,z:surface.z,...tiles,...flow,passes:[]};
   }
   function interior(c,b,v,{surface,inland},plan,cache){
     const work=b.contour=MapLab.contour.runtime(c,plan);
@@ -295,7 +320,7 @@ MapLab.generate=(()=>{
     // Pre-division settings round-trip unchanged until a user assigns a count.
     if(c.terrain){
       const rules=result.divisions.overrides();
-      if(c.contour&&JSON.stringify(c.divisions)!==JSON.stringify(rules))throw Error('請先套用分區並生成地形，再儲存設定。');
+      if((c.contour||c.elevation)&&JSON.stringify(c.divisions)!==JSON.stringify(rules))throw Error('請先套用分區並生成地形，再儲存設定。');
       if(rules.length||c.divisions!==undefined)c.divisions=rules;
     }
     return {settings:c,stages:stages(c),variant:selected.id};
@@ -304,6 +329,7 @@ MapLab.generate=(()=>{
     if(!json?.settings||!json.stages||!Object.hasOwn(names,json.variant))throw Error('設定檔缺少方案或階段版本。');
     const expected=stages(json.settings),hasTerrain=json.settings.terrain!==undefined;
     if(hasTerrain!==Object.hasOwn(json.stages,'terrain')||
+      ['elevation','altitudeFlow'].some(k=>Object.hasOwn(expected,k)!==Object.hasOwn(json.stages,k))||
       Object.keys(MapLab.contour.revisions).some(k=>Object.hasOwn(expected,k)!==Object.hasOwn(json.stages,k))||
       Object.hasOwn(expected,'divisions')!==Object.hasOwn(json.stages,'divisions')||
       (hasTerrain&&(json.variant!=='natural'||Object.keys(json.stages).length!==Object.keys(expected).length))||

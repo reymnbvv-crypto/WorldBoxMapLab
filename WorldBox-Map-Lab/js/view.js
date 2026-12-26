@@ -2,6 +2,8 @@
 MapLab.view=(()=>{
   const {clamp,coastDistance,noise}=MapLab.core;
   const legends={relief:'地勢示意 · 匯出顏色請看遊戲地格',terrain:'以存檔的地格代表色顯示',
+    evidence:'原灰碼或主色帶 · 桃紅為陸地缺值',quality:'橙色到青綠為低到高可信度 · 桃紅為缺值 · 深藍為推估水深',
+    gradient:'深綠為平坦，橙白為陡峭 · 相對坡度',elevation:'綠色低地 → 黃褐山地 → 白色高峰 · 藍色水深',
     skeleton:'大陸核心與大尺度起伏',outline:'加入岬角與灣岸',shore:'近岸擾動後 · 三案共用',land:'計算大陸數量的海陸圖',
     height:'低地　▂ ▄ ▆ █　高峰',flow:'淺藍為集水區低谷，亮青為河湖',
     regions:'<b>P 腹地與陸路</b>　紅虛線為未連通點對<br><i>藍線為 C–D 航線</i>　白色為試封隘口',
@@ -33,17 +35,40 @@ MapLab.view=(()=>{
     const hex=MapLab.palette.info(tile).color;
     return [1,3,5].map(j=>parseInt(hex.slice(j,j+2),16));
   }));
+  const gray=Array.from({length:256},(_,i)=>[i,i,i]);
+  const confidence=Array.from({length:101},(_,q)=>[255-q*2.18,154+q*.58,64+q*1.14]);
+  const steep=ramp([[0,[37,77,67]],[.25,[112,170,123]],[.65,[240,165,75]],[1,[255,244,209]]]);
+  const altitude=ramp([[0,[51,144,90]],[.09,[167,202,89]],[.16,[242,220,107]],[.35,[225,146,72]],
+    [.5,[162,93,57]],[.7,[103,58,43]],[1,[248,248,244]]]);
+  // 取色時和生成後使用相同編號。未辨識的海陸邊界在匯入預覽中另行標示。
+  function samples(config,grid,mode,selected=0){
+    const colors=config.palette.map(row=>[1,3,5].map(k=>parseInt(row.color.slice(k,k+2),16)));
+    const {values,quality,land,unknown}=grid;
+    const dim=[30,40,52],missing=[245,78,157],water=[20,49,80];
+    return i=>{
+      const value=values[i];
+      if(!quality[i])return land[i]||unknown?.[i]?missing:water;
+      if(mode==='quality')return confidence[quality[i]];
+      if(selected&&value!==selected)return dim;
+      return config.kind==='gray'?gray[value]:colors[value-1];
+    };
+  }
   function render(result,v,mode,changes){
     if(mode==='terrain')return MapLab.palette.render(v.data);
     const {b}=result,{w,h,s}=b,{z,types,t,land,wet}=v;
     const canvas=typeof document==='undefined'?new OffscreenCanvas(w,h):document.createElement('canvas');canvas.width=w;canvas.height=h;
     const ctx=canvas.getContext('2d'),img=ctx.createImageData(w,h);
-    const metres=v.terrain?.depth;
+    const metres=v.terrain?.depth,alt=v.terrain?.alt;
+    const sample=alt&&(mode==='evidence'||mode==='quality')?samples(result.c.elevation.config,{...alt,land},mode):null;
     const depth=mode==='relief'&&!metres?coastDistance(land.map(a=>1-a),w,h):null;
     const mask={skeleton:b.skeleton,outline:b.outline,shore:result.shore,land}[mode];
     for(let y=h-1,k=0;y>=0;y--)for(let x=0;x<w;x++){
       const i=y*w+x;let color,shade=1;
-      if(mode==='rain'||mode==='humidity'||mode==='temperature'){
+      if(sample)color=sample(i);
+      else if(alt&&mode==='gradient')color=land[i]?steep[alt.slope[i]*10]:[20,49,80];
+      else if(alt&&mode==='elevation'){
+        color=land[i]?altitude[Math.round(z[i]*1000/16640)]:ocean[Math.min(1600,Math.round(Math.sqrt(metres[i])*1.6))];
+      }else if(mode==='rain'||mode==='humidity'||mode==='temperature'){
         const a=mode==='rain'?v.rain[i]/2:v.climate[mode][i];
         color=(!land[i]||(mode==='humidity'&&wet[i]))?[27,53,84]:(mode==='temperature'?heat:waterScale)[Math.round(clamp(a)*1000)];
       }else if(mode==='plants'){
@@ -175,5 +200,5 @@ MapLab.view=(()=>{
     });
     ctx.restore();
   }
-  return {render,overlay,labels,legends,network};
+  return {render,overlay,labels,legends,network,samples};
 })();

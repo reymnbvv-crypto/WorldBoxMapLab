@@ -11,6 +11,14 @@ MapLab.imageUI=({job,accept,notify,size})=>{
   const fmt=n=>n.toLocaleString('en-US');
   const hex=rgb=>'#'+Array.from(rgb,v=>v.toString(16).padStart(2,'0')).join('');
   let file,engine,grid,params,preview,picking,drag,dx=0,dy=0,lastZoom=100,revision=0,timer;
+  const heights=MapLab.heightUI.importer({pixels:()=>file.pixels,message,
+    rescan:()=>{picking=null;preview='evidence';schedule();},
+    pick:i=>{
+      picking=picking?.band===i?null:{band:i};
+      message();ready();draw();
+    },
+    highlight:()=>{picking=null;preview='evidence';ready();draw();}
+  });
   function message(text=''){
     $('imageError').textContent=text;
     $('imageError').hidden=!text;
@@ -20,7 +28,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     $('imageStatus').classList.toggle('warn',warn);
   }
   function ready(){
-    apply.disabled=!grid||!!picking;
+    apply.disabled=!grid||!!picking||heights.blocked;
   }
   function invalidate(){
     clearTimeout(timer);
@@ -48,7 +56,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
   }
   function defaults(){
     form.reset();
-    buildMode();
+    buildMode(true);
     const {width,height}=size();
     $('imageWidth').value=width;
     $('imageHeight').value=height;
@@ -81,6 +89,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
   }
 
   function fields(){
+    heights.sync();
     const alpha=mode.value==='alpha',sample=!alpha&&['land','sea'].includes(target.value);
     $('imageTargetField').hidden=$('imagePicks').hidden=alpha;
     $('imageColorField').hidden=$('imageToleranceField').hidden=!sample;
@@ -114,6 +123,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     const options={mode:mode.value,target:target.value,threshold:num('imageThreshold'),
       color:color.value.slice(1).match(/../g).map(v=>parseInt(v,16)),tolerance:num('imageTolerance'),
       denoise:num('imageDenoise'),gap:num('imageGap'),holes:cap?holes.value:'keep',holeArea:cap||1};
+    if(heights.enabled())options.altitude=heights.options();
     return {w,h,frame,options,policy:$('imageIslands').value};
   }
 
@@ -125,14 +135,14 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     try{params=settings();}
     catch(e){
       params=null;
-      $('imageResolution').textContent='尺寸無效';
-      status('請調整地圖尺寸',true);
+      $('imageResolution').textContent='設定無效';
+      status('請調整設定',true);
       message(e.message);
       return;
     }
     const ticket=revision,{w,h}=params;
     $('imageResolution').textContent=w+' × '+h+' 格';
-    status('正在辨識海陸…');
+    status(heights.enabled()?'正在辨識高度…':'正在辨識海陸…');
     draw();
     timer=setTimeout(()=>engine.run(params,result=>{
       if(ticket!==revision||!dialog.open)return;
@@ -147,7 +157,10 @@ MapLab.imageUI=({job,accept,notify,size})=>{
       if(filled)changes.push('填補 '+fmt(filled)+' px');
       if(added)changes.push('保留小島 +'+fmt(added)+' 格');
       if(removed)changes.push('簡化 −'+fmt(removed)+' 格');
-      if(!total||total===land.length)status((total?'全陸':'全海')+'，請確認辨識設定',true);
+      const report=grid.values?heights.report(grid,total):null;
+      if(report?.blocked)status('請校正色票或選擇推估缺值',true);
+      else if(!total||total===land.length)status((total?'全陸':'全海')+'，請確認辨識設定',true);
+      else if(report)status('陸高覆蓋 '+(100*report.known/total).toFixed(1)+'% · 未辨識 '+fmt(report.unknown)+' 格',!!report.unknown);
       else if(mode.value==='line'&&holes.value==='all'&&!filled)status('未找到封閉區域，可嘗試修補缺口',true);
       else status(changes.join(' · ')||'已辨識 '+fmt(total)+' 格陸地');
       ready();draw();
@@ -162,14 +175,17 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     if(s<=0)return;
     canvas.style.width=w*s+'px';canvas.style.height=h*s+'px';
   }
-  function paintMask(confidence){
+  function paintMask(layer){
     const {w,h,land}=grid;
     mask.width=w;mask.height=h;
     const ctx=mask.getContext('2d'),pixels=ctx.createImageData(w,h);
-    const a=pixels.data;
+    const a=pixels.data,showHeight=layer==='evidence'||layer==='quality';
+    const colorAt=showHeight?MapLab.view.samples(params.options.altitude,grid,layer,heights.selected):null;
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){
       const i=(h-1-y)*w+x,j=4*(y*w+x);
-      if(confidence){
+      if(showHeight){
+        a.set(colorAt(i),j);
+      }else if(layer==='confidence'){
         const t=grid.confidence[i]/100;
         a[j]=255-218*t;a[j+1]=165+19*t;a[j+2]=82+79*t;
       }else if(land[i]){
@@ -189,7 +205,10 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     for(const key of ['Sea','Land'])$('pick'+key).setAttribute('aria-pressed',picking===key.toLowerCase());
     canvas.classList.toggle('picking',!!picking);
     $('imageHint').classList.toggle('picking',!!picking);
-    $('imageHint').textContent=picking?'請點原圖中的'+(picking==='sea'?'海洋':'陸地')+'取色，再按一次取色鍵可取消。':
+    $('imageHint').textContent=picking?.band!==undefined?'點原圖替'+(picking.band<0?'新色票':'第 '+(picking.band+1)+' 列')+'取色，按原按鈕可取消。':
+      picking?'請點原圖中的'+(picking==='sea'?'海洋':'陸地')+'取色，再按一次取色鍵可取消。':
+      layer==='quality'?'高度可信度由橙至綠，桃紅為未知，深藍為留白。':
+      layer==='evidence'?(heights.selected?'反白顯示第 '+heights.selected+' 層，點同一編號取消。':'原始灰階或匹配色票。桃紅為未知，深藍為留白。'):
       layer==='confidence'?'青綠代表高可信度，橘色表示邊界不明或經過修補。':
       layer==='source'?'拖曳調整位置，格紋代表透明或留白區域。':
       '綠色為陸地，藍色為水域。可拖曳圖片調整位置。';
@@ -200,7 +219,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     ctx.scale(scale,scale);
     if(layer==='source'||layer==='overlay')ctx.drawImage(file.bitmap,f.x,f.y,f.width,f.height);
     if(layer!=='source'){
-      paintMask(layer==='confidence');
+      paintMask(layer);
       ctx.imageSmoothingEnabled=false;
       if(layer==='overlay')ctx.globalAlpha=.68;
       ctx.drawImage(mask,0,0);
@@ -214,6 +233,10 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     const i=(y*width+x)*4;
     if(x<0||x>=width||y<0||y>=height||!data[i+3]){
       $('imageHint').textContent='這裡是留白或透明區域，請點選原圖中有顏色的位置。';
+      return;
+    }
+    if(picking?.band!==undefined){
+      heights.add(hex(data.subarray(i,i+3)),picking.band);
       return;
     }
     color.value=hex(data.subarray(i,i+3));
@@ -267,15 +290,23 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     const list=[...e.target.files];e.target.value='';
     if(list.length)load(list);
   };
-  function buildMode(){
-    const sculpt=$('imageBuild').value==='contour';
+  function buildMode(clear=false){
+    const sculpt=$('imageBuild').value==='contour',gray=$('imageBuild').value==='gray';
+    heights.reset(clear);
     $('imageLock').checked=!sculpt;
+    if(heights.enabled()){
+      $('imageBuildNote').textContent=gray?'保留灰階的高低分布。可在生成後調整換算與地格判定。':
+        '依色票辨識海陸與高度區間，再沿相鄰色階內插。生成後可重校區間。';
+      return;
+    }
     $('imageBuildNote').textContent=sculpt?'依海陸輪廓生成山系、平原與河湖。生成後可單獨重算一塊陸地。':
       '依距岸遠近設定高度。生成後仍可改用「依輪廓生成」。';
   }
   form.onsubmit=e=>e.preventDefault();
   form.oninput=e=>{
-    if(e.target===$('imageBuild'))return buildMode();
+    if(e.target===$('imageBuild')){
+      buildMode();preview=heights.enabled()?'evidence':'overlay';
+    }
     if(e.target===$('imageLock'))return;
     if(e.target===mode){
       const line=mode.value==='line';
@@ -301,17 +332,24 @@ MapLab.imageUI=({job,accept,notify,size})=>{
   apply.onclick=()=>{
     if(!grid||picking)return;
     const {w,h,land,confidence}=grid,locked=$('imageLock').checked,sculpt=$('imageBuild').value==='contour';
+    if(heights.blocked)return;
+    let elevation;
+    if(heights.enabled()){
+      try{elevation=MapLab.elevation.pack(grid,heights.read());}
+      catch(e){message(e.message);return;}
+    }
     dialog.close();
-    job('正在依照圖片輪廓生成世界…',()=>{
-      const surface=terrain.pack({w,h,land,confidence,...(locked?{locked:land}:{})});
+    job(elevation?'正在還原地形高度與水系…':'正在依照圖片輪廓生成世界…',()=>{
+      const surface=terrain.pack({w,h,land,confidence,...(locked&&!elevation?{locked:land}:{})});
       // Derive a reproducible world seed without storing the filename or metadata.
       let id=0;
       for(const bit of land)id=(Math.imul(id,31)+bit)>>>0;
       const seed='圖片世界 '+id.toString(36).toUpperCase();
       const base={...generate.defaults,seed,width:w/64,height:h/64,terrain:surface,divisions:[]};
+      if(elevation)Object.assign(base,{elevation,hydrology:{water:!locked,lakes:40}});
       const result=generate.run(sculpt?MapLab.contour.start(base):base);
       accept(result);
-      notify(sculpt?'已依輪廓生成，可調整山川、環境或選取陸塊重算':'已建立圖片世界，可在「大陸分區」查看輪廓與分區');
+      notify(elevation?'已還原高度，可查看色階、海拔及地格判定':sculpt?'已依輪廓生成，可調整山川、環境或選取陸塊重算':'已建立圖片世界，可在「大陸分區」查看輪廓與分區');
     });
   };
   return {drop:load};
