@@ -65,7 +65,9 @@ function paths(r,k){
 
 const prev=generate.restore(source).result;
 assert.deepEqual(save(prev),source);
-const locked=run(contour.start(prev.c),prev);
+// 同一雙岸範例分別驗證經典山系及多樣山系。
+const revision=process.argv.includes('--classic')?1:2;
+const locked=run(contour.start(prev.c,revision),prev);
 assert(!locked.c.contour.water&&!locked.c.contour.release);
 assert(!locked.pick.wet.some(Boolean));
 assert(locked.pick.survey.summary.mountains>0);
@@ -78,7 +80,9 @@ assert.equal(locked.pick.survey.summary.size,prev.pick.t.landTotal);
 replay(locked);
 const wet={...locked.c,contour:{...locked.c.contour,water:true,release:true}};
 const base=run(wet,locked),p=base.pick,f=base.c.contour;
-assert.deepEqual(save(base),require('../docs/strait-contour.json'));
+const expected=structuredClone(require('../docs/strait-contour.json'));
+if(revision===2){expected.settings.contour.reliefVersion=2;expected.stages.contourRelief=2;}
+assert.deepEqual(save(base),expected);
 assert.equal(locked.pick.z,p.z);
 assert.notEqual(locked.pick.wet,p.wet);
 assert.deepEqual(base.c.terrain,prev.c.terrain);
@@ -226,4 +230,4 @@ assert(paths(loop,1).ship.unavailable);
 const two=small((x,y)=>x<64&&y<64||x>=64&&y>=64);
 assert.equal(two.divisions.order.length,2);
 unchanged(two,run(contour.roll(two.c,'all',0),two),1);
-console.log('G55 PASS 輪廓重播、局部與全圖重算、相依圖層、測點、局部鎖定及錯誤拒絕');
+console.log('G55 PASS 山系版本',revision,'輪廓重播、局部與全圖重算、相依圖層、測點、局部鎖定及錯誤拒絕');

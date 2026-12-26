@@ -13,7 +13,7 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
     ['density','支流密度'],['riverWidth','河道最大筆寬',5,' 格',1],['lakes','湖泊多寡']];
   const tips=['低地寬廣，山系集中在平原外側。','起伏平緩，保留零散丘陵與短山脊。',
     '主脊連綿，高地和低地的落差較大。','沿海山地較多，平原分布較零碎。','各地山勢的變化較大。'];
-  const style=$('contourStyle'),water=$('contourWater'),seed=$('contourSeed');
+  const style=$('contourStyle'),water=$('contourWater'),seed=$('contourSeed'),model=$('contourModel');
   let panel='contourTerrain',local=true,dirty=false,baseline,history,difference,resume;
   for(const [j,name] of styles.labels.entries())style.add(new Option(styles.ids[j]+' · '+name,j));
   style.add(new Option('混合風格','mix'));
@@ -26,7 +26,7 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
   }
   function read(){
     const c=current().c;
-    const f={...c.contour,mix:weights.map(x=>x.valueAsNumber),water:water.checked,
+    const f={...contour.withRelief(c.contour,+model.value),mix:weights.map(x=>x.valueAsNumber),water:water.checked,
       release:water.checked&&contour.completeLock(c)};
     const input={...c,seed:seed.value,latitude:$('latitude').value,environment:environment.read(),contour:f};
     for(const [key] of ranges)(Object.hasOwn(f,key)?f:input)[key]=+$('ct-'+key).value;
@@ -34,10 +34,11 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
   }
   // 原始遮罩可能有數百萬格。滑動控制項時只比對編輯中的參數。
   function signature({seed,density,riverWidth,latitude,environment,contour:f}){
-    return JSON.stringify([seed,density,riverWidth,latitude,environment,f.mix,f.spread,f.relief,f.passes,f.water,f.lakes]);
+    return JSON.stringify([seed,density,riverWidth,latitude,environment,f.reliefVersion,f.mix,f.spread,f.relief,f.passes,f.water,f.lakes]);
   }
   function populate(c){
     seed.value=c.seed;
+    model.value=c.contour.reliefVersion??1;
     water.checked=c.contour.water;
     const mix=c.contour.mix,one=mix.findIndex(x=>x===100);
     style.value=one>=0&&mix.filter(Boolean).length===1?String(one):'mix';
@@ -55,6 +56,8 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
     const validMix=weights.every(x=>x.checkValidity())&&f.mix.some(Boolean);
     const error=!seed.value.trim()?'請填寫世界種子。':!validMix?'權重請填 0 到 100 的整數，至少一項大於 0。':'';
     set('contourStyleNote',mix?'依權重混合，無須加到 100。':tips[+style.value]);
+    set('contourModelNote',f.reliefVersion===2?'大型半島、沿海及內陸都可能成山。想換個走向，可重算「山脈與平原」。':
+      '沿用舊版主軸與分區。切換「多樣山系」可讓半島分支也參與造山。');
     set('contourWaterNote',!water.checked?'保留全部陸格，降雨仍會影響氣候與植被。':
       input.terrain.layers.locked&&!f.release?'局部鎖定的格子不會變成河湖。':'沿地勢匯流，可能切斷狹窄陸橋。');
     $('contourRivers').hidden=!water.checked;

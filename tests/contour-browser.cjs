@@ -72,7 +72,36 @@ function islands(){
     await click('#submitMap');
     const wet=await save();
     assert(wet.settings.contour.water&&wet.settings.contour.release);
+    assert.equal(wet.stages.contourRelief,2);
+    assert.equal(await p.inputValue('#contourModel'),'2');
     const preview=await exported(wet);
+
+    // 載入上版設定時必須保留原山系。切換版本後應更新高度和匯出，復原須能逐檔重建。
+    const classic=require('../docs/strait-contour.json');
+    await load(classic);
+    assert.equal(await p.inputValue('#contourModel'),'1');
+    assert.match(await p.innerText('#contourModelNote'),/多樣山系/);
+    assert.deepEqual(await save(),classic);
+    const oldPreview=await exported(classic);
+    assert(!oldPreview.equals(preview));
+    await select('#contourModel',2);
+    assert(await p.isDisabled('#saveConfig'));
+    await click('#contourUndo');
+    assert.equal(await p.inputValue('#contourModel'),'1');
+    await select('#contourModel',2);await click('#submitMap');
+    assert.deepEqual(await save(),wet);
+    assert.deepEqual(await exported(wet),preview);
+    await tab('contourAdjust');
+    await click('#contourChanges');
+    assert.equal(await p.inputValue('#view'),'changes');
+    await click('#contourUndo');
+    assert.deepEqual(await save(),classic);
+    assert.deepEqual(await exported(classic),oldPreview);
+    await load(wet);
+    await select('#contourModel',1);await click('#submitMap');
+    assert.deepEqual(await save(),classic);
+    await click('#contourUndo');
+    assert.deepEqual(await save(),wet);
     await click('#contourStop');
     assert.deepEqual(await save(),original);
     await click('#contourStart');
@@ -193,6 +222,7 @@ function islands(){
     await p.locator('#applyImage:enabled').waitFor();
     await click('#applyImage');
     const imported=await save();
+    assert.equal(imported.stages.contourRelief,2);
     assert(imported.settings.contour.water&&!imported.settings.contour.release);
     assert(!Object.hasOwn(imported.settings.terrain.layers,'locked'));
     assert.equal(await p.textContent('#massTotal'),'2');

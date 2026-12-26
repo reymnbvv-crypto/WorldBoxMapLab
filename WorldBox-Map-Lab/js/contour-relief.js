@@ -7,10 +7,13 @@ MapLab.contourRelief=(()=>{
 
   // 兩個主脊節點之間的山峰、窄脊與寬山麓。分岔處取最大值，
   // 防止多支山脈交會時堆疊成高原。取樣座標在整塊陸地上連續扭曲。
-  function segment(m,p,q){
+  function segment(m,p,q,local=0){
     const {w,h,labels,k,ridge,crests,dx,dy}=m;
     const vx=q.x-p.x,vy=q.y-p.y,length=vx*vx+vy*vy||1;
-    const extent=2.4*Math.max(p.r,q.r)+m.warp;
+    // 新版的小型山帶用當地寬度計算扭曲與海岸降高，避免大陸尺度壓平半島。
+    const distortion=local?Math.min(1,local/m.scale):1;
+    const shore=Math.max(3,(.16+.18*m.D)*(local||m.scale));
+    const extent=2.4*Math.max(p.r,q.r)+m.warp*distortion;
     const x0=Math.max(0,Math.floor(Math.min(p.x,q.x)-extent));
     const x1=Math.min(w-1,Math.ceil(Math.max(p.x,q.x)+extent));
     const y0=Math.max(0,Math.floor(Math.min(p.y,q.y)-extent));
@@ -18,12 +21,13 @@ MapLab.contourRelief=(()=>{
     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
       const i=y*w+x;
       if(labels[i]!==k)continue;
-      const a=x+dx[i]-p.x,b=y+dy[i]-p.y;
+      const a=x+dx[i]*distortion-p.x,b=y+dy[i]*distortion-p.y;
       const t=clamp((vx*a+vy*b)/length),r=p.r+(q.r-p.r)*t;
       const u=a-t*vx,v=b-t*vy,d=Math.sqrt(u*u+v*v)/r;
       if(d>=2.4)continue;
       const power=p.z+(q.z-p.z)*t,crest=clamp(1-d/.67),foot=clamp(1-d/2.4);
-      const value=power*(.46*crest+.54*foot*foot);
+      let value=power*(.46*crest+.54*foot*foot);
+      if(m.varied)value*=clamp((m.inland[i]-1)/shore);
       if(value>ridge[i]){
         ridge[i]=value;
         // 峰頂比兩翼窄。大型陸塊可有寬廣山麓，仍保留可辨識的細脊。
@@ -67,9 +71,14 @@ MapLab.contourRelief=(()=>{
       const i=path[j],a=path[Math.max(0,j-stride)],b=path[Math.min(path.length-1,j+stride)];
       const angle=Math.atan2(Math.floor(b/w)-Math.floor(a/w),b%w-a%w);
       const t=j/scale,r=Math.min(room[i],scale);
-      const offset=side*r*(lean+(.23+.18*E)*noise(key+42,t,2)+.11*noise(key+45,t*3,1));
+      let offset=side*r*(lean+(.23+.18*E)*noise(key+42,t,2)+.11*noise(key+45,t*3,1));
       const end=clamp(Math.min(j,path.length-1-j)/(.54*scale));
-      const power=(.96+.31*noise(key+38,t*1.7,1)+.21*noise(key+41,t*4,3))*strength;
+      let power=(.96+.31*noise(key+38,t*1.7,1)+.21*noise(key+41,t*4,3))*strength;
+      if(m.varied){
+        // 大尺度彎曲及山勢較低的空段，讓同一條主軸能產生不同的山前平原。
+        offset+=r*(.25+.2*spread)*noise(key+49,t*.63,0);
+        power*=clamp(1.1+.74*noise(key+51,t*.79,0),.22,1.08);
+      }
       const p={x:i%w-Math.sin(angle)*offset,y:Math.floor(i/w)+Math.cos(angle)*offset,
         r:Math.max(1.7,(.18*r+.052*scale)*(.86+.28*rng())),
         z:power*end*clamp((r-2)/Math.max(6,scale*.32))};
@@ -153,6 +162,7 @@ MapLab.contourRelief=(()=>{
     }
     backbone(m,info.axis);
     info.regions.forEach((site,j)=>region(m,j+1,site,moments[j]));
+    if(m.varied&&amp)MapLab.contourRanges.add(m,segment);
     for(let j=start[k];j<start[k+1];j++){
       const i=cells[j],u=i%w,v=Math.floor(i/w),x=(u+dx[i])/scale,y=(v+dy[i])/scale;
       const broad=noise(id+7,x*1.4,y*1.4),mid=noise(id+8,x*3.3,y*3.3),small=noise(id+9,x*8,y*8);
@@ -169,7 +179,7 @@ MapLab.contourRelief=(()=>{
       const base=floor+amp*rise*((hills+plateau[i]*1770)*(1-.8*plain[i])-440*A-300*D*(1-ramp)+border);
       const detail=scale>56&&ridge[i]>.03?noise(id+16,x*scale*.15,y*scale*.15)*clamp((scale-56)/100):0;
       const power=ridge[i]*(.99+.18*mid+.15*small+.105*rough+.13*detail);
-      const elevation=base+amp*9900*ramp*(1-.94*plain[i])*power;
+      const elevation=base+amp*9900*(m.varied?1:ramp)*(1-.94*plain[i])*power;
       // 高處逐漸飽和。峰頂以外的高原、山壁最高可到 10300，保留坡度給排水。
       const head=2000+6340*crests[i]/255*clamp(1+1.25*detail);
       z[i]=Math.round(elevation<=8300?Math.max(120,elevation):8300+head*(1-Math.exp((8300-elevation)/head)));
@@ -242,7 +252,7 @@ MapLab.contourRelief=(()=>{
     const [A,B,C,D,E]=weights.map(v=>v/total);
     const z=prior?prior.z.slice():new Uint16Array(w*h);
     const passes=prior?prior.passes.filter(i=>!prior.changed[labels[i]]):[];
-    const m={w,h,seed,plan,labels,A,B,C,D,E,spread:spread/100,amp:relief/68};
+    const m={w,h,seed,plan,labels,A,B,C,D,E,inland,varied:c.contour.reliefVersion===2,spread:spread/100,amp:relief/68};
     const field=()=>new Float32Array(w*h);
     for(const k of order){
       if(prior&&!prior.changed[k])continue;

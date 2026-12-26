@@ -38,7 +38,7 @@ MapLab.generate=(()=>{
     return result;
   }
   const stages=c=>c.terrain?{terrain:MapLab.terrain.version,rain:core.revisions.rain,latitude:1,...MapLab.biomes.revisions,
-    ...(c.contour!==undefined?MapLab.contour.revisions:{}),
+    ...(c.contour!==undefined?MapLab.contour.stages(c.contour):{}),
     ...(c.divisions!==undefined?{divisions:MapLab.divisions.version}:{})}:
     c.environment?{...core.revisions,...MapLab.biomes.revisions,...(c.adjust?{adjust:1}:{}),...(c.style?{profile:1,regions:1,scoring:1}:{}),
     ...(regional(c)?MapLab.atlas.stages(c.version):modern(c)?{shoreline:1,ridges:1,drainage:1,form:1}:{})}:core.revisions;

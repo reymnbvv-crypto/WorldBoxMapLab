@@ -2,9 +2,9 @@
 
 在瀏覽器中生成世界、比較陸路與航道，再將選定的地圖匯出為 WorldBox 存檔。這是非官方工具，檔案只在瀏覽器內處理。
 
-**工坊 v0.10.0** · 地形演算法 v0.6.11 · 匯出格式 `saveVersion = 17`
+**工坊 v0.11.0** · 地形演算法 v0.6.11 · 匯出格式 `saveVersion = 17`
 
-[開啟線上工坊](https://reymnbvv-crypto.github.io/WorldBoxMapLab/) · [雙岸山川設定](./docs/strait-contour.json) · [圖片生成與重算測試](./TECHNICAL.md#v0100)
+[開啟線上工坊](https://reymnbvv-crypto.github.io/WorldBoxMapLab/) · [半島試用設定](./docs/peninsula.json) · [山系對照測試](./TECHNICAL.md#v0110)
 
 ![歐洲型「遠島 134」的遊戲地格，16 × 9 區塊](./docs/coast.png)
 
@@ -43,7 +43,13 @@
 
 ## 依輪廓生成與重算
 
-下載[雙岸山川設定](./docs/strait-contour.json)，按「載入設定」便能試用。[查看工坊畫面](./docs/strait-contour.png)。已有舊圖片設定時，可開啟後按「依輪廓生成山川」。原本整圖鎖定的陸地會保持乾燥，要開河請到「山川」勾選允許河湖占用陸格。
+下載[半島設定](./docs/peninsula.json)，在工坊按「載入設定」，就能看到[半島上的山脈](./docs/peninsula.png)。切換「輪廓骨架」可以對照黃色主軸與藍色分支。
+
+1. 新匯入的圖片選「依輪廓生成」會使用「多樣山系」。寬闊半島上可能出現中央山脈、沿岸山帶、丘陵或低地。遠離骨架的陸地也可能出現獨立山群。
+2. 用「重算 → 所選陸塊」選西岸 A，按「山脈與平原」換一個走向。山勢會連動該陸塊的河湖與生態，右側離島保持原樣。
+3. 載入 v0.10.0 的[雙岸山川設定](./docs/strait-contour.json)會保留[經典山系](./docs/strait-contour.png)。要比較兩版，到「山川 → 山系生成」切換，再按「套用並生成」。這會更新全圖，保留種子、原海岸和分區。
+
+從「忠實還原」切換時，按「依輪廓生成山川」。原本整圖鎖定的陸地會保持乾燥，要開河請到「山川」勾選允許河湖占用陸格。
 
 - **分區**　可為同一塊相連陸地指定多個地理區域。改區數會重新生成該陸塊，山系與流域可以跨越區界。
 - **山川**　選擇中原、歐洲、東亞、地中海、自然或混合風格，調整山勢、山口上限、支流、河寬與湖泊。山口只在適合的山脊上開闢，河湖可能切斷陸路。
@@ -106,10 +112,11 @@ npx playwright install --with-deps chromium
 
 | 指令 | 檢查內容 |
 | --- | --- |
-| `npm test` | 程式語法、前端資源、文件連結、歷史設定、G35 島嶼與氣候、G41 局部重算與加島、G43 外部地形格式、G45 辨識與補洞、G46 地格化、G49 與 G49a 陸塊分區和骨架、G52 至 G55 輪廓地形、水系、生態、分層重算及設定重建 |
-| `npm run test:browser` | G39 離線匯出與個人資料隔離、記憶體封裝、G42 加島與批量生成、G44 外部地形離線往返、G47 圖片匯入與匯出、G50 選取與分區、G56 兩種圖片生成方式、重算與測點，含窄螢幕與網站子路徑 |
+| `npm test` | 程式語法、前端資源、文件連結、歷史設定、G35 島嶼與氣候、G41 局部重算與加島、G43 外部地形格式、G45 辨識與補洞、G46 地格化、G49 與 G49a 陸塊分區和骨架、G52 至 G55 輪廓地形、水系、生態、分層重算及設定重建、[G58 半島與獨立山系](./TECHNICAL.md#v0110) |
+| `npm run test:browser` | G39 離線匯出與個人資料隔離、記憶體封裝、G42 加島與批量生成、G44 外部地形離線往返、G47 圖片匯入與匯出、G50 選取與分區、G56 兩種圖片生成方式、山系切換、重算與測點，含窄螢幕與網站子路徑 |
 | `node tests/spine.cjs --large`、`node tests/divisions.cjs --large` | 23 × 13 區塊的全陸、碎島、長蛇與雙岸各 16 區。另備九張測試圖可執行 [G48](./TECHNICAL.md#v080)、[G51](./TECHNICAL.md#v090) 和 [G57](./TECHNICAL.md#v0100) |
 | `node tests/contour-relief.cjs --large`、`node tests/contour-flow.cjs --large`、`node tests/contour-life.cjs --large`、`node tests/contour-browser.cjs --large` | 最大尺寸、跨區山系與河道、微型島群配額及大型雙岸地圖的離線匯出 |
+| `node tests/contour-ranges.cjs` | 半島分支、骨架以外的山群、狹岬、舊版重現與跨島隔離。G52 和 G55 可另加 `--classic` 測經典山系，`npm test` 包含兩版 |
 | `npm run test:replay` | G40 的 26 組 v0.6.11 和 44 組較早期設定，在瀏覽器中逐份匯出並核對 |
 | `npm run test:coast` | G37 的 90 組海岸與大島面積回歸 |
 | `npm run test:terrain` | 較長的地形、排水、內海、島嶼比例和稀有巨型島測試 |

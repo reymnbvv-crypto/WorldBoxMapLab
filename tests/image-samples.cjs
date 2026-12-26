@@ -64,7 +64,9 @@ fs.mkdirSync(output);
       assert.equal(await p.inputValue('#imageMode'),mode);
       const info=await p.textContent('#imageStatus');
       const layer=await p.inputValue('#imageTarget');
-      await p.locator('#imageDialog').screenshot({path:path.join(dir,'overlay.png')});
+      // 收起欄位焦點並結束按鈕過場，讓封裝前後的疊合圖可以逐像素比對。
+      await p.click('#imageTitle');
+      await p.locator('#imageDialog').screenshot({path:path.join(dir,'overlay.png'),animations:'disabled'});
       await p.click('[data-preview=land]');
       const mask=PNG.sync.read(Buffer.from(await p.evaluate(()=>document.getElementById('imageCanvas').toDataURL().split(',')[1]),'base64'));
       await p.click('#applyImage');await wait();
@@ -72,6 +74,7 @@ fs.mkdirSync(output);
       const {result,selected:v}=generate.restore(snapshot),{w,h,land}=v.terrain;
       assert.equal(w,width*64);assert.equal(h,height*64);
       if(contour){
+        assert.equal(snapshot.stages.contourRelief,2);
         assert(snapshot.settings.contour.water&&!snapshot.settings.contour.release);
         const old=JSON.parse(fs.readFileSync(path.join(faithful,name,'settings.json')));
         const {locked,...grid}=old.settings.terrain.layers;

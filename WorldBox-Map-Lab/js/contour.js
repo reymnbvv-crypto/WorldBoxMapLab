@@ -3,7 +3,8 @@
 MapLab.contour=(()=>{
   const {core}=MapLab;
   const version=1,parts=['ridge','river','climate','plant'];
-  const revisions={contour:version,contourRelief:1,contourFlow:1,contourLife:1,contourSurvey:1};
+  const revisions={contour:version,contourRelief:2,contourFlow:1,contourLife:1,contourSurvey:1};
+  const stages=f=>({...revisions,contourRelief:f?.reliefVersion??1});
   const zero=()=>Object.fromEntries(parts.map(k=>[k,0]));
   const valid=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max;
   const exact=(o,fields)=>o&&typeof o==='object'&&!Array.isArray(o)&&
@@ -13,13 +14,20 @@ MapLab.contour=(()=>{
   const baseline=({seed,latitude,density,riverWidth,environment})=>
     ({seed,latitude,density,riverWidth,environment:structuredClone(environment)});
 
-  function start(c){
+  // v0.10.0 的設定沒有 reliefVersion。切回舊山系時連同舊格式一起還原。
+  function withRelief(f,revision){
+    const {reliefVersion,...rest}=f;
+    if(revision===1)return rest;
+    if(revision===2)return {...rest,reliefVersion:2};
+    throw Error('不支援此山系版本。');
+  }
+  function start(c,revision=revisions.contourRelief){
     if(!supports(c))throw Error('此來源已指定高度或高度區間，不能覆寫成輪廓地形。');
     if(c.contour!==undefined)throw Error('此世界已啟用輪廓生成。');
-    return {...c,divisions:c.divisions||[],contour:{
+    return {...c,divisions:c.divisions||[],contour:withRelief({
       mix:MapLab.styles.defaults.mix.slice(),spread:45,relief:68,passes:2,lakes:40,
       water:!completeLock(c),release:false,salts:zero(),local:[],origin:baseline(c)
-    }};
+    },revision)};
   }
   function stop(c){
     const {contour,...original}=c;
@@ -29,7 +37,9 @@ MapLab.contour=(()=>{
   function validate(c){
     const f=c.contour;
     if(!supports(c)||!Array.isArray(c.divisions))throw Error('輪廓生成需要原始海陸與分區設定，不能取代指定高程。');
-    if(!exact(f,['mix','spread','relief','passes','lakes','water','release','salts','local','origin'])||
+    const fields=['mix','spread','relief','passes','lakes','water','release','salts','local','origin'];
+    if(f?.reliefVersion===2)fields.push('reliefVersion');
+    if(!exact(f,fields)||
        !Array.isArray(f.mix)||f.mix.length!==5||!f.mix.every(x=>valid(x,100))||!f.mix.some(Boolean)||
        !['spread','relief','lakes'].every(k=>valid(f[k],100))||!valid(f.passes,5)||
        typeof f.water!=='boolean'||typeof f.release!=='boolean')
@@ -102,7 +112,7 @@ MapLab.contour=(()=>{
   function keys(c){
     const f=c.contour,e=c.environment;
     const rolls=part=>[f.salts[part],f.local.filter(row=>row[part]).map(row=>[row.key,row[part]])];
-    const globalRelief=JSON.stringify([c.seed,f.mix,f.spread,f.relief,f.passes,f.salts.ridge]);
+    const globalRelief=JSON.stringify([c.seed,f.reliefVersion??1,f.mix,f.spread,f.relief,f.passes,f.salts.ridge]);
     const relief=JSON.stringify([globalRelief,c.divisions,rolls('ridge')[1]]);
     const flow=JSON.stringify([f.water,f.release,f.lakes,c.density,c.riverWidth,c.rainSeed,
       e.rainfall,e.wind,e.shadow,rolls('river')]);
@@ -125,5 +135,5 @@ MapLab.contour=(()=>{
     compare(old.contour.local,c.contour.local,'ridge');
     return changed;
   }
-  return {version,revisions,parts,completeLock,supports,start,stop,validate,runtime,roll,reset,keys,reliefChanges};
+  return {version,revisions,stages,parts,completeLock,supports,withRelief,start,stop,validate,runtime,roll,reset,keys,reliefChanges};
 })();

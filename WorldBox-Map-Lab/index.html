@@ -47,6 +47,7 @@
 <script defer src="./js/landmasses.js"></script>
 <script defer src="./js/divisions.js"></script>
 <script defer src="./js/contour.js"></script>
+<script defer src="./js/contour-ranges.js"></script>
 <script defer src="./js/contour-relief.js"></script>
 <script defer src="./js/contour-flow.js"></script>
 <script defer src="./js/contour-survey.js"></script>
@@ -68,7 +69,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.10.0</small></div>
+  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.11.0</small></div>
   <div class="actions"><span class="offline"><i></i>本機離線</span>
     <button id="openImage"><i data-icon="image"></i>匯入圖片</button>
     <button id="openBatch"><i data-icon="batch"></i>批量生成</button>
@@ -203,6 +204,11 @@
           <input id="contourSeed" maxlength="64" required spellcheck="false">
           <button type="button" id="contourDice">換一組</button>
         </div>
+        <label>山系生成<select id="contourModel" aria-describedby="contourModelNote">
+          <option value="2">多樣山系</option>
+          <option value="1">經典山系（v0.10.0）</option>
+        </select></label>
+        <p class="muted" id="contourModelNote"></p>
         <label>山川風格<select id="contourStyle"></select></label>
         <div id="contourMix" hidden></div>
         <p id="contourStyleNote" class="muted"></p>

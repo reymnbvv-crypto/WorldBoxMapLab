@@ -4,12 +4,14 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 require('./terrain66.cjs');
 const {core,divisions,contour,contourRelief,terrain,generate}=MapLab;
+const revision=process.argv.includes('--classic')?1:2;
 let cases=0;
 function grid(w,h,draw,rules=[]){
   const land=Uint8Array.from({length:w*h},(_,i)=>+!!draw(i%w,Math.floor(i/w)));
   const surface={w,h,land,locked:land.slice(),z:Uint16Array.from(land,x=>x*850)};
   const c={seed:'試驗 47',terrain:{w,h},contour:{mix:[0,0,100,0,0],relief:68,spread:45,passes:2,
     salts:{ridge:0,river:0,climate:0,plant:0},local:[]}};
+  c.contour=contour.withRelief(c.contour,revision);
   return {surface,c,plan:divisions.build(surface,c.seed,rules),inland:core.coastDistance(land,w,h)};
 }
 function build({c:base,plan,surface,inland},settings={}){
@@ -143,7 +145,7 @@ if(index>=0){
   for(const name of ['coast','coast-north','coast-strait','sketch','sketch-filled','sketch-ink',
     'silhouette','silhouette-loop','silhouette-tree'])for(const file of ['settings','custom']){
     const {settings}=JSON.parse(fs.readFileSync(path.join(process.argv[index+1],name,file+'.json')));
-    const c=contour.start(settings),{surface,inland}=terrain.resolve(c.terrain);
+    const c=contour.start(settings,revision),{surface,inland}=terrain.resolve(c.terrain);
     c.contour.water=c.contour.release=false;
     const plan=divisions.build(surface,c.seed,c.divisions),d={c,plan,surface,inland};
     const {z,passes}=check(d),{pick}=generate.run(c);
@@ -155,4 +157,4 @@ if(index>=0){
     console.log('G52',name,file,passes.length,'個山口',pick.types.filter(v=>v===8).length,'格山峰');
   }
 }
-console.log('G52 PASS',cases,'次輪廓高程，五型與混合、山口坡道、連片低地及跨陸塊隔離');
+console.log('G52 PASS 山系版本',revision,cases,'次輪廓高程，五型與混合、山口坡道、連片低地及跨陸塊隔離');
