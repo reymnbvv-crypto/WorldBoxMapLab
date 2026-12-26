@@ -17,6 +17,8 @@
 <link rel="stylesheet" href="./prompts.css">
 <link rel="stylesheet" href="./height-distribution.css">
 <link rel="stylesheet" href="./legend.css">
+<link rel="stylesheet" href="./islands.css">
+<link rel="stylesheet" href="./editor.css">
 <link rel="icon" href="./island.svg">
 <script defer src="./js/archive.js"></script>
 <script defer src="./js/world.js"></script>
@@ -59,6 +61,10 @@
 <script defer src="./js/contour-survey.js"></script>
 <script defer src="./js/height-plan.js"></script>
 <script defer src="./js/height-relief.js"></script>
+<script defer src="./js/image-recipe.js"></script>
+<script defer src="./js/islands.js"></script>
+<script defer src="./js/naturalize.js"></script>
+<script defer src="./js/workshop.js"></script>
 <script defer src="./js/generate.js"></script>
 <script defer src="./js/view.js"></script>
 <script defer src="./js/environment-ui.js"></script>
@@ -80,6 +86,8 @@
 <script defer src="./js/division-view.js"></script>
 <script defer src="./js/division-ui.js"></script>
 <script defer src="./js/contour-ui.js"></script>
+<script defer src="./js/islands-ui.js"></script>
+<script defer src="./js/workshop-ui.js"></script>
 <script defer src="./js/studio.js"></script>
 <script defer src="./js/app.js"></script>
 <script defer src="./js/prompt-text.js"></script>
@@ -87,7 +95,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.14.1</small></div>
+  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.15.0</small></div>
   <div class="actions"><span class="offline"><i></i>本機離線</span>
     <button id="openImage"><i data-icon="image"></i>匯入圖片</button>
     <button id="openPrompts" class="plain" title="AI 地圖提示詞產生器">AI 提示詞</button>
@@ -118,6 +126,10 @@
             <option id="contourDiff" value="changes" hidden disabled>上一步差異</option>
           </optgroup>
           <option value="skeleton">大陸骨架</option><option value="outline">半島與海灣</option>
+          <option value="workOrigin" hidden disabled>初始地圖</option>
+          <option value="workCompare" hidden disabled>與初始地圖比較</option>
+          <option value="workPreview" hidden disabled>自然化預覽</option>
+          <option value="workDiff" hidden disabled>調整前後差異</option>
           <option value="shore">岸線細節</option><option value="land">河湖前海陸</option>
           <option value="height">連續高度</option><option value="flow">流量與河湖</option>
           <optgroup id="ecoViews" label="氣候與生態">
@@ -168,7 +180,7 @@
       <button data-tab="settings" aria-pressed="false">世界</button>
       <button data-tab="geology" aria-pressed="false">山川</button>
       <button data-tab="environment" aria-pressed="false">環境</button>
-      <button data-tab="adjustments" aria-pressed="false">調整</button>
+      <button data-tab="adjustments" aria-pressed="false" title="原版隨機生成工具">快速</button>
       <button data-tab="traffic" aria-pressed="false">評分</button>
     </div>
     <div id="contourTabs" role="group" aria-label="依輪廓生成" hidden>
@@ -179,7 +191,63 @@
       <button data-contour-tab="contourAdjust">重算</button>
       <button data-contour-tab="contourSurvey">測點</button>
     </div>
+    <div id="workBar">
+      <button id="openWorkshop" aria-expanded="false" aria-controls="workshop"><i data-icon="layers"></i><span>地圖調整</span><small>重算 · 島嶼 · 自然化</small><i data-icon="right"></i></button>
+      <button id="returnImport" class="link" hidden>返回匯入</button>
+    </div>
     <div id="scrollArea">
+      <section id="workshop" hidden>
+        <div class="switch workTabs" role="group" aria-label="地圖調整">
+          <button data-work-tab="workRolls">重算</button>
+          <button data-work-tab="islandStudio">島嶼</button>
+          <button data-work-tab="workCoast">自然化</button>
+          <button data-work-tab="workRestore">原始圖</button>
+        </div>
+        <p class="muted" id="workStatus" role="status"></p>
+        <div id="workTools">
+          <div id="workArea">
+            <div class="row"><h2>調整範圍</h2><button id="workPoint" class="link" aria-pressed="false"><i data-icon="pin"></i>點圖選取</button></div>
+            <select id="workScope" aria-label="調整範圍"></select>
+            <p class="muted" id="workNote"></p>
+          </div>
+          <div id="workRolls">
+            <div id="workParts"></div>
+            <p class="muted" id="workRollNote"></p>
+          </div>
+          <div id="islandStudio" hidden></div>
+          <div id="workCoast" hidden>
+            <label class="slider"><span>海岸自然化<output id="workStrengthOut"></output></span><input id="workStrength" type="range" min="0" max="100" value="45"></label>
+            <label class="slider"><span>近岸伴島密度<output id="workShelfOut"></output></span><input id="workShelf" type="range" min="0" max="100" value="0"></label>
+            <label class="tick"><input type="checkbox" id="workKeep" checked>保留原有小島輪廓</label>
+            <p class="muted">保護狹窄海峽、地峽、內湖、指定通道與手動島嶼。從底圖重算，同一範圍不會反覆侵蝕。</p>
+            <div class="row workPair"><button id="tryCoast">預覽差異</button><button id="rollCoast">重抽預覽</button></div>
+            <div id="coastActions" hidden>
+              <p class="muted" id="coastStats"></p>
+              <div class="row workPair"><button id="previewTiles">看遊戲地格</button><button id="previewDelta">看差異</button></div>
+              <div class="row workPair"><button id="cancelCoast">取消</button><button id="commitCoast" class="primary">套用自然化</button></div>
+            </div>
+          </div>
+          <div id="workRestore" hidden>
+            <h2>初始地圖</h2>
+            <p class="muted" id="workOriginNote"></p>
+            <div class="row workPair"><button id="showOrigin">查看初始圖</button><button id="diffOrigin">比較差異</button></div>
+            <button class="wide" id="showCurrent">查看目前地圖</button>
+            <h3>選擇要恢復的內容</h3>
+            <div class="workGrid">
+              <button id="restoreCoast">恢復原始海岸</button>
+              <button id="restoreRelief">恢復原始高度</button>
+              <button id="removeIslands">清除手動島嶼</button>
+              <button id="restoreWorld">恢復初始地圖</button>
+            </div>
+            <p class="muted">恢復海岸會移除自然化和近岸伴島，保留手動島嶼。完整恢復會清除所有調整，含已鎖定的島嶼。可復原上一步。</p>
+          </div>
+          <div id="workLink">
+            <label>環境連動<select id="workLinked"><option value="local">局部更新</option><option value="full">完整連動</option></select></label>
+            <p class="muted" id="linkNote"></p>
+          </div>
+          <div class="row workFoot"><button class="link" id="workChanges" disabled>查看差異</button><button id="workUndo" class="link" disabled>復原上一步</button></div>
+        </div>
+      </section>
       <section id="terrainInfo" hidden>
         <div id="contourEntry" hidden>
           <button id="contourStart" class="wide"><i data-icon="layers"></i>依輪廓生成山川</button>

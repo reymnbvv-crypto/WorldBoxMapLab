@@ -167,7 +167,7 @@
     size.onchange=controls;
     $('openBatch').onclick=()=>{
       if(dirty()){notify('請先套用設定，再用相同條件生成一批世界');return;}
-      const {seed,adjust,...settings}=current().c;
+      const {seed,adjust,workshop,...settings}=current().c;
       // A change of seed starts a fresh world without a hand-placed island
       // or the previous world's bridge alignment.
       if(adjust&&(adjust.shelfSeed||adjust.riverSeed))
@@ -177,7 +177,7 @@
       layer.options[2].disabled=!base.environment;
       if(!base.environment)layer.value='terrain';
       $('batchInfo').textContent=base.width+' × '+base.height+' 區塊 · 相同參數，不同種子。點圖放大，保留喜歡的世界再重抽。'+
-        (adjust?.islands.length?'選用新世界後會清除目前手動新增的島嶼。':'');
+        (adjust?.islands.length||workshop?'選用新世界後會清除目前新增的島嶼與地圖調整。':'');
       message('每張顯示推薦方案，未達條件的地圖仍可查看。');
       render();dialog.showModal();
     };

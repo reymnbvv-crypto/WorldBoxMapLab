@@ -40,13 +40,14 @@ MapLab.divisionUI=({setView,locate,clearFocus,notify,job,onResize,onSelect})=>{
     set('massNote','占陸地 '+pct(m.size,plan.total)+(m.clipped?' · 接觸圖框':'')+
       (plan.order.length>200?'。清單列出前 200 塊，其餘請點地圖。':''));
     amount.replaceChildren(new Option('自動 · '+m.auto+' 區','auto'));
-    for(let n=1;n<=m.max;n++)amount.add(new Option('指定 '+n+' 區',n));
+    const max=Math.min(m.max,plan.sourceSize?.(selected)??m.max);
+    for(let n=1;n<=max;n++)amount.add(new Option('指定 '+n+' 區',n));
     amount.value=m.custom?String(m.count):'auto';
-    amount.disabled=m.max===1;
+    amount.disabled=max<=1;
     $('divisionLess').disabled=m.count===1;
-    $('divisionMore').disabled=m.count===m.max;
+    $('divisionMore').disabled=m.count>=max;
     $('divisionAuto').disabled=!m.custom;
-    set('divisionStatus',m.max===1?'這塊陸地只有一格，保留為一區。':
+    set('divisionStatus',!max?'新增島嶼使用自動分區，可到「地圖調整」重算。':max===1?'這塊陸地只有一格，保留為一區。':
       (m.custom?'自動建議 '+m.auto+' 區。':'')+(sculpt?'調整區數會重新生成這塊陸地，其他陸塊保持不變。':'分區隨設定儲存，遊戲地格不變。'));
     const rows=$('zoneList');
     rows.replaceChildren();
@@ -130,6 +131,7 @@ MapLab.divisionUI=({setView,locate,clearFocus,notify,job,onResize,onSelect})=>{
     }
     const apply=()=>{
       if(source!==plan||k!==selected)return;
+      plan.setSource?.(k,count);
       plan.set(k,count);
       active=0;update();setView('divisions');
     };

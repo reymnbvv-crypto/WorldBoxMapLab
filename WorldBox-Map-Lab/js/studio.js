@@ -38,10 +38,14 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
   MapLab.batch({current:()=>result,dirty:()=>dirty,accept,job,notify,dice});
   const images=MapLab.imageUI({job,accept,notify,size:()=>result.c.terrain?result.c:
     {width:+fields.width.value,height:+fields.height.value}});
+  $('returnImport').onclick=()=>images.reopen(result.c.imageImport);
   const divisions=MapLab.divisionUI({setView,locate,clearFocus,notify,job,
     onSelect:()=>contours.selected(),onResize:(m,n)=>contours.resize(m,n)});
   const contours=MapLab.contourUI({current:()=>result,divisions,environment,accept,job,notify,setView,locate,
     dice,redraw,setDirty:value=>{dirty=value;}});
+  const work=MapLab.workshopUI({current:()=>result,selected:()=>v,accept,job,notify,setView,locate,redraw,dice,
+    dirty:()=>dirty,modal,cancelTools:()=>{environment.cancel();adjustments.cancel();}});
+  $('contourTabs').addEventListener('click',e=>{if(e.target.closest('[data-contour-tab]'))work.close();},true);
   function read(){
     const c={version:core.version};
     for(const [key,f] of Object.entries(fields))c[key]=f.type==='checkbox'?f.checked:typeof generate.defaults[key]==='number'?Number(f.value):f.value;
@@ -52,6 +56,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
     else for(const k of Object.keys(MapLab.insular.defaults))delete c[k];
     const input=env?{...c,version:style?$('terrainVersion').value:MapLab.biomes.version,environment:env,...(style?{style}:{})}:c;
     const old=result?.c;
+    if(old?.workshop&&['seed','width','height','version'].every(k=>input[k]===old[k]))input.workshop=old.workshop;
     if(old?.adjust&&['seed','width','height','version'].every(k=>input[k]===old[k])){
       const crossing=['count','distribution','focus','bridge','bay','lock','depth','coastSeed','detail','shape','arms','land','boundary'];
       const keep=crossing.every(k=>input[k]===old[k])&&JSON.stringify(old.style)===JSON.stringify(input.style);
@@ -107,7 +112,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
     update();
   }
   function setTab(key){
-    environment.cancel();adjustments.cancel();
+    work.close();environment.cancel();adjustments.cancel();
     tab=key;
     for(const btn of document.querySelectorAll('[data-tab]')){
       const active=key===btn.dataset.tab;
@@ -125,6 +130,8 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
   }
   function canvas(){
     const key=$('view').value,legend=$('legend');
+    const inspector=work.view(key);
+    if(inspector)return inspector;
     if(result.c.elevation)for(const b of document.querySelectorAll('[data-height-view]'))
       b.setAttribute('aria-pressed',b.dataset.heightView===key);
     if(result.divisions){
@@ -253,17 +260,20 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
     $('title').textContent=c.seed;$('title').title=c.seed+' · '+(c.heightPlan?.limits?'高度約束生成':c.elevation?'忠實高度還原':c.contour?'依輪廓生成':generate.names[v.id]);
     $('badge').textContent=v.data.w+' × '+v.data.h;
     $('mapHint').textContent='陸地 '+pct(v.ratio)+'　·　主要大陸 '+v.t.counts[1]+' 塊　·　'+count(v.data.tiles.length)+' 格';
-    if(c.terrain)return showSource();
+    if(c.terrain){showSource();work.sync();return;}
     environment.stats(v);geography.stats(result);
     if($('showCores'))$('showCores').onclick=()=>setView('skeleton');
-    traffic();update();
+    traffic();update();work.sync();
   }
   function accept(r,sel,state){
     const source=!!r.c.terrain,change=source!==!!result?.c.terrain;
     const reset=change||!result||result.b.w!==r.b.w||result.b.h!==r.b.h||!state&&result.c.seed!==r.c.seed;
+    const replace=state?.replace||change||!result||reset||result.c.version!==r.c.version||(!state&&source);
     adjustments.reset();
     environment.cancel();
+    work.load(r,state,replace);
     result=r;v=sel||r.pick;
+    $('returnImport').hidden=!r.c.imageImport;
     divisions.load(r.divisions,state?.focus,!!v.survey);
     $('heightViews').hidden=$('heightViews').disabled=!r.c.elevation;
     // External surfaces never rebuild from the random-world form.
@@ -298,13 +308,13 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
     const fresh=!dirty;
     for(const f of forms)if(!f.checkValidity()){setTab(f.id);f.reportValidity();return;}
     const input=read();
-    if(fresh){input.seed='島嶼 '+dice();delete input.adjust;}
+    if(fresh){input.seed='島嶼 '+dice();delete input.adjust;delete input.workshop;}
     const run=()=>job('正在計算地勢、水系、群系與路線…',()=>{
       const next=generate.run(input,result);
       accept(next,next.list.find(m=>m.id===v.id&&m.q===v.q));
     });
-    if(result.c.adjust?.islands.length&&!input.adjust){
-      modal('更換世界','<p>更換世界種子、尺寸或演算法會清除手動新增的島嶼。若想保留目前的世界，請先儲存設定。</p><button class="wide primary" id="confirmWorld">清除並生成</button>');
+    if(result.c.adjust?.islands.length&&!input.adjust||result.c.workshop&&!input.workshop){
+      modal('更換世界','<p>更換世界種子、尺寸或演算法會清除手動新增的島嶼與調整。若想保留目前的世界，請先儲存設定。</p><button class="wide primary" id="confirmWorld">清除並生成</button>');
       $('confirmWorld').onclick=run;
     }else run();
   };
@@ -325,9 +335,9 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
     job('正在重建指定版本與方案…',async()=>{
       if(f.size>MapLab.terrain.fileLimit)throw Error('地形設定檔超出 24 MiB。');
       const json=JSON.parse(await f.text());
-      if(f.size>65536&&!json?.settings?.terrain)throw Error('一般設定檔超出 64 KiB。');
+      if(f.size>65536&&!json?.settings?.terrain&&!json?.settings?.workshop)throw Error('一般設定檔超出 64 KiB。');
       const r=generate.restore(json,result);
-      accept(r.result,r.selected);notify('已還原設定與選定方案');
+      accept(r.result,r.selected,{replace:true});notify('已還原設定與選定方案');
     });
   };
   $('view').onchange=()=>setView($('view').value);
@@ -336,6 +346,8 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
   $('distribution').onclick=()=>$('all').click();
   function detail(i){
     const key=$('view').value;
+    const detail=work.detail(i);
+    if(detail)return detail;
     if(result.divisions&&divisions.analysing(key))return divisions.detail(i);
     if(key==='changes')return contours.detail(i);
     if(v.terrain?.alt&&(['terrain','relief'].includes(key)||$('heightViews').contains($('view').selectedOptions[0]))){
@@ -379,7 +391,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
   }
   return {init:()=>accept(generate.run(generate.defaults)),images,canvas,detail,
     marker:divisions.marker,analysing:()=>divisions.analysing($('view').value),
-    place:pt=>divisions.place(pt)||adjustments.place(pt)||environment.place(pt),cancel:adjustments.cancel,
+    place:pt=>work.pick(pt)||divisions.place(pt)||adjustments.place(pt)||environment.place(pt),cancel:()=>work.cancel()||adjustments.cancel(),
     draw:(ctx,x,y,s)=>{
       divisions.overlay(ctx,x,y,s);
       if($('view').value==='routes'){
@@ -389,6 +401,6 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
       if($('view').value==='regions'&&v.analysis)view.network(ctx,v,x,y,s);
       if($('view').value==='skeleton')view.labels(ctx,result,x,y,s);
       environment.draw(ctx,x,y,s,v.data.h);
-      adjustments.draw(ctx,x,y,s);
+      adjustments.draw(ctx,x,y,s);work.draw(ctx,x,y,s);
     }};
 };

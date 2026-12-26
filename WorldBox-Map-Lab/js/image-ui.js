@@ -1,16 +1,24 @@
 'use strict';
 MapLab.imageUI=({job,accept,notify,size})=>{
-  const {image,core,terrain,generate}=MapLab;
+  const {image,imageRecipe,core,terrain,generate}=MapLab;
   const $=id=>document.getElementById(id);
   const dialog=$('imageDialog'),form=$('imageSettings'),canvas=$('imageCanvas'),stage=$('imageStage');
   const apply=$('applyImage'),mode=$('imageMode'),target=$('imageTarget'),fit=$('imageFit');
   const holes=$('imageHoles'),zoom=$('imageZoom'),color=$('imageColor');
   const previews=dialog.querySelectorAll('[data-preview]');
   const mask=document.createElement('canvas');
+  const request=document.createElement('p'),resume=document.createElement('div');
+  request.setAttribute('role','status');
+  $('imageStart').prepend(request);
+  resume.innerHTML='<div class="row"><h3>微調原圖</h3><button type="button" id="restoreImport" class="link">還原匯入設定</button></div>'+
+    '<p class="muted">關閉可取消。按「生成地圖」會建立新世界，取代目前的地形與後續調整。</p><div class="imageDivider"></div>';
+  form.prepend(resume);
   const num=id=>Number($(id).value);
   const fmt=n=>n.toLocaleString('en-US');
   const hex=rgb=>'#'+Array.from(rgb,v=>v.toString(16).padStart(2,'0')).join('');
   let file,pixels,engine,grid,params,preview,picking,drag,dx=0,dy=0,lastZoom=100,revision=0,timer;
+  // committed 只保留最近一次確認的壓縮圖片。未套用的草稿由對話框獨立管理。
+  let committed,pending;
   const heights=MapLab.heightUI.importer({source:()=>file,pixels:()=>pixels,setRegion,message,
     rescan:()=>{picking=null;preview='evidence';schedule();},
     pick:i=>{
@@ -46,11 +54,19 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     $('imageStart').hidden=false;
     dialog.classList.remove('editing','dragging');
   }
-  function open(){
+  function open(recipe){
     if(!dialog.open){
       clear();
+      pending=recipe;
+      request.hidden=resume.hidden=!pending;
+      request.textContent=pending?'已保留匯入設定。請重新選取 '+pending.source.w+' × '+pending.source.h+' 像素的原始圖片，以便重新取色或調整取景。':'';
       dialog.showModal();
     }
+  }
+  function reopen(recipe){
+    if(dialog.open||!recipe)return;
+    open(recipe);
+    if(imageRecipe.same(committed?.source,recipe.source))return load([committed.blob]);
   }
   function center(){
     dx=dy=0;zoom.value=lastZoom=100;
@@ -100,6 +116,37 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     picking=null;preview='overlay';
     schedule();
   }
+  // 記錄匯入時的輸入值，而非縮放後的視窗大小、推算的像素面積或生成後重校的高度。
+  const fieldsToSave=['width','height','fit','pad','mode','target','color','threshold','tolerance',
+    'denoise','gap','holes','area','islands'];
+  const formField=key=>$('image'+key[0].toUpperCase()+key.slice(1));
+  function recipe(){
+    const options={version:1,source:file.source,build:$('imageBuild').value,lock:$('imageLock').checked,
+      zoom:+zoom.value,dx,dy,preview,selection:file.selection,graySea:num('graySea'),
+      unknown:$('unknownChoice').value,drafts:heights.snapshot()};
+    for(const k of fieldsToSave){
+      const v=formField(k).value;
+      options[k]=['width','height','threshold','tolerance','denoise','gap','area'].includes(k)?+v:v;
+    }
+    return options;
+  }
+  function restore(){
+    if(!file||!pending)return;
+    const r=pending;
+    form.reset();
+    if(file.selection!==r.selection)setRegion(r.selection);
+    $('imageBuild').value=r.build;
+    buildMode(true,r.drafts);
+    for(const k of fieldsToSave)formField(k).value=r[k];
+    $('imageLock').checked=r.lock;
+    $('graySea').value=r.graySea;
+    $('unknownChoice').value=r.unknown;
+    zoom.value=lastZoom=r.zoom;
+    dx=r.dx;dy=r.dy;preview=r.preview;
+    form.scrollTop=0;drag=picking=null;
+    schedule();
+  }
+  $('restoreImport').onclick=restore;
   async function load(list){
     open();clear();
     const ticket=revision;
@@ -108,12 +155,20 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     try{
       const next=await image.decode(list[0]);
       if(ticket!==revision||!dialog.open){next.bitmap.close();return;}
+      if(pending&&!imageRecipe.same(pending.source,next.source)){
+        next.bitmap.close();
+        throw Error('這張圖片與原始檔不符。請重新選取原檔，或關閉後從「匯入圖片」開啟另一張。');
+      }
       file=next;
-      setRegion(null);
-      $('imageWork').hidden=$('imageFooter').hidden=$('changeImage').hidden=false;
+      setRegion(pending?.selection??null);
+      $('imageWork').hidden=$('imageFooter').hidden=false;
+      $('changeImage').hidden=!!pending;
       $('imageStart').hidden=true;
       dialog.classList.add('editing');
-      defaults();
+      if(pending){
+        committed={blob:file.blob,source:file.source};
+        restore();
+      }else defaults();
     }catch(e){if(ticket===revision){clear();message(e.message);}}
   }
 
@@ -307,22 +362,22 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     picking=picking===key?null:key;ready();draw();
   };
   new ResizeObserver(resize).observe(stage);
-  $('openImage').onclick=open;
+  $('openImage').onclick=()=>open();
   $('imageModeLink').onclick=()=>{
     mode.focus();
     // Embedded browsers may only allow focusing the native selector.
     try{mode.showPicker?.();}catch{}
   };
   $('closeImage').onclick=()=>dialog.close();
-  dialog.onclose=()=>{if(!dialog.open)clear();};
+  dialog.onclose=()=>{if(!dialog.open){pending=null;clear();}};
   $('changeImage').onclick=$('chooseImage').onclick=()=>$('imageFile').click();
   $('imageFile').onchange=e=>{
     const list=[...e.target.files];e.target.value='';
     if(list.length)load(list);
   };
-  function buildMode(clear=false){
+  function buildMode(clear=false,saved){
     const sculpt=$('imageBuild').value==='contour',gray=$('imageBuild').value==='gray';
-    heights.reset(clear);
+    heights.reset(clear,saved);
     $('imageLock').checked=!sculpt;
     if(heights.enabled()){
       $('imageBuildNote').textContent=(gray?'灰階明暗決定高度。':'可分別設定陸地與水域的離散色塊或連續漸層。')+
@@ -366,11 +421,14 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     if(!grid||picking)return;
     const {w,h,land,confidence}=grid,locked=$('imageLock').checked,sculpt=$('imageBuild').value==='contour';
     if(heights.blocked)return;
-    let elevation,limits;
-    if(heights.enabled()){
-      try{elevation=MapLab.elevation.pack(grid,heights.read());limits=heights.limits();}
-      catch(e){message(e.message);return;}
-    }
+    let elevation,limits,imageImport;
+    try{
+      imageImport=recipe();
+      if(heights.enabled()){
+        elevation=MapLab.elevation.pack(grid,heights.read());limits=heights.limits();
+      }
+    }catch(e){message(e.message);return;}
+    const original={blob:file.blob,source:file.source};
     dialog.close();
     job(limits?'正在高度限制內生成山勢與水系…':elevation?'正在還原地形高度與水系…':'正在依照圖片輪廓生成世界…',()=>{
       const surface=terrain.pack({w,h,land,confidence,...(locked&&!elevation?{locked:land}:{})});
@@ -378,14 +436,15 @@ MapLab.imageUI=({job,accept,notify,size})=>{
       let id=0;
       for(const bit of land)id=(Math.imul(id,31)+bit)>>>0;
       const seed='圖片世界 '+id.toString(36).toUpperCase();
-      const base={...generate.defaults,seed,width:w/64,height:h/64,terrain:surface,divisions:[]};
+      const base={...generate.defaults,seed,width:w/64,height:h/64,terrain:surface,divisions:[],imageImport};
       if(elevation)Object.assign(base,{elevation,hydrology:{water:!locked,lakes:40}});
       const result=generate.run(elevation?MapLab.heightPlan.configure(base,limits):sculpt?MapLab.contour.start(base):base);
       accept(result);
+      committed=original;
       if(limits)notify(result.pick.terrain.alt.movable.some(Boolean)?
         '已依高度約束生成，可在「重算」重抽所選陸塊的山勢':'沒有可重抽高度的陸格，請到「高度」查看誤差與起伏強度');
       else notify(elevation?'已還原高度，可在「重算」重抽河湖與生態':sculpt?'已依輪廓生成，可調整山川、環境或選取陸塊重算':'已建立圖片世界，可在「大陸分區」查看輪廓與分區');
     });
   };
-  return {drop:load};
+  return {drop:load,reopen};
 };

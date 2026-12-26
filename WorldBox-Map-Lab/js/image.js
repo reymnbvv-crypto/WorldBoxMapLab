@@ -116,10 +116,12 @@
   async function decode(file){
     if(!file||!file.size)throw Error(invalid);
     if(file.size>24*1024*1024)throw Error('圖片超出 24 MiB，請先壓縮或縮小。');
-    const type=dimensions(await file.arrayBuffer());
+    const bytes=await file.arrayBuffer(),type=dimensions(bytes);
+    // 複製壓縮內容，讓這次工作階段可返回匯入，不保留原始檔名或路徑。
+    const blob=new Blob([bytes],{type});
     let bitmap;
     try{
-      bitmap=await createImageBitmap(file.slice(0,file.size,type),{imageOrientation:'from-image'});
+      bitmap=await createImageBitmap(blob,{imageOrientation:'from-image'});
     }catch{throw Error(invalid);}
     const {width,height}=bitmap;
     const canvas=document.createElement('canvas');
@@ -129,7 +131,7 @@
       const ctx=canvas.getContext('2d',{willReadFrequently:true});
       ctx.drawImage(bitmap,0,0);
       const pixels=ctx.getImageData(0,0,width,height);
-      return {pixels,bitmap};
+      return {pixels,bitmap,blob,source:{w:width,h:height,size:blob.size,crc:MapLab.archive.crc32(new Uint8Array(bytes))}};
     }catch(e){bitmap.close();throw e;}
     finally{canvas.width=0;}
   }

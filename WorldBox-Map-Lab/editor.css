@@ -1,0 +1,29 @@
+#workBar{display:flex;align-items:center;border-bottom:1px solid var(--line);padding:0 12px;background:#162932;gap:4px}
+#openWorkshop{flex:1;min-width:0;justify-content:flex-start;gap:8px;padding:10px 4px;color:var(--accent);font-size:14px}
+#openWorkshop svg{width:16px;height:16px}
+#openWorkshop svg:last-child{margin-left:auto}
+#openWorkshop[aria-expanded=true] svg:last-child{transform:rotate(90deg)}
+#openWorkshop small{font-size:12px;color:#b1c9d3;background:none;letter-spacing:0;border:0;white-space:normal;padding:0}
+#returnImport{flex:none;padding:5px 2px;font-size:13px}
+#studio.editingMap #scrollArea>:not(#workshop),#studio.editingMap #contourTools,#studio.editingMap #submitMap{display:none}
+#workshop .workTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px}
+#workshop .workTabs button{padding:8px 0;font-size:14px}
+#workshop #workStatus{color:#ffda93;margin:8px 0}
+#workArea{margin:14px 0 12px}
+#workScope{max-width:100%}
+#workPoint[aria-pressed=true]{color:#ffcf79}
+#workshop .workGrid,#workParts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+#workParts button,#workshop .workGrid button,#workRestore .wide,#workshop .workPair button:not(.primary){
+ padding:10px 8px;font-size:13px;background:#1b2c3b;border:1px solid #334a5d;line-height:1.4}
+#workParts button{display:flex;align-items:flex-start;flex-direction:column;gap:4px;text-align:left;font-size:14px}
+#workParts button span{color:#b2c5d4;font-size:12px;font-weight:400}
+#workParts button:enabled:hover,#workshop .workGrid button:enabled:hover,#workRestore .wide:hover,#workshop .workPair button:enabled:not(.primary):hover{border-color:var(--accent);background:#1b3939}
+#workshop .workPair{margin-top:12px;gap:8px}
+#workshop .workPair button{flex:1}
+#workRestore h3{margin-top:18px}
+#workRestore .wide{margin-top:8px}
+#workLink,#workshop .workFoot{border-top:1px solid var(--line);margin-top:14px}
+#workshop .workFoot{padding-top:10px}
+#workshop #coastStats{color:var(--accent)}
+#workshop button:disabled{opacity:.48}
+@media(max-width:410px){#openWorkshop small{display:none}}

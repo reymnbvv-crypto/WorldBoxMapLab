@@ -30,6 +30,7 @@ MapLab.generate=(()=>{
         throw Error('高度圖的河湖設定不完整或超出範圍。');
     }else if(input.hydrology!==undefined||input.heightPlan!==undefined)throw Error('河湖或重算設定缺少高度來源。');
     return {version,...common,latitude,environment,terrain,
+      ...(input.imageImport!==undefined?{imageImport:MapLab.imageRecipe.validate(input.imageImport,width,height)}:{}),
       ...(hasElevation?{elevation:structuredClone(input.elevation),hydrology:{...input.hydrology}}:{}),
       ...(input.heightPlan!==undefined?{heightPlan:MapLab.heightPlan.validate(input)}:{}),
       ...(input.contour!==undefined?{contour:MapLab.contour.validate(input)}:{}),
@@ -50,7 +51,7 @@ MapLab.generate=(()=>{
     if(input.adjust!==undefined)result.adjust=MapLab.adjust.validate(result,input.adjust);
     return result;
   }
-  const stages=c=>c.terrain?{terrain:MapLab.terrain.version,rain:core.revisions.rain,latitude:1,...MapLab.biomes.revisions,
+  const stages=c=>c.workshop?{...stages({...c,workshop:undefined}),workshop:1}:c.terrain?{terrain:MapLab.terrain.version,rain:core.revisions.rain,latitude:1,...MapLab.biomes.revisions,
     ...(c.elevation!==undefined?{elevation:c.elevation?.config?.ramps?MapLab.elevation.rampVersion:MapLab.elevation.version,altitudeFlow:1}:{}),
     ...(c.elevation?.config?.landform!==undefined?{landform:MapLab.heightLandform.version}:{}),
     ...(c.heightPlan!==undefined?{heightPlan:MapLab.heightPlan.version}:{}),
@@ -195,7 +196,8 @@ MapLab.generate=(()=>{
     const name=worldName(c,c.contour?'contour':c.terrain?'terrain':id);
     // Automatic latitude uses the real source area, never the random layout slider.
     const climate=c.terrain?{...c,land:100*t.landTotal/land.length}:c;
-    const env=c.environment?MapLab.ecology.build(climate,b,v,codes,name,b.contour?.climate,b.contour?.distribution):{data:encodeTiles(w,h,types,name)};
+    const env=v.rebuilt|| (c.environment?MapLab.ecology.build(climate,b,v,codes,name,b.contour?.climate,b.contour?.distribution):{data:encodeTiles(w,h,types,name)});
+    if(v.rebuilt)delete v.rebuilt;
     const ratio=1-env.data.water/types.length;
     if(c.terrain)return {...v,t,ratio,...env,reasons:[],score:null};
     const [a,d]=points;
@@ -256,7 +258,15 @@ MapLab.generate=(()=>{
     return points;
   }
   function run(input,cache){
+    // 既有演算法先重建底圖。調整結果不可混入下次使用的地形與水文快取。
     const c=settings(input);
+    const raw=baseWorld(c,cache?.c.workshop?cache.base:cache);
+    if(input.workshop===undefined)return raw;
+    const result=MapLab.workshop.build(raw,input.workshop,{measure,scoreWorld,codes});
+    if(raw.b.w*raw.b.h<=262144)result.base=raw;
+    return result;
+  }
+  function baseWorld(c,cache){
     // An imported surface has no procedural layout, shared gate or variants.
     // Neither source may reuse another source's cached world.
     if(c.terrain)return external(c,cache);
@@ -288,6 +298,9 @@ MapLab.generate=(()=>{
     const rain=same&&cache.c.rainSeed===c.rainSeed?cache.rain:hydro.rainfall(c,b);
     const maps=[];
     for(const id of Object.keys(names))maps.push(candidate(c,b,shore,model,rain,id,maps[0]));
+    return scoreWorld({key,c,b,shore,model,rain},maps);
+  }
+  function scoreWorld({key,c,b,shore,model,rain},maps){
     const points=sharedPoints(c,b,maps);
     const list=maps.map(v=>measure(c,b,v,points,maps));
     const [natural,bridge,channel]=list;
@@ -335,7 +348,7 @@ MapLab.generate=(()=>{
     const c=result.c.terrain?structuredClone(result.c):result.c;
     // Pre-division settings round-trip unchanged until a user assigns a count.
     if(c.terrain){
-      const rules=result.divisions.overrides();
+      const rules=(result.sourcePlan||result.divisions).overrides();
       if((c.contour||c.elevation)&&JSON.stringify(c.divisions)!==JSON.stringify(rules))throw Error('請先套用分區並生成地形，再儲存設定。');
       if(rules.length||c.divisions!==undefined)c.divisions=rules;
     }
@@ -345,6 +358,7 @@ MapLab.generate=(()=>{
     if(!json?.settings||!json.stages||!Object.hasOwn(names,json.variant))throw Error('設定檔缺少方案或階段版本。');
     const expected=stages(json.settings),hasTerrain=json.settings.terrain!==undefined;
     if(hasTerrain!==Object.hasOwn(json.stages,'terrain')||
+      Object.hasOwn(expected,'workshop')!==Object.hasOwn(json.stages,'workshop')||
       ['elevation','altitudeFlow','landform','heightPlan'].some(k=>Object.hasOwn(expected,k)!==Object.hasOwn(json.stages,k))||
       Object.keys(MapLab.contour.revisions).some(k=>Object.hasOwn(expected,k)!==Object.hasOwn(json.stages,k))||
       Object.hasOwn(expected,'divisions')!==Object.hasOwn(json.stages,'divisions')||
@@ -354,5 +368,5 @@ MapLab.generate=(()=>{
     const result=run(json.settings,cache);
     return {result,selected:result.list.find(v=>v.id===json.variant)};
   }
-  return {names,codes,defaults,encodeTiles,run,snapshot,restore};
+  return {names,codes,defaults,encodeTiles,run,snapshot,restore,baseSettings:settings};
 })();

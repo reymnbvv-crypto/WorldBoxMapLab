@@ -1,0 +1,14 @@
+#islandStudio .row{gap:8px}
+#islandStudio .row label{min-width:0}
+#islandStudio .isButtons{margin-top:13px}
+#islandStudio .isButtons button{flex:1;padding-inline:5px;font-size:13px;min-height:36px}
+#islandStudio .isActions{flex-wrap:wrap;margin-top:7px}
+#islandStudio #isDelete{color:#ffac96}
+#islandStudio #isPosition{align-items:flex-end}
+#islandStudio #isPick{min-height:38px}
+#islandStudio #isTuning{margin-top:13px;font-size:13px;color:#c8d5e5;background:#101c28;border:1px solid #30445a;border-radius:8px;padding:9px 11px}
+#islandStudio #isTuning summary{color:var(--accent);cursor:pointer}
+#islandStudio #isStatus{color:var(--accent);margin:11px 0}
+#islandStudio #isStatus.invalid{color:#ffb589}
+#islandStudio #isArea{padding-inline:7px}
+#studioActions #saveConfig[inert],#studioActions #generatorExport[inert]{opacity:.48}

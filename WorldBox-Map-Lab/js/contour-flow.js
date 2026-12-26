@@ -11,15 +11,15 @@ MapLab.contourFlow=(()=>{
     const local=new Uint32Array(17),scale=Math.max(4,.024*s);
     // 同陸塊共用大尺度雨帶和谷地阻力。分區只調節局地降水，不阻擋水流。
     for(let k=1;k<sizes.length;k++){
-      const key=riverKey(c,seed,k);
+      const key=riverKey(c,seed,k),rainSeed=b.rainSeed||seed,cloud=riverKey(c,rainSeed,k);
       let known=0;
       for(let j=start[k];j<start[k+1];j++){
         const i=cells[j],zone=zones[i],x=i%w/scale,y=Math.floor(i/w)/scale;
         if(!(known&(1<<zone))){
-          local[zone]=sizes[k]<32?key:seed(k,'river',zone);
+          local[zone]=sizes[k]<32?cloud:rainSeed(k,'river',zone);
           known|=1<<zone;
         }
-        rain[i]=1+.49*noise(key,x*.13,y*.13)+.19*noise(key+1,x*.36,y*.36)+
+        rain[i]=1+.49*noise(cloud,x*.13,y*.13)+.19*noise(cloud+1,x*.36,y*.36)+
           .34*spread/100*noise(local[zone],x*.23,y*.23);
         const u=x+.61*noise(key+2,x*.55,y*.56),v=y+.61*noise(key+3,x*.55,y*.56);
         const edge=Math.min(i%w,w-1-i%w,Math.floor(i/w),h-1-Math.floor(i/w));
@@ -241,8 +241,10 @@ MapLab.contourFlow=(()=>{
     return {wet,suppressed,threshold,lakeDepth};
   }
 
-  function build(c,b,surface,locked){
+  function build(c,b,surface,locked,control){
     const {rain,resistance}=weather(c,b,surface);
+    // 單獨重抽河湖時可更換流向阻力，同時保留原本的降雨。
+    if(control)control(rain);
     const dry=protect(surface,locked);
     const flow=route(b,surface,rain,resistance,dry);
     const {down,filled,sequence,q}=flow;

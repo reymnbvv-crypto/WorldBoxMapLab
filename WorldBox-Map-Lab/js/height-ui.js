@@ -274,12 +274,28 @@ MapLab.heightUI=(()=>{
     let blocked=false,previous;
     const drafts=new Map();
     $('goToUnknown').onclick=()=>$('unknownChoice').focus();
-    function reset(clear){
-      if(clear)drafts.clear();
+    function capture(){
+      const config=editor.read(),limits=plan.read();
+      let match=null;
+      if(config.kind==='bands'){
+        const {metric,tolerance,tolerances}=legend.options();
+        match={metric,tolerance,tolerances};
+      }
+      return {config,mask:mask.value,depth:$('bandDepth').value,limits,draft:limits?null:plan.draft(),match};
+    }
+    function snapshot(){
+      const saved=Object.fromEntries(drafts);
+      if(enabled())saved[build.value]=capture();
+      return saved;
+    }
+    function reset(clear,saved){
+      if(clear){
+        drafts.clear();
+        if(saved)for(const [k,d] of Object.entries(saved))drafts.set(k,d);
+      }
       else if(previous){
         // 在同一張圖片切換生成方式時保留有效的圖例與標尺。
-        try{drafts.set(previous,{config:editor.read(),mask:mask.value,depth:$('bandDepth').value,
-          legend:previous==='bands'?legend.read():null,limits:plan.read(),draft:plan.draft()});}catch{}
+        try{drafts.set(previous,capture());}catch{}
       }
       previous=enabled()?build.value:null;
       const gray=build.value==='gray',bands=build.value==='bands';
@@ -294,7 +310,8 @@ MapLab.heightUI=(()=>{
       mask.value=draft?.mask||(gray?'threshold':'legend');
       if(enabled()){
         const config=draft?.config||initial(build.value);
-        if(bands)legend.populate(draft?.legend);
+        if(bands)legend.populate(draft&&{...config,...draft.match,depth:draft.depth,
+          rows:config.palette.map((r,i)=>({...r,tolerance:draft.match.tolerances[i]}))});
         else editor.populate(config,draft?.depth);
         plan.populate(config,draft?.limits,draft?.draft);
       }
@@ -361,7 +378,7 @@ MapLab.heightUI=(()=>{
       }
       return {blocked,unknown,known};
     }
-    return {reset,sync,syncPlan,enabled,options,report,restoreImage:legend.restoreImage,add:legend.add,read:editor.read,limits:plan.read,coast:editor.coast,
+    return {reset,snapshot,sync,syncPlan,enabled,options,report,restoreImage:legend.restoreImage,add:legend.add,read:editor.read,limits:plan.read,coast:editor.coast,
       get selected(){return legend.selected;},get blocked(){return blocked||enabled()&&plan.invalid();}};
   }
 

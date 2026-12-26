@@ -256,8 +256,10 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
   });
   function resize(m,count){
     if(dirty)return notify('請先套用設定或取消修改，再調整分區');
-    const c=current().c,rules=c.divisions.filter(row=>row.key!==m.key);
-    if(count!==null)rules.push({key:m.key,count});
+    const c=current().c,source=originalKey();
+    if(source===-1)return;
+    const rules=c.divisions.filter(row=>row.key!==source);
+    if(count!==null)rules.push({key:source,count});
     commit({...c,divisions:rules},'已更新'+title()+'的分區','divisions');
   }
 
@@ -268,7 +270,8 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
     ['plant','植被','保留地格與冰雪','plants'],
     ['all','重算全部圖層','保留輪廓與分區','terrain']
   ];
-  function key(){return local?mass()?.key:undefined;}
+  function originalKey(){return current().divisions.sourceKey?.(divisions.selected)??mass()?.key;}
+  function key(){return local?originalKey():undefined;}
   const available=()=>movable?.[local?divisions.selected:0]||0;
   const roller=()=>current().c.elevation?heightPlan:contour;
   const scope=()=>local?title():'全圖';
@@ -287,13 +290,13 @@ MapLab.contourUI=({current,divisions,environment,accept,job,notify,setView,locat
     const f=c.contour||c.heightPlan||contour.emptyRolls(),vary=!height||available()>0;
     for(const b of scopes)b.setAttribute('aria-pressed',local===(b.dataset.scope==='local'));
     const salts=local?f.local.find(row=>row.key===k):f.salts;
-    const none=!divisions.selected;
+    const none=!divisions.selected||k===-1;
     const note=local?'只重抽'+title()+'。可在大陸分區圖上點選其他陸塊。':
       '重算全圖會保留個別重算次數。「清除全部重算」會一併重設個別次數。';
     const guidance=!height?'':!c.heightPlan?.limits?'忠實高度固定山勢，仍能重抽降雨、氣候和植被。':
       vary?'目前範圍有 '+fmt(available())+' 格可調整高度。':
       '沒有可變高度。請在「高度」調整全圖誤差、起伏強度或換算上限。';
-    set('scopeNote',none?'全圖為水域，沒有可重算的陸地。':note+guidance);
+    set('scopeNote',k===-1?'新增島嶼請到「地圖調整」重算。':none?'全圖為水域，沒有可重算的陸地。':note+guidance);
     const buttons=$('contourRolls').children;
     for(const b of buttons)b.disabled=dirty||none;
     buttons[0].disabled||=!vary;
