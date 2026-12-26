@@ -9,7 +9,13 @@ MapLab.elevation=(()=>{
   const percent=n=>Number.isInteger(n)&&n>=0&&n<=100;
 
   function settings(c){
-    if(!exact(c,['kind','unit','low','high','reverse','palette','ceiling','mountain','plateau'])||
+    const fields=['kind','unit','low','high','reverse','palette','ceiling','mountain','plateau'];
+    // 只記錄已決定的距岸模式。舊版與明確採圖例的來源不帶此欄，重載時不再猜測。
+    if(c&&Object.hasOwn(c,'depth')){
+      if(c.kind!=='bands'||c.depth!=='coast')throw Error('分層設色的水深來源無效。');
+      fields.push('depth');
+    }
+    if(!exact(c,fields)||
       !['gray','bands'].includes(c.kind)||!['m','relative'].includes(c.unit)||typeof c.reverse!=='boolean')
       throw Error('高度來源、單位或方向設定無效。');
     if(!valid(c.low)||!valid(c.high)||c.kind==='gray'&&c.low>=c.high)
@@ -153,7 +159,9 @@ MapLab.elevation=(()=>{
         if(Number.isNaN(heights[i])){
           z[i]=fallback[i];heights[i]=z[i]/top*c.ceiling;
         }else z[i]=Math.round(clamp(heights[i]/c.ceiling)*top);
-      }else if(Number.isNaN(heights[i])){
+      }else if(c.depth==='coast'||Number.isNaN(heights[i])){
+        // 色票僅辨識海陸時，水深屬推估。只調整解碼後的可信度，保存的原始色票與信度不變。
+        quality[i]=0;
         offshore??=distance(land.map(t=>1-t),w,h);
         depth[i]=offshore[i]>s*.044?3000:offshore[i]>s*.016?1000:100;
         heights[i]=-depth[i]/depthScale;

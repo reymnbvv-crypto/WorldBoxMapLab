@@ -17,6 +17,20 @@ MapLab.altimetry=(()=>{
     ].map(([color,min,max],i)=>({color,type:i<3?'water':'land',min,max}));
   }
 
+  // 只看取景與縮放後的可靠水格。忽略邊緣混色、留白和零星誤匹配，
+  // 讓單色海洋不會因少數相鄰藍色像素而被當成分層水深。
+  function waterBands({land,values,quality}){
+    const counts=new Uint32Array(256);
+    let total=0;
+    for(let i=0;i<land.length;i++)if(!land[i]&&values[i]&&quality[i]>=40){
+      counts[values[i]]++;
+      total++;
+    }
+    let bands=0;
+    for(const count of counts)if(count&&count*100>=total)bands++;
+    return bands;
+  }
+
   // 各色版取高 5 位統計，將 JPEG 的近似顏色合併。色票取自實際像素，
   // 避免把平均後原圖沒有的顏色交給零容差辨識。分母排除透明背景。
   function suggest(pixels){
@@ -160,5 +174,5 @@ MapLab.altimetry=(()=>{
     if(missing)inferMask(result,width,missing);
     return result;
   }
-  return {read,standard,suggest};
+  return {read,standard,suggest,waterBands};
 })();

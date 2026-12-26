@@ -181,10 +181,11 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     const ctx=mask.getContext('2d'),pixels=ctx.createImageData(w,h);
     const a=pixels.data,showHeight=layer==='evidence'||layer==='quality';
     const colorAt=showHeight?MapLab.view.samples(params.options.altitude,grid,layer,heights.selected):null;
+    const coast=layer==='quality'&&heights.coast(),inferred=[20,49,80];
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){
       const i=(h-1-y)*w+x,j=4*(y*w+x);
       if(showHeight){
-        a.set(colorAt(i),j);
+        a.set(coast&&!land[i]&&!grid.unknown[i]?inferred:colorAt(i),j);
       }else if(layer==='confidence'){
         const t=grid.confidence[i]/100;
         a[j]=255-218*t;a[j+1]=165+19*t;a[j+2]=82+79*t;
@@ -207,7 +208,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     $('imageHint').classList.toggle('picking',!!picking);
     $('imageHint').textContent=picking?.band!==undefined?'點原圖替'+(picking.band<0?'新色票':'第 '+(picking.band+1)+' 列')+'取色，按原按鈕可取消。':
       picking?'請點原圖中的'+(picking==='sea'?'海洋':'陸地')+'取色，再按一次取色鍵可取消。':
-      layer==='quality'?'高度可信度由橙至綠，桃紅為未知，深藍為留白。':
+      layer==='quality'?'高度可信度由橙至綠，桃紅為未知，深藍為留白或推估水深。':
       layer==='evidence'?(heights.selected?'反白顯示第 '+heights.selected+' 層，點同一編號取消。':'原始灰階或匹配色票。桃紅為未知，深藍為留白。'):
       layer==='confidence'?'青綠代表高可信度，橘色表示邊界不明或經過修補。':
       layer==='source'?'拖曳調整位置，格紋代表透明或留白區域。':

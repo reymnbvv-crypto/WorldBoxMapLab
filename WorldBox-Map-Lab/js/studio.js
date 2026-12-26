@@ -224,9 +224,11 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
   function showSource(){
     const {layers}=result.c.terrain,{t,data}=v;
     const height=result.c.elevation?'忠實高度還原':result.c.contour?'依輪廓生成':layers.z?'指定高度':layers.minZ?'距岸坡度與高度區間':'距岸坡度';
+    const depth=result.c.elevation?.config.depth==='coast'?'依距岸推估':
+      result.c.elevation?'圖例／標尺或距岸':layers.depth?'指定水深':'距岸距離';
     $('terrainSummary').innerHTML=line('地圖尺寸',data.w+' × '+data.h+' 格')+
       line('來源陸地',count(t.landTotal)+' 格')+line('成圖陸地率',pct(v.ratio))+
-      line('高度來源',height)+line('水深來源',result.c.elevation?'圖例／標尺或距岸':layers.depth?'指定水深':'距岸距離')+
+      line('高度來源',height)+line('水深來源',depth)+
       line('最大可達陸地',pct(t.reach))+line('通外海水域',pct(t.open))+
       line('植被',count(data.plantCount)+' 株')+line('凍結',count(data.ice.size)+' 格');
     $('variants').hidden=true;
@@ -341,7 +343,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
       const value=values[i],band=c.palette[value-1],q=quality[i];
       const number=n=>Number(n.toFixed(c.unit==='m'?1:5));
       const scale=c.unit==='m'?' m':'（相對）';
-      const source=!q?'推估':band?'色帶 '+value+' · '+band.min+'～'+band.max:'灰碼 '+value;
+      const source=!q?(v.land[i]?'推估':'依距岸推估'):band?'色帶 '+value+' · '+band.min+'～'+band.max:'灰碼 '+value;
       const amount=(v.land[i]?'海拔 ':'水深 ')+number(v.land[i]?heights[i]:-heights[i])+scale;
       const extra=key==='gradient'&&v.land[i]?' · 坡度指標 '+slope[i]:key==='quality'?' · 可信度 '+q+'%':'';
       return source+' · '+amount+extra;

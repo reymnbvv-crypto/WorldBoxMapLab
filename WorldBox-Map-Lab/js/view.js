@@ -47,7 +47,9 @@ MapLab.view=(()=>{
     const dim=[30,40,52],missing=[245,78,157],water=[20,49,80];
     return i=>{
       const value=values[i];
-      if(!quality[i])return land[i]||unknown?.[i]?missing:water;
+      // 距岸推估的水深沒有測值，原圖仍可能有可顯示的水色。
+      const sourceWater=mode==='evidence'&&config.depth==='coast'&&!land[i]&&value;
+      if(!quality[i]&&!sourceWater)return land[i]||unknown?.[i]?missing:water;
       if(mode==='quality')return confidence[quality[i]];
       if(selected&&value!==selected)return dim;
       return config.kind==='gray'?gray[value]:colors[value-1];

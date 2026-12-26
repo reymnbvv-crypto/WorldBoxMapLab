@@ -15,7 +15,13 @@ MapLab.heightUI=(()=>{
   }
   function calibration(root,prefix,editing){
     const field=k=>$(prefix+k);
-    root.innerHTML='<div class="heightPair"><label>高度單位<select id="'+prefix+'Unit">'+
+    const depthId=editing?'tuneDepth':'bandDepth';
+    root.innerHTML='<div id="'+depthId+'Field"><label>水深來源<select id="'+depthId+'" aria-describedby="'+depthId+'Note">'+
+      (editing?'':'<option value="auto">自動判斷</option>')+
+      '<option value="coast">單色海洋 · 依距岸生成</option>'+
+      '<option value="legend">分層水深 · 依圖例還原</option></select></label>'+
+      '<p class="muted" id="'+depthId+'Note"></p></div>'+
+      '<div class="heightPair"><label>高度單位<select id="'+prefix+'Unit">'+
       '<option value="m">公尺</option><option value="relative">相對高度</option></select></label>'+
       number(prefix+'Ceiling','換算上限')+'</div>'+
       '<div id="'+prefix+'Gray"><label>灰階方向<select id="'+prefix+'Direction"><option value="bright">亮處較高</option>'+
@@ -25,8 +31,9 @@ MapLab.heightUI=(()=>{
       (editing?'<details id="bandEdit"><summary>重校色帶上下限</summary><div class="bandHead" aria-hidden="true"><span>色票</span><span>用途</span><span>下限</span><span>上限</span></div><div id="heightRanges"></div></details>'+
         slider('heightMountain','山地敏感度')+slider('heightPlateau','高原保留程度')+
         '<p class="muted">敏感度愈高愈容易成山。保留程度愈高，平坦高地愈適合通行。兩者都不會改動高程。</p>':'');
-    const table=$(editing?'heightRanges':'bandTable');
-    let kind;
+    const table=$(editing?'heightRanges':'bandTable'),depth=$(depthId);
+    let kind,waterBands=0;
+    const coast=()=>kind==='bands'&&(depth.value==='coast'||depth.value==='auto'&&waterBands<2);
     function note(){
       const m=field('Unit').value==='m';
       field('UnitNote').textContent=(m?'換算上限對應工坊最高地勢，原海拔會另行保留。':'無標尺時可用 0～1 表示相對高低。水深 1 對應 6,000 公尺。')+
@@ -57,13 +64,6 @@ MapLab.heightUI=(()=>{
         row.querySelector('.lo').value=min;row.querySelector('.hi').value=max;
         table.append(row);
       });
-      disableIgnored();
-    }
-    function disableIgnored(){
-      for(const row of table.children){
-        const ignore=(editing?row.dataset.type:row.querySelector('select').value)==='ignore';
-        row.querySelector('.lo').disabled=row.querySelector('.hi').disabled=ignore;
-      }
     }
     function palette(){
       return Array.from(table.children,row=>{
@@ -79,8 +79,11 @@ MapLab.heightUI=(()=>{
       for(const input of inputs)if(input.value)input.value=Number((input.valueAsNumber*factor).toPrecision(10));
       note();
     };
-    function populate(config){
+    function populate(config,choice){
       kind=config.kind;
+      $(depthId+'Field').hidden=kind!=='bands';
+      depth.value=editing?config.depth||'legend':choice||'auto';
+      waterBands=0;
       field('Gray').hidden=kind!=='gray';
       field('Low').value=config.low;field('High').value=config.high;
       field('Ceiling').value=config.ceiling;field('Unit').value=config.unit;
@@ -91,13 +94,28 @@ MapLab.heightUI=(()=>{
       }
       rows(config.palette);note();
     }
-    function checkBands(){
+    function syncBands(grid){
       const alert=field('Overlap');
       alert.hidden=true;
       if(kind!=='bands')return;
+      const auto=depth.value==='auto';
+      if(auto&&grid)waterBands=MapLab.altimetry.waterBands(grid);
+      const result=auto?'占可信水格至少 1% 的水色有 '+waterBands+' 種。':'';
+      const estimated=coast();
+      $(depthId+'Note').textContent=result+(estimated?
+        '水色只標示水域，工坊依距岸遠近推估水深。':
+        '依水域色票的上下限還原水深，缺值依距岸推估。');
       const bands=palette();
+      bands.forEach(({type,min,max},i)=>{
+        const row=table.children[i];
+        // 保留水深數值供切回圖例。若玩家正修正錯誤輸入，避免把欄位鎖住。
+        const valid=min>=0&&min<=max&&max<=65535;
+        const inactive=type==='ignore'||type==='water'&&estimated&&valid;
+        row.querySelector('.lo').disabled=row.querySelector('.hi').disabled=inactive;
+      });
       for(let i=0;i<bands.length;i++)for(let j=0;j<i;j++){
         const a=bands[i],b=bands[j];
+        if(a.type==='water'&&estimated)continue;
         if(a.type!=='ignore'&&a.type===b.type&&a.max>b.min&&a.min<b.max){
           alert.textContent='第 '+(j+1)+'、'+(i+1)+' 列範圍重疊。可修改上下限，或保留兩列各自的高度，兩者交界不做高低內插。';
           alert.hidden=false;
@@ -110,9 +128,9 @@ MapLab.heightUI=(()=>{
         low:field('Low').valueAsNumber,high:field('High').valueAsNumber,
         reverse:field('Direction').value==='dark',ceiling:field('Ceiling').valueAsNumber,
         palette:kind==='bands'?palette():[],mountain:editing?+$('heightMountain').value:50,
-        plateau:editing?+$('heightPlateau').value:70});
+        plateau:editing?+$('heightPlateau').value:70,...(coast()?{depth:'coast'}:{})});
     }
-    return {populate,read,rows,palette,disableIgnored,checkBands};
+    return {populate,read,rows,palette,syncBands,coast};
   }
 
   function importer({pixels,rescan,pick,highlight,message}){
@@ -126,7 +144,7 @@ MapLab.heightUI=(()=>{
       if(clear)drafts.clear();
       else if(previous){
         // 在同一張圖片切換生成方式時保留有效的圖例與標尺。
-        try{drafts.set(previous,{config:editor.read(),mask:mask.value});}catch{}
+        try{drafts.set(previous,{config:editor.read(),mask:mask.value,depth:$('bandDepth').value});}catch{}
       }
       previous=enabled()?build.value:null;
       const gray=build.value==='gray',bands=build.value==='bands';
@@ -139,7 +157,7 @@ MapLab.heightUI=(()=>{
       mask.options[0].hidden=!gray;mask.options[1].hidden=!bands;
       const draft=drafts.get(previous);
       mask.value=draft?.mask||(gray?'threshold':'legend');
-      if(enabled())editor.populate(draft?.config||initial(build.value));
+      if(enabled())editor.populate(draft?.config||initial(build.value),draft?.depth);
       for(const k of ['evidence','quality'])document.querySelector('[data-preview="'+k+'"]').hidden=!enabled();
     }
     function sync(){
@@ -148,7 +166,7 @@ MapLab.heightUI=(()=>{
       $('maskControls').hidden=$('imageModeTip').hidden=$('imageAdvice').hidden=!existing;
       if(!use)return;
       $('grayLimit').hidden=mask.value!=='threshold';
-      outputs($('heightImport'));editor.disableIgnored();editor.checkBands();
+      outputs($('heightImport'));editor.syncBands();
       const lo=$('altLow').valueAsNumber,hi=$('altHigh').valueAsNumber;
       const zero=Math.floor(-lo*255/(hi-lo)+1e-10);
       $('zeroSea').hidden=mask.value!=='threshold'||!(lo<0&&hi>0);
@@ -173,6 +191,7 @@ MapLab.heightUI=(()=>{
         reverse:config.reverse,tolerance:+$('bandTolerance').value,palette:config.palette};
     }
     function report(grid,total){
+      if(build.value==='bands'&&$('bandDepth').value==='auto')editor.syncBands(grid);
       let known=0,unknown=0,low=0;
       const counts=new Uint32Array(256);
       for(let i=0;i<grid.land.length;i++){
@@ -253,7 +272,7 @@ MapLab.heightUI=(()=>{
         box.append(button);
       }
     };
-    return {reset,sync,enabled,options,report,add,read:editor.read,get selected(){return selected;},get blocked(){return blocked;}};
+    return {reset,sync,enabled,options,report,add,read:editor.read,coast:editor.coast,get selected(){return selected;},get blocked(){return blocked;}};
   }
 
   function tuner({changed,reveal,dice}){
@@ -269,7 +288,7 @@ MapLab.heightUI=(()=>{
     function sync(){
       $('heightRivers').hidden=!$('heightWater').checked;
       $('heightRain').textContent='重抽降雨 · '+rainSeed;
-      outputs(panel);editor.checkBands();
+      outputs(panel);editor.syncBands();
     }
     function populate(r){
       const {c,pick:v}=r,config=c.elevation.config,{quality,heights}=v.terrain.alt;
