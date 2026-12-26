@@ -28,6 +28,10 @@ MapLab.imageRecipe=(()=>{
     const keys=['version','source','width','height','build','lock','fit','pad','zoom','dx','dy','preview',
       'mode','target','color','threshold','tolerance','denoise','gap','holes','area','islands',
       'selection','graySea','unknown','drafts'];
+    if(r&&Object.hasOwn(r,'ocean')){
+      keys.push('ocean');
+      MapLab.ocean.validate(r.ocean);
+    }
     if(!exact(r,keys)||r.version!==1||r.width!==width||r.height!==height||
        !exact(r.source,['w','h','size','crc'])||!int(r.source.w,1,8192)||!int(r.source.h,1,8192)||
        r.source.w*r.source.h>16777216||!int(r.source.size,1,24*1024*1024)||!int(r.source.crc,0,0xffffffff)||
@@ -36,7 +40,8 @@ MapLab.imageRecipe=(()=>{
     if(!heights&&!['faithful','contour'].includes(r.build)||typeof r.lock!=='boolean'||
        !['fit','crop','stretch'].includes(r.fit)||!['sea','extend'].includes(r.pad)||!int(r.zoom,25,400)||
        ![r.dx,r.dy].every(v=>Number.isFinite(v)&&Math.abs(v)<200000)||
-       !['source','overlay','land','confidence'].includes(r.preview)&&!(heights&&['evidence','quality'].includes(r.preview))||
+       !['source','overlay','land','confidence'].includes(r.preview)&&!(heights&&['evidence','quality'].includes(r.preview))&&
+         !(r.ocean&&r.preview==='ocean')||
        !['color','alpha','line'].includes(r.mode)||!['dark','light','land','sea'].includes(r.target)||
        typeof r.color!=='string'||!/^#[0-9a-f]{6}$/i.test(r.color)||!byte(r.threshold)||!byte(r.tolerance)||
        !int(r.denoise,0,3)||![0,1,2,3,6].includes(r.gap)||!['all','small','keep'].includes(r.holes)||

@@ -7,6 +7,15 @@ MapLab.imageUI=({job,accept,notify,size})=>{
   const holes=$('imageHoles'),zoom=$('imageZoom'),color=$('imageColor');
   const previews=dialog.querySelectorAll('[data-preview]');
   const mask=document.createElement('canvas');
+  const depthKey=$('imageDepthKey');
+  const seaColors=generate.codes.slice(0,3).map((code,i)=>{
+    const {label,color}=MapLab.palette.info(code);
+    const item=document.createElement('span'),swatch=document.createElement('i');
+    swatch.style.backgroundColor=color;
+    item.title=['超過 2,000 公尺','超過 200 至 2,000 公尺','0 至 200 公尺'][i];
+    item.append(swatch,label);depthKey.prepend(item);
+    return color.slice(1).match(/../g).map(x=>parseInt(x,16));
+  });
   const request=document.createElement('p'),resume=document.createElement('div');
   request.setAttribute('role','status');
   $('imageStart').prepend(request);
@@ -19,6 +28,17 @@ MapLab.imageUI=({job,accept,notify,size})=>{
   let file,pixels,engine,grid,params,preview,picking,drag,dx=0,dy=0,lastZoom=100,revision=0,timer;
   // committed 只保留最近一次確認的壓縮圖片。未套用的草稿由對話框獨立管理。
   let committed,pending;
+  let seaBasis,seaPreview,seaTimer;
+  const sea=MapLab.oceanUI($('importOcean'),'importSea',()=>{
+    clearTimeout(seaTimer);
+    seaPreview=null;
+    if(!file)return;
+    picking=null;preview='ocean';ready();
+    if(!grid||!sea.valid())return draw();
+    // 拖動滑桿只重算水深，不重新辨識原圖。
+    canvas.setAttribute('aria-busy','true');
+    seaTimer=setTimeout(draw,85);
+  });
   const heights=MapLab.heightUI.importer({source:()=>file,pixels:()=>pixels,setRegion,message,
     rescan:()=>{picking=null;preview='evidence';schedule();},
     pick:i=>{
@@ -36,10 +56,13 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     $('imageStatus').classList.toggle('warn',warn);
   }
   function ready(){
-    apply.disabled=!grid||!!picking||heights.blocked;
+    apply.disabled=!grid||!!picking||heights.blocked||!sea.valid();
   }
   function invalidate(){
     clearTimeout(timer);
+    clearTimeout(seaTimer);
+    seaBasis=seaPreview=null;
+    canvas.removeAttribute('aria-busy');
     revision++;
     grid=null;ready();message();
   }
@@ -103,6 +126,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
   function defaults(){
     if(file.selection)setRegion(null);
     form.reset();
+    sea.populate();$('importSeaAdvanced').open=false;
     buildMode(true);
     const {width,height}=size();
     $('imageWidth').value=width;
@@ -123,7 +147,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
   function recipe(){
     const options={version:1,source:file.source,build:$('imageBuild').value,lock:$('imageLock').checked,
       zoom:+zoom.value,dx,dy,preview,selection:file.selection,graySea:num('graySea'),
-      unknown:$('unknownChoice').value,drafts:heights.snapshot()};
+      unknown:$('unknownChoice').value,drafts:heights.snapshot(),ocean:sea.read()};
     for(const k of fieldsToSave){
       const v=formField(k).value;
       options[k]=['width','height','threshold','tolerance','denoise','gap','area'].includes(k)?+v:v;
@@ -134,6 +158,8 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     if(!file||!pending)return;
     const r=pending;
     form.reset();
+    // v0.15 的舊來源保留校準資料，沒有水深時沿用傳統距岸。
+    sea.populate(r.ocean||{...MapLab.ocean.defaults(),mode:'faithful'});
     if(file.selection!==r.selection)setRegion(r.selection);
     $('imageBuild').value=r.build;
     buildMode(true,r.drafts);
@@ -259,7 +285,39 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     if(s<=0)return;
     canvas.style.width=w*s+'px';canvas.style.height=h*s+'px';
   }
-  function paintMask(layer){
+  function worldSeed(land){
+    let id=0;
+    for(const bit of land)id=(Math.imul(id,31)+bit)>>>0;
+    return '圖片世界 '+id.toString(36).toUpperCase();
+  }
+  function previewDepth(){
+    if(seaPreview)return seaPreview;
+    const {land,w,h}=grid;
+    if(!seaBasis){
+      // 使用取樣後的原始地形與同一套高度校準。尚未生成的山勢不在匯入時重算。
+      let {surface}=terrain.resolve(terrain.pack({w,h,land}));
+      if(heights.enabled())surface=MapLab.elevation.reference(MapLab.elevation.pack(grid,heights.read()),surface);
+      const {depth,z,alt}=surface,quality=alt?.quality;
+      let water=0,known=0;
+      for(let i=0;i<land.length;i++)if(!land[i]){
+        water++;
+        if(quality?.[i])known++;
+      }
+      // 快取只留重抽水深用到的圖層，釋放校準時解碼的原始圖例和海拔。
+      seaBasis={water,known,c:{width:w/64,height:h/64,seed:worldSeed(land)},
+        v:{land,z,terrain:{depth,alt:quality&&{quality}}}};
+    }
+    const {water,known,c,v}=seaBasis,options=sea.read(),{mode}=options;
+    const depth=MapLab.waterMap.field(c,v,options);
+    const coverage=known?'原圖水深覆蓋 '+(100*known/water).toFixed(1)+'%。':'原圖未提供可用水深。';
+    const note=!water?'目前全圖為陸地，沒有可預覽的水域。':
+      mode==='legacy'?'依距岸格數推估全部水深。':
+      mode==='faithful'?coverage+(known<water?'其餘依傳統距岸推估。':'') :
+      mode==='auto'&&water===known?'水深全部取自原圖。可選「自然生成」重新塑造海底。':
+      (mode==='natural'?'':coverage)+'水深為預估值，生成山勢後可能改變。';
+    return seaPreview={depth,note};
+  }
+  function paintMask(layer,depth){
     const {w,h,land}=grid;
     mask.width=w;mask.height=h;
     const ctx=mask.getContext('2d'),pixels=ctx.createImageData(w,h);
@@ -268,7 +326,9 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     const coast=layer==='quality'&&heights.coast(),inferred=[20,49,80];
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){
       const i=(h-1-y)*w+x,j=4*(y*w+x);
-      if(showHeight){
+      if(depth&&!land[i]){
+        a.set(seaColors[MapLab.waterMap.type(depth[i])],j);
+      }else if(showHeight){
         a.set(coast&&!land[i]&&!grid.unknown[i]?inferred:colorAt(i),j);
       }else if(layer==='confidence'){
         const t=grid.confidence[i]/100;
@@ -283,9 +343,13 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     ctx.putImageData(pixels,0,0);
   }
   function draw(){
+    clearTimeout(seaTimer);
+    canvas.removeAttribute('aria-busy');
     if(!params)return;
     const {w,h,frame:f}=params;
-    const layer=picking||!grid?'source':preview;
+    const layer=picking||!grid||preview==='ocean'&&!sea.valid()?'source':preview;
+    const ocean=layer==='ocean'?previewDepth():null;
+    depthKey.hidden=!ocean;
     for(const btn of previews)btn.setAttribute('aria-pressed',btn.dataset.preview===layer);
     for(const key of ['Sea','Land'])$('pick'+key).setAttribute('aria-pressed',picking===key.toLowerCase());
     canvas.classList.toggle('picking',!!picking);
@@ -295,6 +359,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
       layer==='quality'?'高度信度由橙至綠，桃紅為未知，深藍為留白或推估水深。'+(grid.ambiguous?.some(Boolean)?'紫色為難分色。':''):
       layer==='evidence'?(heights.selected?'反白顯示最接近第 '+heights.selected+' 色的範圍，點同一編號取消。':'原始灰階或校準色階。桃紅為未知，深藍為留白。'+(grid.ambiguous?.some(Boolean)?'紫色為難分色。':'')):
       layer==='confidence'?'青綠代表高可信度，橘色表示邊界不明或經過修補。':
+      ocean?ocean.note:
       layer==='source'?'拖曳調整位置，格紋代表透明或留白區域。':
       '綠色為陸地，藍色為水域。可拖曳圖片調整位置。';
     resize();
@@ -304,7 +369,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     ctx.scale(scale,scale);
     if(layer==='source'||layer==='overlay')image.drawSource(ctx,file,f);
     if(layer!=='source'){
-      paintMask(layer);
+      paintMask(layer,ocean?.depth);
       ctx.imageSmoothingEnabled=false;
       if(layer==='overlay')ctx.globalAlpha=.68;
       ctx.drawImage(mask,0,0);
@@ -390,7 +455,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
   form.onsubmit=e=>e.preventDefault();
   form.oninput=e=>{
     // 高度約束只影響成圖，不需重新辨識原圖或中斷取色。
-    if(e.target.closest('#legendLibrary'))return;
+    if(e.target.closest('#legendLibrary,#importOcean'))return;
     if(e.target.closest('.heightPlan')){heights.syncPlan();ready();return;}
     if(e.target===$('imageBuild')){
       buildMode();preview=heights.enabled()?'evidence':'overlay';
@@ -418,7 +483,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
   $('imageCenter').onclick=()=>{center();schedule();};
   $('resetImage').onclick=defaults;
   apply.onclick=()=>{
-    if(!grid||picking)return;
+    if(!grid||picking||!sea.valid())return;
     const {w,h,land,confidence}=grid,locked=$('imageLock').checked,sculpt=$('imageBuild').value==='contour';
     if(heights.blocked)return;
     let elevation,limits,imageImport;
@@ -433,10 +498,8 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     job(limits?'正在高度限制內生成山勢與水系…':elevation?'正在還原地形高度與水系…':'正在依照圖片輪廓生成世界…',()=>{
       const surface=terrain.pack({w,h,land,confidence,...(locked&&!elevation?{locked:land}:{})});
       // Derive a reproducible world seed without storing the filename or metadata.
-      let id=0;
-      for(const bit of land)id=(Math.imul(id,31)+bit)>>>0;
-      const seed='圖片世界 '+id.toString(36).toUpperCase();
-      const base={...generate.defaults,seed,width:w/64,height:h/64,terrain:surface,divisions:[],imageImport};
+      const seed=worldSeed(land);
+      const base={...generate.defaults,seed,width:w/64,height:h/64,terrain:surface,divisions:[],imageImport,ocean:imageImport.ocean};
       if(elevation)Object.assign(base,{elevation,hydrology:{water:!locked,lakes:40}});
       const result=generate.run(elevation?MapLab.heightPlan.configure(base,limits):sculpt?MapLab.contour.start(base):base);
       accept(result);

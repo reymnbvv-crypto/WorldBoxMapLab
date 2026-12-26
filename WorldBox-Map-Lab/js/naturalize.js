@@ -171,5 +171,129 @@ MapLab.naturalize=(()=>{
     if(shelf)companions(options,blocked,result);
     return result;
   }
-  return {run};
+  // 4F。沿有空間的岸段抽樣，取一段海岸的平均法線，避免岬角跟著
+  // 每一格鋸齒轉向。各候選點使用自己的種子，局部鎖定不會洗掉其他岸段。
+  function headlands({w,h,land},d,free,r,key){
+    const field=d.slice(),step=Math.ceil(r*.42),cols=Math.ceil(w/step);
+    const sample=Math.max(2,Math.round(.22*r)),pool=[],chosen=[];
+    for(let y=sample;y<h-sample;y++)for(let x=sample;x<w-sample;x++){
+      const i=y*w+x;
+      if(!land[i]||d[i]!==.5||!free[i])continue;
+      const dx=d[i+sample]-d[i-sample],dy=d[i+w*sample]-d[i-w*sample];
+      const normal=Math.hypot(dx,dy)/sample;
+      if(normal<.65)continue;
+      const cell=Math.floor(y/step)*cols+Math.floor(x/step);
+      const rank=noise(key+1,x,y)+.32*normal+.58*clamp(free[i]/sample);
+      if(!pool[cell]||pool[cell].rank<rank)pool[cell]={x,y,dx,dy,i,rank};
+    }
+    // 斜向伸出彎曲半島，或反向切入海灣。根部、尖端與旁側各有不同曲率。
+    for(const site of pool.filter(Boolean).sort((a,b)=>b.rank-a.rank)){
+      const {x,y,dx,dy,i}=site,draw=random(key+Math.imul(i,0x9e3779b9));
+      const space=r*(.78+.48*draw());
+      if(chosen.some(p=>(x-p.x)**2+(y-p.y)**2<space*space))continue;
+      chosen.push(site);
+      const sign=draw()<.5?1:-1,angle=Math.atan2(-sign*dy,-sign*dx)+(draw()-.5)*1.42;
+      const co=Math.cos(angle),si=Math.sin(angle),bend=(draw()-.5)*.68;
+      const length=r*(.54+.68*draw()),width=length*(.26+.32*draw()),extent=Math.ceil(length*1.36);
+      const phase=draw()*Math.PI*2;
+      for(let Y=Math.max(0,y-extent);Y<=Math.min(h-1,y+extent);Y++){
+        for(let X=Math.max(0,x-extent);X<=Math.min(w-1,x+extent);X++){
+          const u=((X-x)*co+(Y-y)*si)/length;
+          if(u<-.84||u>1.24)continue;
+          const sway=length*bend*u*u+.12*width*Math.sin(7*u+phase);
+          const v=((Y-y)*co-(X-x)*si-sway)/(width*(1-.27*u+.16*Math.cos(8*u-phase)));
+          const a=(u-.2)/.8,b=1-a*a-v*v;
+          if(b<-.72)continue;
+          const j=Y*w+X;
+          field[j]=sign*Math.max(sign*field[j],length*b*.59);
+        }
+      }
+    }
+    return field;
+  }
+
+  function reshape(options){
+    const {w,h,land,protect,scope,seed:draw=0,strength=0}=options,n=w*h;
+    if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||land?.length!==n||
+      scope&&scope.length!==n||protect&&protect.length!==n)throw Error('海岸重塑的海陸、範圍或保護圖層尺寸不符。');
+    if(!Number.isFinite(strength)||strength<0||strength>100)throw Error('海岸重塑強度須在 0 至 100 之間。');
+    if(!strength||!land.includes(0)||!land.includes(1))return {land:new Uint8Array(land),added:0,removed:0};
+    const power=strength/100,r=clamp(Math.min(w,h)*.14,12,128),key=seed({seed:draw},'headlands');
+    const water=land.map(v=>1-v),blocked=locks(options,water);
+    const {labels,sizes}=groups(land,w,h),depth=new Float32Array(sizes.length);
+    const d=coastDistance(land,w,h),sea=coastDistance(water,w,h);
+    for(let i=0;i<n;i++){
+      d[i]=land[i]?d[i]-.5:.5-sea[i];
+      if(land[i]&&d[i]>depth[labels[i]])depth[labels[i]]=d[i];
+    }
+    // 岬角與狹灣的中軸。兩側很快便到達另一種地形時，保留軸線，
+    // 避免大幅位移把伸出的半島削到只剩一格寬。
+    for(let i=0;i<n;i++){
+      const gap=Math.abs(d[i]);
+      if(gap<1||gap>r*.265||blocked[i])continue;
+      const x=i%w,y=Math.floor(i/w),k=Math.ceil(gap*1.6),diag=Math.ceil(gap*1.12);
+      const opposed=step=>land[i-step]!==land[i]&&land[i+step]!==land[i];
+      if(x>=k&&x<w-k&&opposed(k)||y>=k&&y<h-k&&opposed(k*w)||
+        x>=diag&&x<w-diag&&y>=diag&&y<h-diag&&(opposed(diag*(w+1))||opposed(diag*(w-1))))blocked[i]=1;
+    }
+    const free=coastDistance(blocked.map(v=>1-v),w,h);
+    const field=headlands(options,d,free,r,key);
+    const state=new Uint8Array(n);
+    // 扭曲共同的岸段走向，疊加較短的支灣和岩岸。離保護區越近，位移越小。
+    for(let i=0;i<n;i++){
+      if(!free[i]||Math.abs(d[i])>r*1.5*power||land[i]&&d[i]>=.62*depth[labels[i]])continue;
+      const x=(i%w)/r,y=Math.floor(i/w)/r;
+      const u=x+.25*noise(key+2,x*1.3,y*1.3),v=y+.25*noise(key+3,x*1.3,y*1.3);
+      const offset=.36*noise(key+4,u,v)+.17*noise(key+5,u*2.4,v*2.4)+
+        .105*noise(key+6,u*5,v*5)+.06*noise(key+7,u*11,v*11)+.03*noise(key+8,x*22,y*22);
+      const delta=field[i]-d[i]+r*offset,room=free[i]*1.16;
+      const taper=land[i]?clamp((.62-d[i]/depth[labels[i]])/.27):1;
+      const score=d[i]+power*taper*room*Math.tanh(delta/room);
+      if(land[i]===+(score>0))continue;
+      state[i]=1;
+    }
+    const proposal=advance(w,land,d,state,power,labels.slice(),sizes,depth);
+    // 兩側的岸都想退縮，卻會切斷半島或封閉灣口時，以剩下的窄帶為軸保留
+    // 兩側緩衝並重算一次，避免沿格線留下單格長線。
+    const a=proposal.land;
+    let conflict=false;
+    for(let i=0;i<n;i++){
+      const thin=state[i]&&Math.abs(d[i])>1&&(
+        a[i-1]!==a[i]&&a[i+1]!==a[i]||a[i-w]!==a[i]&&a[i+w]!==a[i]);
+      if(thin)conflict=true;
+      state[i]=+!thin;
+    }
+    if(!conflict)return proposal;
+    const spacing=coastDistance(state,w,h);
+    for(let i=0;i<n;i++)state[i]=+(a[i]!==land[i]&&spacing[i]>Math.min(r*.22,Math.abs(d[i])*.72));
+    return advance(w,land,d,state,power,labels,sizes,depth);
+  }
+  function advance(w,land,d,state,power,labels,sizes,depth){
+    const n=land.length,pending=[],out={land:new Uint8Array(land),added:0,removed:0};
+    // 不能從即將退縮的岸格長出新地，避免灣岬互換時殘留一格寬的陸橋。
+    for(let i=0;i<n;i++)if(state[i]&&Math.abs(d[i])===.5){
+      for(const j of [i-1,i+1,i-w,i+w])if(!state[j]&&land[i]!==land[j]){
+        pending.push(i);state[i]=2;break;
+      }
+    }
+    // 從原岸向目標推進，只有鄰格已轉換才繼續。每格最多翻轉一次，保留各
+    // 陸塊的核心和通道。小島解鎖時仍按自身腹地尺度限制擴張，不隨大陸增大。
+    const a=out.land;
+    for(let p=0;p<pending.length;p++){
+      const i=pending[p];
+      state[i]=1;
+      if(!simple(a,i,w))continue;
+      if(a[i]){
+        labels[i]=0;a[i]=0;out.removed++;
+      }else{
+        const k=labels[i-1]||labels[i+1]||labels[i-w]||labels[i+w];
+        if(-d[i]>Math.min(depth[k],.32*Math.sqrt(sizes[k]))*power)continue;
+        labels[i]=k;a[i]=1;out.added++;
+      }
+      state[i]=0;
+      for(const j of [i-1,i+1,i-w,i+w])if(state[j]===1&&land[i]===land[j]){pending.push(j);state[j]=2;}
+    }
+    return out;
+  }
+  return {run,reshape};
 })();

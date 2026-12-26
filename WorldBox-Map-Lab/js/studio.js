@@ -143,7 +143,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
       if(v.survey){
         const {rivers,lakes,mountains}=v.survey.summary;
         $('divisionKey').textContent='山地與山峰 '+count(mountains)+' 格　'+
-          ((result.c.contour||result.c.hydrology).water?'河 '+count(rivers)+' 格　湖 '+count(lakes)+' 格':'河湖已關閉');
+          ((result.c.contour||result.c.hydrology).water||v.remodelStats?'河 '+count(rivers)+' 格　湖 '+count(lakes)+' 格':'河湖已關閉');
       }
     }
     legend.hidden=['relief','terrain'].includes(key);legend.innerHTML=view.legends[key];
@@ -230,8 +230,10 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
   }
   function showSource(){
     const {layers}=result.c.terrain,{t,data}=v;
-    const height=result.c.heightPlan?.limits?'高度約束生成':result.c.elevation?'忠實高度還原':result.c.contour?'依輪廓生成':layers.z?'指定高度':layers.minZ?'距岸坡度與高度區間':'距岸坡度';
-    const depth=result.c.elevation?.config.depth==='coast'?'依距岸推估':
+    const height=v.remodelStats?'進階重塑':result.c.heightPlan?.limits?'高度約束生成':result.c.elevation?'忠實高度還原':result.c.contour?'依輪廓生成':layers.z?'指定高度':layers.minZ?'距岸坡度與高度區間':'距岸坡度';
+    const ocean=result.c.workshop?.sea||result.c.ocean;
+    const depth=ocean?({auto:'自動判斷',natural:'自然生成',mixed:'混合生成',legacy:'傳統距岸',faithful:'忠實還原'})[ocean.mode]:
+      v.seaEdit?'局部自然生成':result.c.elevation?.config.depth==='coast'?'依距岸推估':
       result.c.elevation?'圖例／標尺或距岸':layers.depth?'指定水深':'距岸距離';
     $('terrainSummary').innerHTML=line('地圖尺寸',data.w+' × '+data.h+' 格')+
       line('來源陸地',count(t.landTotal)+' 格')+line('成圖陸地率',pct(v.ratio))+
@@ -257,7 +259,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
     if(!v.analysis&&$('view').value==='regions')$('view').value='routes';
     if(!v.climate&&$('ecoViews').contains($('view').selectedOptions[0]))$('view').value='relief';
     show(v.data,reset);
-    $('title').textContent=c.seed;$('title').title=c.seed+' · '+(c.heightPlan?.limits?'高度約束生成':c.elevation?'忠實高度還原':c.contour?'依輪廓生成':generate.names[v.id]);
+    $('title').textContent=c.seed;$('title').title=c.seed+' · '+(v.remodelStats?'進階重塑':c.heightPlan?.limits?'高度約束生成':c.elevation?'忠實高度還原':c.contour?'依輪廓生成':generate.names[v.id]);
     $('badge').textContent=v.data.w+' × '+v.data.h;
     $('mapHint').textContent='陸地 '+pct(v.ratio)+'　·　主要大陸 '+v.t.counts[1]+' 塊　·　'+count(v.data.tiles.length)+' 格';
     if(c.terrain){showSource();work.sync();return;}
@@ -346,6 +348,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
   $('distribution').onclick=()=>$('all').click();
   function detail(i){
     const key=$('view').value;
+    if(key==='ocean')return view.seaDetail(v,i);
     const detail=work.detail(i);
     if(detail)return detail;
     if(result.divisions&&divisions.analysing(key))return divisions.detail(i);
@@ -364,7 +367,7 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
         const d=number(heights[i]-reference[i]);
         return '偏差 '+(d>0?'+':'')+d+scale+' · 參考 '+number(reference[i])+' · 允許 '+number(lower[i])+'～'+number(upper[i]);
       }
-      const source=!q?(v.land[i]?'推估':'依距岸推估'):c.ramps?.[band?.type]?'漸層 · 鄰近第 '+value+' 色':
+      const source=!q?(v.land[i]?'推估':v.seaCounts?'海底推估':'依距岸推估'):c.ramps?.[band?.type]?'漸層 · 鄰近第 '+value+' 色':
         band?'色帶 '+value+' · '+band.min+'～'+band.max:'灰碼 '+value;
       const amount=(v.land[i]?'海拔 ':'水深 ')+number(v.land[i]?heights[i]:-heights[i])+scale;
       if(key==='mountains'){

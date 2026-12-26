@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="./legend.css">
 <link rel="stylesheet" href="./islands.css">
 <link rel="stylesheet" href="./editor.css">
+<link rel="stylesheet" href="./ocean.css">
 <link rel="icon" href="./island.svg">
 <script defer src="./js/archive.js"></script>
 <script defer src="./js/world.js"></script>
@@ -61,9 +62,12 @@
 <script defer src="./js/contour-survey.js"></script>
 <script defer src="./js/height-plan.js"></script>
 <script defer src="./js/height-relief.js"></script>
+<script defer src="./js/ocean.js"></script>
+<script defer src="./js/water-map.js"></script>
 <script defer src="./js/image-recipe.js"></script>
 <script defer src="./js/islands.js"></script>
 <script defer src="./js/naturalize.js"></script>
+<script defer src="./js/remodel.js"></script>
 <script defer src="./js/workshop.js"></script>
 <script defer src="./js/generate.js"></script>
 <script defer src="./js/view.js"></script>
@@ -82,11 +86,13 @@
 <script defer src="./js/legend-editor.js"></script>
 <script defer src="./js/height-distribution.js"></script>
 <script defer src="./js/height-ui.js"></script>
+<script defer src="./js/ocean-ui.js"></script>
 <script defer src="./js/image-ui.js"></script>
 <script defer src="./js/division-view.js"></script>
 <script defer src="./js/division-ui.js"></script>
 <script defer src="./js/contour-ui.js"></script>
 <script defer src="./js/islands-ui.js"></script>
+<script defer src="./js/remodel-ui.js"></script>
 <script defer src="./js/workshop-ui.js"></script>
 <script defer src="./js/studio.js"></script>
 <script defer src="./js/app.js"></script>
@@ -95,7 +101,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.15.0</small></div>
+  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.16.0</small></div>
   <div class="actions"><span class="offline"><i></i>本機離線</span>
     <button id="openImage"><i data-icon="image"></i>匯入圖片</button>
     <button id="openPrompts" class="plain" title="AI 地圖提示詞產生器">AI 提示詞</button>
@@ -112,6 +118,7 @@
       <div class="actions">
         <select id="view" aria-label="生成圖層" hidden>
           <option value="relief">地勢著色</option><option value="terrain" selected>遊戲地格</option>
+          <option value="ocean">海洋水深</option>
           <optgroup id="heightViews" label="高度圖" hidden disabled>
             <option value="evidence">原始灰階／色帶</option>
             <option value="elevation">海拔</option>
@@ -128,7 +135,8 @@
           <option value="skeleton">大陸骨架</option><option value="outline">半島與海灣</option>
           <option value="workOrigin" hidden disabled>初始地圖</option>
           <option value="workCompare" hidden disabled>與初始地圖比較</option>
-          <option value="workPreview" hidden disabled>自然化預覽</option>
+          <option value="workPreview" hidden disabled>套用前預覽</option>
+          <option value="workSeaView" hidden disabled>水深預覽</option>
           <option value="workDiff" hidden disabled>調整前後差異</option>
           <option value="shore">岸線細節</option><option value="land">河湖前海陸</option>
           <option value="height">連續高度</option><option value="flow">流量與河湖</option>
@@ -192,7 +200,7 @@
       <button data-contour-tab="contourSurvey">測點</button>
     </div>
     <div id="workBar">
-      <button id="openWorkshop" aria-expanded="false" aria-controls="workshop"><i data-icon="layers"></i><span>地圖調整</span><small>重算 · 島嶼 · 自然化</small><i data-icon="right"></i></button>
+      <button id="openWorkshop" aria-expanded="false" aria-controls="workshop"><i data-icon="layers"></i><span>地圖調整</span><small>島嶼 · 水深 · 重塑</small><i data-icon="right"></i></button>
       <button id="returnImport" class="link" hidden>返回匯入</button>
     </div>
     <div id="scrollArea">
@@ -201,6 +209,8 @@
           <button data-work-tab="workRolls">重算</button>
           <button data-work-tab="islandStudio">島嶼</button>
           <button data-work-tab="workCoast">自然化</button>
+          <button data-work-tab="workOcean">水深</button>
+          <button data-work-tab="workRemodel">重塑</button>
           <button data-work-tab="workRestore">原始圖</button>
         </div>
         <p class="muted" id="workStatus" role="status"></p>
@@ -221,11 +231,53 @@
             <label class="tick"><input type="checkbox" id="workKeep" checked>保留原有小島輪廓</label>
             <p class="muted">保護狹窄海峽、地峽、內湖、指定通道與手動島嶼。從底圖重算，同一範圍不會反覆侵蝕。</p>
             <div class="row workPair"><button id="tryCoast">預覽差異</button><button id="rollCoast">重抽預覽</button></div>
-            <div id="coastActions" hidden>
-              <p class="muted" id="coastStats"></p>
-              <div class="row workPair"><button id="previewTiles">看遊戲地格</button><button id="previewDelta">看差異</button></div>
-              <div class="row workPair"><button id="cancelCoast">取消</button><button id="commitCoast" class="primary">套用自然化</button></div>
+            <button id="toOcean" class="link wide">只調整淺海與深海 →</button>
+          </div>
+          <div id="workOcean" hidden>
+            <div class="row"><h2>海底地形</h2><button id="seeSea" class="link">查看水深圖</button></div>
+            <p id="currentSea" class="muted"></p>
+            <div id="seaControls"></div>
+            <div class="row workPair"><button id="tryOcean">預覽水深</button><button id="rollOcean">重抽預覽</button></div>
+            <p class="muted">只調整海格，保留陸地、海岸與河湖。可在「重塑」指定要保留的水域。</p>
+          </div>
+          <div id="workRemodel" hidden>
+            <div class="row"><h2>大陸重塑</h2><button class="link" id="resetShape">重設參數</button></div>
+            <label class="slider"><span>海岸保真度<output id="keepCoastOut"></output></span><input id="keepCoast" type="range" min="0" max="100" value="28"></label>
+            <label class="slider"><span>內陸高度保真度<output id="keepHeightOut"></output></span><input id="keepHeight" type="range" min="0" max="100" value="30"></label>
+            <p class="muted">100% 保留輪廓或高度。降低保真度可讓灣岬深入、山系重新分布。保留狹窄通道與手動島嶼。</p>
+            <div class="shapeFields">
+              <label>地形風格<select id="shapeStyle"><option value="inherit">沿用世界</option><option value="A">中原</option><option value="B">歐洲</option><option value="C">東亞</option><option value="D">地中海</option><option value="E">自然</option></select></label>
+              <label>河流與湖泊<select id="shapeWater"><option value="inherit">沿用設定</option><option value="on">依新地勢生成</option><option value="off">停止生成</option></select></label>
             </div>
+            <label class="tick"><input type="checkbox" id="shapeIslands" checked>保留原有小島輪廓</label>
+            <div id="shapeLimitsBox">
+              <label class="tick"><input type="checkbox" id="shapeLimits" checked>遵守原圖高度與誤差限制</label>
+              <p class="muted" id="shapeLimitNote"></p>
+            </div>
+            <details id="shapeSeeds">
+              <summary>海岸與內陸種子</summary>
+              <div class="shapeFields">
+                <label>海岸種子<input type="number" id="shapeCoastSeed" min="0" max="4294967295" step="1" required></label>
+                <label>內陸種子<input type="number" id="shapeLandSeed" min="0" max="4294967295" step="1" required></label>
+              </div>
+              <div class="row workPair"><button id="rollShapeCoast">重抽海岸</button><button id="rollShapeLand">重抽內陸</button></div>
+            </details>
+            <details id="shapeGuards">
+              <summary>保護區 <span id="guardCount"></span></summary>
+              <p class="muted">保留重塑和水深調整前的地格。可在地圖連續點選，青色圓圈可重疊，最多 32 處。</p>
+              <label class="slider"><span>新增半徑<output id="guardRadiusOut"></output></span><input id="guardRadius" type="range" min="1" max="96" value="18"></label>
+              <div class="row workPair"><button id="placeGuard" aria-pressed="false">點圖新增</button><button id="toggleGuards" aria-pressed="true">隱藏範圍</button></div>
+              <div id="guardList"></div>
+              <div class="row"><button class="link" id="clearGuards">清空草稿</button><button class="link" id="saveGuards">只套用保護區</button></div>
+            </details>
+            <p id="shapeHint" class="muted" role="status"></p>
+            <div class="row workPair"><button id="tryShape">預覽重塑</button><button id="rollShape">重抽預覽</button></div>
+            <button id="removeShape" class="link wide">取消此範圍的重塑</button>
+          </div>
+          <div id="coastActions" hidden>
+            <p class="muted" id="coastStats" role="status"></p>
+            <div class="row workPair"><button id="previewTiles">遊戲地格</button><button id="previewSea">水深圖</button><button id="previewDelta">看差異</button></div>
+            <div class="row workPair"><button id="cancelCoast">取消</button><button id="commitCoast" class="primary">套用自然化</button></div>
           </div>
           <div id="workRestore" hidden>
             <h2>初始地圖</h2>
@@ -236,10 +288,12 @@
             <div class="workGrid">
               <button id="restoreCoast">恢復原始海岸</button>
               <button id="restoreRelief">恢復原始高度</button>
+              <button id="restoreOcean">恢復原始水深</button>
+              <button id="restoreShape">移除進階重塑</button>
               <button id="removeIslands">清除手動島嶼</button>
               <button id="restoreWorld">恢復初始地圖</button>
             </div>
-            <p class="muted">恢復海岸會移除自然化和近岸伴島，保留手動島嶼。完整恢復會清除所有調整，含已鎖定的島嶼。可復原上一步。</p>
+            <p class="muted">恢復海岸會移除自然化、近岸伴島與海岸重塑。恢復水深會依目前海岸套用初始水深設定。完整恢復會清除所有調整，含已鎖定的島嶼。可復原上一步。</p>
           </div>
           <div id="workLink">
             <label>環境連動<select id="workLinked"><option value="local">局部更新</option><option value="full">完整連動</option></select></label>
@@ -545,6 +599,7 @@
           <button data-preview="source" aria-pressed="false">原圖</button>
           <button data-preview="overlay" aria-pressed="true">疊合</button>
           <button data-preview="land" aria-pressed="false">海陸</button>
+          <button data-preview="ocean" aria-pressed="false">海洋水深</button>
           <button data-preview="confidence" aria-pressed="false">可信度</button>
           <button data-preview="evidence" aria-pressed="false" hidden>色階</button>
           <button data-preview="quality" aria-pressed="false" hidden>高程信度</button>
@@ -559,6 +614,7 @@
         <span id="imageMetrics"></span>
       </div>
       <div class="imageGuide">
+        <div id="imageDepthKey" hidden></div>
         <p id="imageHint" class="muted"></p>
         <p id="imageModeTip">預覽不如預期？試試<button type="button" id="imageModeLink" aria-controls="imageMode">切換辨識模式</button>。<span>「線稿」可填滿封閉輪廓。</span></p>
       </div>
@@ -573,6 +629,7 @@
       </select>
       <p class="muted" id="imageBuildNote"></p>
       <label id="imageLockField"><input type="checkbox" id="imageLock" checked>保留全部陸格，不新增河湖</label>
+      <div id="importOcean"></div>
       <div id="heightImport" hidden>
         <label>海陸來源<select id="heightMask">
           <option value="threshold">灰階門檻</option><option value="legend">依圖例的陸地與水域</option>

@@ -1,0 +1,33 @@
+/* 圖片匯入與主畫面沿用同一組控制。 */
+.oceanControls{min-width:0;margin:12px 0;border:1px solid #385572;border-radius:9px;padding:10px 12px;background:#122536}
+.oceanControls .seaChoices,.oceanControls .seaSeed{display:grid;gap:9px;align-items:end;grid-template-columns:repeat(2,minmax(0,1fr))}
+:is(#scrollArea,#imageSettings) .oceanControls label{font-size:13px;min-width:0;margin:0}
+:is(#scrollArea,#imageSettings) .oceanControls .seaChoices label:first-child{color:#93dfef;font-weight:600}
+:is(#scrollArea,#imageSettings) .oceanControls select{font-size:13px;padding-inline:6px}
+.oceanControls details{margin-top:8px;border-top:1px solid #32485c}
+.oceanControls summary{cursor:pointer;font-size:13px;color:#93dfef;padding:8px 0 0}
+.oceanControls summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.oceanControls .seaSeed{grid-template-columns:minmax(0,1fr) auto;margin:10px 0}
+.oceanControls .seaSeed button{height:36px;font-size:13px;background:#203c54;border:1px solid #486783;color:#a7e8fc}
+.oceanControls .seaSeed button:hover{border-color:#94e2ee}
+.oceanControls input[aria-invalid=true]{outline:1px solid #ffcb86}
+.oceanControls .seaError{font-size:13px;margin:3px 0;color:#ffcb86}
+:is(#scrollArea,#imageSettings) .oceanControls .seaRange{display:grid;align-items:center;grid-template-columns:7.3em minmax(0,1fr) 3em;min-height:33px;gap:6px}
+.oceanControls .seaRange input{width:100%;min-width:0;cursor:pointer;accent-color:#8dd7f1}
+.oceanControls .seaRange output{color:#96dff6;font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+.oceanControls select:disabled{opacity:.55}
+#imagePreview .switch{flex-wrap:wrap}
+#imagePreview .switch button{white-space:nowrap}
+#imageDepthKey{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:12px;color:#d0dfea}
+#imageDepthKey span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+#imageDepthKey i{width:11px;height:11px;display:inline-block;border-radius:3px;box-shadow:inset 0 0 0 1px #ffffff22}
+#imageDepthKey:not([hidden])~#imageModeTip{display:none}
+@media(max-width:540px){
+  #imagePreview .imageBar:first-child{flex-wrap:nowrap;gap:5px}
+  #imagePreview .switch{flex:1;gap:1px}
+  #imagePreview .switch button{padding-inline:4px;flex:auto}
+  #imagePreview #imageCenter{font-size:0;gap:0;padding:3px;min-width:26px}
+  #imagePreview #imageCenter svg{display:block;width:17px}
+  #imageDepthKey{gap:6px;font-size:11px}
+  #imageDepthKey span{gap:3px}
+}

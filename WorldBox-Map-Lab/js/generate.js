@@ -30,6 +30,7 @@ MapLab.generate=(()=>{
         throw Error('高度圖的河湖設定不完整或超出範圍。');
     }else if(input.hydrology!==undefined||input.heightPlan!==undefined)throw Error('河湖或重算設定缺少高度來源。');
     return {version,...common,latitude,environment,terrain,
+      ...(input.ocean!==undefined?{ocean:MapLab.ocean.validate(input.ocean)}:{}),
       ...(input.imageImport!==undefined?{imageImport:MapLab.imageRecipe.validate(input.imageImport,width,height)}:{}),
       ...(hasElevation?{elevation:structuredClone(input.elevation),hydrology:{...input.hydrology}}:{}),
       ...(input.heightPlan!==undefined?{heightPlan:MapLab.heightPlan.validate(input)}:{}),
@@ -38,6 +39,7 @@ MapLab.generate=(()=>{
   }
   function settings(input){
     if(input.terrain!==undefined)return sourceSettings(input);
+    if(input.ocean!==undefined)throw Error('匯入水深設定缺少圖片來源。');
     if(input.elevation!==undefined||input.hydrology!==undefined||input.heightPlan!==undefined)throw Error('高度還原缺少原始海陸。');
     if(input.contour!==undefined)throw Error('輪廓生成需要原始地形。');
     if(input.divisions!==undefined)throw Error('陸塊分區只適用於外部地形。');
@@ -51,7 +53,9 @@ MapLab.generate=(()=>{
     if(input.adjust!==undefined)result.adjust=MapLab.adjust.validate(result,input.adjust);
     return result;
   }
-  const stages=c=>c.workshop?{...stages({...c,workshop:undefined}),workshop:1}:c.terrain?{terrain:MapLab.terrain.version,rain:core.revisions.rain,latitude:1,...MapLab.biomes.revisions,
+  const stages=c=>c.workshop?{...stages({...c,workshop:undefined}),workshop:c.workshop.version,
+    ...(c.workshop.sea||c.workshop.reshapes?.some?.(row=>row?.coast)?{ocean:1}:{})}:
+    c.terrain?{...(c.ocean?{ocean:1}:{}),terrain:MapLab.terrain.version,rain:core.revisions.rain,latitude:1,...MapLab.biomes.revisions,
     ...(c.elevation!==undefined?{elevation:c.elevation?.config?.ramps?MapLab.elevation.rampVersion:MapLab.elevation.version,altitudeFlow:1}:{}),
     ...(c.elevation?.config?.landform!==undefined?{landform:MapLab.heightLandform.version}:{}),
     ...(c.heightPlan!==undefined?{heightPlan:MapLab.heightPlan.version}:{}),
@@ -260,11 +264,13 @@ MapLab.generate=(()=>{
   function run(input,cache){
     // 既有演算法先重建底圖。調整結果不可混入下次使用的地形與水文快取。
     const c=settings(input);
-    const raw=baseWorld(c,cache?.c.workshop?cache.base:cache);
-    if(input.workshop===undefined)return raw;
+    const ready=input.workshop?.sea&&MapLab.waterMap.reuse(input,c,cache);
+    if(ready)return MapLab.waterMap.apply(ready,codes);
+    const raw=baseWorld(c,cache?.c.workshop?cache.base:cache?.beforeOcean||cache);
+    if(input.workshop===undefined)return c.ocean?MapLab.waterMap.apply(raw,codes):raw;
     const result=MapLab.workshop.build(raw,input.workshop,{measure,scoreWorld,codes});
     if(raw.b.w*raw.b.h<=262144)result.base=raw;
-    return result;
+    return MapLab.waterMap.apply(result,codes);
   }
   function baseWorld(c,cache){
     // An imported surface has no procedural layout, shared gate or variants.
@@ -359,7 +365,7 @@ MapLab.generate=(()=>{
     const expected=stages(json.settings),hasTerrain=json.settings.terrain!==undefined;
     if(hasTerrain!==Object.hasOwn(json.stages,'terrain')||
       Object.hasOwn(expected,'workshop')!==Object.hasOwn(json.stages,'workshop')||
-      ['elevation','altitudeFlow','landform','heightPlan'].some(k=>Object.hasOwn(expected,k)!==Object.hasOwn(json.stages,k))||
+      ['elevation','altitudeFlow','landform','heightPlan','ocean'].some(k=>Object.hasOwn(expected,k)!==Object.hasOwn(json.stages,k))||
       Object.keys(MapLab.contour.revisions).some(k=>Object.hasOwn(expected,k)!==Object.hasOwn(json.stages,k))||
       Object.hasOwn(expected,'divisions')!==Object.hasOwn(json.stages,'divisions')||
       (hasTerrain&&(json.variant!=='natural'||Object.keys(json.stages).length!==Object.keys(expected).length))||

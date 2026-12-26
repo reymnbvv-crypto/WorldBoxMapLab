@@ -1,7 +1,7 @@
 'use strict';
 MapLab.view=(()=>{
   const {clamp,coastDistance,noise}=MapLab.core;
-  const legends={relief:'地勢示意 · 匯出顏色請看遊戲地格',terrain:'以存檔的地格代表色顯示',
+  const legends={ocean:'<i>淺海</i> ≤ 200 m　近海 ≤ 2,000 m　深海 > 2,000 m',relief:'地勢示意 · 匯出顏色請看遊戲地格',terrain:'以存檔的地格代表色顯示',
     evidence:'原灰碼、色塊或漸層 · 桃紅為陸地缺值',quality:'橙色到青綠為低到高可信度 · 桃紅為缺值 · 深藍為推估水深',
     deviation:'與忠實還原比較 · 橙色較高，青色較低 · 灰色相同',
     heightDelta:'與上一步比較 · 橙色升高，青色降低 · 灰色相同',
@@ -32,6 +32,13 @@ MapLab.view=(()=>{
     return table;
   }
   const ground=ramp(landRamp),ocean=ramp(seaRamp);
+  const bathymetry=ramp([[0,[121,234,218]],[.2,[60,185,208]],[.201,[56,153,200]],
+    [.6,[43,110,172]],[.601,[32,83,146]],[1.2,[14,44,87]],[1.6,[10,24,52]]]);
+  function seaDetail(v,i){
+    if(v.land[i])return v.wet[i]?'內陸河湖':'陸地';
+    const label=['深海','近海','淺海'][v.types[i]],depth=v.terrain?.depth;
+    return label+(depth?' · '+depth[i].toLocaleString('en-US')+' 公尺':' · 僅記錄水深級別');
+  }
   const heat=ramp([[0,[106,142,217]],[.25,[111,205,219]],[.5,[230,224,153]],[.8,[239,152,80]],[1,[190,72,65]]]);
   const waterScale=ramp([[0,[201,130,74]],[.28,[240,203,141]],[.54,[125,194,153]],[.82,[55,160,183]],[1,[96,115,207]]]);
   const colors=MapLab.biomes.codes.map(pair=>pair.map(tile=>{
@@ -89,7 +96,12 @@ MapLab.view=(()=>{
     const mask={skeleton:b.skeleton,outline:b.outline,shore:result.shore,land}[mode];
     for(let y=h-1,k=0;y>=0;y--)for(let x=0;x<w;x++){
       const i=y*w+x;let color,shade=1;
-      if(difference){
+      if(mode==='ocean'){
+        const m=metres?.[i]??MapLab.waterMap.nominal[types[i]];
+        const value=m<=200?m:m<=2000?201+399*(m-200)/1800:601+(m-2000)/6;
+        color=land[i]?(wet[i]?[100,150,172]:[73,107,86]):bathymetry[Math.min(1600,Math.round(value))];
+        if(land[i]&&!wet[i])shade=1+z[i]/51000;
+      }else if(difference){
         const d=mode==='deviation'?(alt.heights[i]-alt.reference[i])/result.c.elevation.config.ceiling:
           delta[i]/MapLab.elevation.top;
         color=land[i]?(d>0?higher:lower)[Math.min(1000,Math.ceil(Math.abs(d)*1000/.12))]:[20,49,80];
@@ -233,5 +245,5 @@ MapLab.view=(()=>{
     });
     ctx.restore();
   }
-  return {render,overlay,labels,legends,network,samples};
+  return {render,overlay,labels,legends,network,samples,seaDetail};
 })();

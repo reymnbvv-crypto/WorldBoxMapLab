@@ -10,7 +10,7 @@ MapLab.workshopUI=({current,selected,accept,job,notify,setView,locate,redraw,dic
   const active=()=>!$('workshop').hidden;
   const linked=()=>$('workLinked').value==='full';
   let panel='workRolls',origin,history,last,trial,choosing=false,plan,previous,baseline;
-  const inspectors={workPreview:'自然化預覽',workDiff:'本次調整差異',workOrigin:'初始地圖',workCompare:'與初始地圖比較'};
+  const inspectors={workPreview:'套用前預覽',workSeaView:'水深預覽',workDiff:'本次調整差異',workOrigin:'初始地圖',workCompare:'與初始地圖比較'};
   function option(key,visible){
     const entry=$('view').querySelector('option[value="'+key+'"]');
     entry.disabled=entry.hidden=!visible;
@@ -22,9 +22,10 @@ MapLab.workshopUI=({current,selected,accept,job,notify,setView,locate,redraw,dic
   }
   function view(key){
     if(!Object.hasOwn(inspectors,key))return;
-    if(key==='workPreview'&&trial){
+    if((key==='workPreview'||key==='workSeaView')&&trial){
       $('legend').hidden=false;
-      $('legend').textContent='自然化預覽 · 尚未套用';
+      $('legend').textContent=trial.label+' · 尚未套用';
+      if(key==='workSeaView')return trial.water??=MapLab.view.render(trial.result,variant(trial.result),'ocean');
       return trial.image??=MapLab.palette.render(variant(trial.result).data);
     }
     const raw=key==='workOrigin',delta=key==='workDiff'?(trial?.diff||last):baseline?.diff;
@@ -37,7 +38,8 @@ MapLab.workshopUI=({current,selected,accept,job,notify,setView,locate,redraw,dic
   }
   function detail(i){
     const key=$('view').value;
-    if(key==='workPreview')return '自然化預覽 · 尚未套用';
+    if(key==='workPreview'&&trial)return trial.label+' · 尚未套用';
+    if(key==='workSeaView'&&trial)return MapLab.view.seaDetail(variant(trial.result),i);
     if(key==='workOrigin')return '初始地圖預覽';
     const m=key==='workDiff'?(trial?.diff||last):key==='workCompare'?baseline?.diff:null;
     if(m)return ['未變動','地格改變','植被或冰雪改變'][m.mask[i]];
@@ -58,19 +60,19 @@ MapLab.workshopUI=({current,selected,accept,job,notify,setView,locate,redraw,dic
   }
   function dropTrial(){
     if(!trial)return;
-    trial=null;$('coastActions').hidden=true;option('workPreview',false);
+    trial=null;$('coastActions').hidden=true;option('workPreview',false);option('workSeaView',false);
     setView('terrain');option('workDiff',!!last);
     $('generatorExport').inert=$('saveConfig').inert=false;
   }
   function cancel(){
-    if(islands.cancel())return true;
+    if(islands.cancel()||shape.cancel())return true;
     if(choosing){togglePoint(false);return true;}
     if(trial){dropTrial();return true;}
     return false;
   }
   function close(){
     if(!active())return;
-    islands.cancel();togglePoint(false);dropTrial();resetViewer();
+    islands.cancel();shape.cancel();togglePoint(false);dropTrial();resetViewer();
     $('studio').classList.remove('editingMap');
     $('workshop').hidden=true;
     $('openWorkshop').setAttribute('aria-expanded','false');
@@ -106,18 +108,29 @@ MapLab.workshopUI=({current,selected,accept,job,notify,setView,locate,redraw,dic
     if(previous!==v){
       if(previous&&previous.id!==v.id)last=null;
       previous=v;plan=null;
-      islands.cancel();togglePoint(false);dropTrial();resetViewer();
+      islands.cancel();shape.cancel();togglePoint(false);dropTrial();resetViewer();
       $('workLinked').value=data().linked?'full':'local';
       buildMenu();
-      islands.sync();status('');
+      islands.sync();shape.reset();
+      sea.populate(data().sea||r.c.ocean||MapLab.ocean.defaults());
+      status('');
     }
     for(const tab of tabs){
       const id=tab.dataset.workTab;
       tab.setAttribute('aria-pressed',panel===id);
       $(id).hidden=panel!==id;
     }
-    $('workArea').hidden=!['workCoast','workRolls'].includes(panel);
-    $('workLink').hidden=panel==='workRestore';
+    $('workArea').hidden=!['workCoast','workRolls','workRemodel'].includes(panel);
+    $('workLink').hidden=panel==='workRestore'||panel==='workOcean';
+    $('workLinked').value=(panel==='workRemodel'?data().chain:data().linked)?'full':'local';
+    $('restoreOcean').disabled=!data().sea;
+    $('restoreShape').disabled=!data().reshapes?.length;
+    if(panel==='workOcean'){
+      const counts=[0,0,0];
+      for(let i=0;i<v.land.length;i++)if(!v.land[i])counts[v.types[i]]++;
+      $('currentSea').textContent='目前　淺海 '+fmt(counts[2])+' · 近海 '+fmt(counts[1])+' · 深海 '+fmt(counts[0])+' 格';
+      seaReady();
+    }
     $('workOriginNote').textContent='以「'+origin.seed+'」建立的'+(r.c.terrain?'圖片地圖':'隨機世界')+
       '為基準。'+(r.c.imageImport?'按上方「返回匯入」可沿用原圖與匯入設定。':'');
     $('workUndo').disabled=!history;
@@ -128,7 +141,7 @@ MapLab.workshopUI=({current,selected,accept,job,notify,setView,locate,redraw,dic
     if(!$('workArea').hidden)updateScope();
   }
   for(const tab of tabs)tab.onclick=()=>{
-    islands.cancel();togglePoint(false);dropTrial();resetViewer();
+    islands.cancel();shape.cancel();togglePoint(false);dropTrial();resetViewer();
     panel=tab.dataset.workTab;
     status('');setView('terrain');sync();$('scrollArea').scrollTop=0;
   };
@@ -157,7 +170,7 @@ MapLab.workshopUI=({current,selected,accept,job,notify,setView,locate,redraw,dic
       anchors[k]=f.body[0];manual.set(k,f);
     }
     // 自然化之後首格可能改變，繼續以相同陸塊先前的錨點重抽。
-    for(const row of [...data().coasts,...data().rolls])if(row.at>=0&&land[row.at])anchors[plan.labels[row.at]]=row.at;
+    for(const row of [...data().coasts,...data().rolls,...data().reshapes||[]])if(row.at>=0&&land[row.at])anchors[plan.labels[row.at]]=row.at;
     plan={...plan,anchors,manual};
     return plan;
   }
@@ -188,7 +201,7 @@ MapLab.workshopUI=({current,selected,accept,job,notify,setView,locate,redraw,dic
   }
   function pick(pt){
     if(!active()||!pt)return false;
-    if(islands.place(pt))return true;
+    if(islands.place(pt)||shape.place(pt))return true;
     if(!choosing)return false;
     const p=landPlan(),k=p.labels[pt.y*current().b.w+pt.x];
     if(!k){notify('請點選要調整的陸地。');return true;}
@@ -199,7 +212,7 @@ MapLab.workshopUI=({current,selected,accept,job,notify,setView,locate,redraw,dic
     return true;
   }
   $('workPoint').onclick=()=>{
-    dropTrial();togglePoint(!choosing);setView('land');
+    dropTrial();shape.cancel();togglePoint(!choosing);setView('land');
     if(choosing){notify('請在地圖點選一塊陸地');$('stage').scrollIntoView({block:'nearest'});}
   };
   const actions=[
@@ -215,12 +228,26 @@ MapLab.workshopUI=({current,selected,accept,job,notify,setView,locate,redraw,dic
   }
   function capability(){
     const {c}=current(),t=target(),synthetic=t.group!==undefined||t.form;
-    const ridge=!!(synthetic||!c.terrain||c.contour||c.heightPlan?.limits?.strength&&selected().terrain.alt.movable.some((v,i)=>v&&(t.all||plan.labels[i]===t.k)));
-    return {ridge,water:(c.contour||c.hydrology)?.water??!c.terrain?.layers.locked,plant:!!c.environment.vegetation};
+    const reshapes=data().reshapes||[],global=reshapes.find(row=>row.at===-1);
+    const local=synthetic?null:reshapes.find(row=>row.at===t.at)||global;
+    const loose=a=>a?.interior&&!a.limits;
+    const ridge=!!(loose(local)||t.all&&reshapes.some(loose)||synthetic||!c.terrain||c.contour||c.heightPlan?.limits?.strength&&selected().terrain.alt.movable.some((v,i)=>v&&(t.all||plan.labels[i]===t.k)));
+    const base=(c.contour||c.hydrology)?.water??!c.terrain?.layers.locked;
+    const enabled=a=>a?.water==='on'||a?.water!=='off'&&base;
+    return {ridge,water:enabled(local)||t.all&&reshapes.some(enabled),plant:!!c.environment.vegetation};
   }
   function updateScope(){
     const t=target(),allow=capability(),p=landPlan(),onIsland=t.form||t.group!==undefined;
     const noCoast=!!onIsland||t.at>=0&&selected().sourceLand&&!selected().sourceLand[t.at];
+    if(panel==='workRemodel'){
+      const blocked=!!onIsland||t.at>=0&&selected().remodelLand&&!selected().remodelLand[t.at];
+      shape.sync(!!(blocked||!p.total));
+      $('workNote').textContent=blocked?'請選擇原有陸塊，手動島嶼請在「島嶼」編輯。':
+        !p.total?'全圖為水域，請先匯入或選取有陸地的世界。':
+        t.all?'全圖重塑會取代各陸塊的重塑設定，原始圖和手動島嶼會保留。':
+        '重塑所選陸塊，可在全圖重塑後繼續細調單一大陸。';
+      return;
+    }
     $('workNote').textContent=t.locked?'請先在「島嶼」解除鎖定。':
       panel==='workCoast'&&noCoast?'手動島嶼請到「島嶼」編輯輪廓，自動伴島請調整母島或全圖。':
       panel==='workCoast'&&t.all?'全圖預覽會取代各陸塊的自然化設定，套用前可取消。':
@@ -233,7 +260,7 @@ MapLab.workshopUI=({current,selected,accept,job,notify,setView,locate,redraw,dic
       button.disabled=!!(t.locked||!p.total||allow[key]===false||key==='river'&&!allow.water);
     }
     $('workRollNote').textContent=(!allow.ridge?'原圖高度固定，可在高度約束模式放寬誤差，或改選手動島嶼。':'')+
-      (!allow.water?'原圖河湖已關閉或鎖定。':'')+
+      (!allow.water?'此範圍的河湖已關閉或鎖定。':'')+
       (t.all?'全圖重算會略過鎖定的手動島嶼。':'');
     $('tryCoast').disabled=$('rollCoast').disabled=!!(noCoast||!p.total);
     const op=data().coasts.find(a=>a.at===t.at);
@@ -242,7 +269,8 @@ MapLab.workshopUI=({current,selected,accept,job,notify,setView,locate,redraw,dic
   }
   scope.onchange=()=>{togglePoint(false);dropTrial();updateScope();status('');};
   function draft(){
-    return {...data(),origin,linked:linked()};
+    const editingBase=['workRolls','workCoast','islandStudio'].includes(panel);
+    return {...data(),origin,linked:editingBase?linked():data().linked};
   }
   function withWork(changes,input=current().c){
     // 忠實還原的分區在分析圖上直接修改，尚未寫入底圖參數。
@@ -250,7 +278,11 @@ MapLab.workshopUI=({current,selected,accept,job,notify,setView,locate,redraw,dic
       const rules=(current().sourcePlan||current().divisions).overrides();
       if(rules.length||input.divisions)input={...input,divisions:rules};
     }
-    const work={...draft(),...changes};
+    const {reshapes=[],guards=[],sea=null,chain=false,...work}={...draft(),...changes};
+    if(reshapes.length||guards.length||sea){
+      return {...input,workshop:{...work,version:2,chain,reshapes,guards,sea}};
+    }
+    work.version=1;
     if(work.groups.length||work.rolls.length||work.coasts.length)return {...input,workshop:work};
     const {workshop,...base}=input;
     return base;
@@ -312,27 +344,68 @@ MapLab.workshopUI=({current,selected,accept,job,notify,setView,locate,redraw,dic
     if((strength||shelf)&&coasts.length>=12)return notify('已達 12 筆自然化設定，請先將其他範圍的強度和密度歸零。');
     if(strength||shelf)coasts.push({at:t.at,strength,shelf,keepIslands:$('workKeep').checked,
       seed:!randomize&&previous?previous.seed:dice(),shelfSeed:!randomize&&previous?previous.shelfSeed:dice()});
-    const input=withWork({coasts});
+    preview({coasts},'自然化');
+  }
+  function preview(changes,label){
+    const input=withWork(changes);
     togglePoint(false);dropTrial();
-    job('正在比對海陸與通道…',()=>{
+    job('正在預覽'+label+'…',()=>{
       const result=generate.run(input,current()),v=variant(result),diff=difference(selected().data,v.data);
-      const stats=v.coastStats;
-      trial={result,diff};
+      let text='';
+      if(label==='自然化'){
+        const stats=v.coastStats;
+        text=stats?'相對底圖，海岸新增 '+fmt(stats.added)+' 格、退縮 '+fmt(stats.removed)+' 格，伴島 '+stats.islets+' 座。':'已清除自然化。';
+      }else if(label==='水深'){
+        const [deep,near,shallow]=v.seaCounts;
+        text='淺海 '+fmt(shallow)+'、近海 '+fmt(near)+'、深海 '+fmt(deep)+' 格。';
+      }else if(v.remodelStats){
+        const s=v.remodelStats;
+        text='相對重塑前，新增陸地 '+fmt(s.added)+' 格、退縮 '+fmt(s.removed)+' 格，高度變動 '+
+          fmt(s.raised+s.lowered)+' 格，河湖改變 '+fmt(s.changedWater)+' 格。';
+      }
+      trial={result,diff,label};
       $('coastActions').hidden=false;
       $('generatorExport').inert=$('saveConfig').inert=true;
-      $('coastStats').textContent=(stats?'相對底圖，海岸新增 '+fmt(stats.added)+' 格、退縮 '+fmt(stats.removed)+
-        ' 格，伴島 '+stats.islets+' 座。':'已清除自然化。')+'與目前地圖相比，'+diff.message;
-      option('workPreview',true);option('workDiff',true);setView('workDiff');
+      $('coastStats').textContent=text+'與目前地圖相比，'+diff.message;
+      $('commitCoast').textContent='套用'+label;
+      for(const key of ['workPreview','workDiff','workSeaView'])option(key,true);
+      setView(label==='自然化'?'workDiff':label==='水深'?'workSeaView':'workPreview');
       $('coastActions').scrollIntoView({block:'nearest'});
       $('stage').scrollIntoView({block:'nearest'});
     });
   }
+  const shape=MapLab.remodelUI({current,data,target,dice,locate,notify,setView,redraw,dropTrial,
+    stopPoint:()=>togglePoint(false),preview:changes=>preview({...changes,chain:linked()},'重塑'),
+    apply:(changes,label)=>apply(withWork(changes),label)});
+  const sea=MapLab.oceanUI($('seaControls'),'workSea',reroll=>{
+    dropTrial();seaReady();
+    if(reroll)$('tryOcean').click();
+  });
+  function seaReady(){
+    $('tryOcean').disabled=!sea.valid()||!selected().land.includes(0);
+    const v=selected(),mode=$('workSeaMode').value,source=current().c.terrain?.layers.depth;
+    const known=mode==='auto'&&v.land.every((t,i)=>t||(v.terrain.alt?v.terrain.alt.quality[i]:source&&!v.sourceLand?.[i]));
+    $('rollOcean').disabled=$('tryOcean').disabled||known||['legacy','faithful'].includes(mode);
+    $('workSeaReroll').disabled=!!known;
+    if(known)$('workSeaNote').textContent='海格已有完整水深資料。選「自然生成」或「混合生成」即可重抽。';
+    if(!v.land.includes(0))$('workSeaNote').textContent='這張地圖沒有可重算的海格。';
+  }
+  $('toOcean').onclick=()=>document.querySelector('[data-work-tab=workOcean]').click();
+  $('seeSea').onclick=()=>{setView(trial?'workSeaView':'ocean');$('stage').scrollIntoView({block:'nearest'});};
+  $('tryOcean').onclick=()=>preview({sea:sea.read()},'水深');
+  $('rollOcean').onclick=()=>{
+    sea.populate({...sea.read(),seed:dice()});
+    $('tryOcean').click();
+  };
+  $('previewSea').onclick=()=>setView('workSeaView');
+  $('restoreOcean').onclick=()=>apply(withWork({sea:null}),'原始水深');
+  $('restoreShape').onclick=()=>apply(withWork({reshapes:[],chain:false}),'移除進階重塑');
   $('tryCoast').onclick=()=>testCoast(false);
   $('rollCoast').onclick=()=>testCoast(true);
   $('previewTiles').onclick=()=>setView('workPreview');
   $('previewDelta').onclick=()=>setView('workDiff');
   $('cancelCoast').onclick=dropTrial;
-  $('commitCoast').onclick=()=>{if(trial)finish(trial.result,'已套用自然化');};
+  $('commitCoast').onclick=()=>{if(trial)finish(trial.result,'已套用'+trial.label);};
   $('workUndo').onclick=()=>{
     if(!history)return;
     const before=history;
@@ -380,7 +453,8 @@ MapLab.workshopUI=({current,selected,accept,job,notify,setView,locate,redraw,dic
         if(key in origin)c[key]=origin[key];
       if(c.adjust)c.adjust={...c.adjust,shelfSeed:origin.adjust?.shelfSeed||0,bridgeLine:origin.adjust?.bridgeLine||0};
     }
-    apply(withWork({coasts:[]},c),'原始海岸');
+    const reshapes=(data().reshapes||[]).map(a=>({...a,coast:0})).filter(a=>a.interior||a.water!=='inherit');
+    apply(withWork({coasts:[],reshapes},c),'原始海岸');
   };
   $('restoreRelief').onclick=()=>{
     const c={...current().c},base=engine.initial(c,origin);
@@ -399,7 +473,8 @@ MapLab.workshopUI=({current,selected,accept,job,notify,setView,locate,redraw,dic
       c.seed=base.seed;
     }else for(const key of ['ridgeSeed','relief','passes'])c[key]=base[key];
     const rolls=data().rolls.map(({ridge,...a})=>a).filter(a=>Object.keys(a).length>1);
-    apply(withWork({rolls},c),'原始高度');
+    const reshapes=(data().reshapes||[]).map(a=>({...a,interior:0})).filter(a=>a.coast||a.water!=='inherit');
+    apply(withWork({rolls,reshapes},c),'原始高度');
   };
   function restoreRidges(record,base){
     const local=record.local.map(a=>({...a,ridge:0})).filter(a=>a.river||a.climate||a.plant);
@@ -409,5 +484,5 @@ MapLab.workshopUI=({current,selected,accept,job,notify,setView,locate,redraw,dic
     }
     return {salts:{...record.salts,ridge:base?.salts.ridge||0},local};
   }
-  return {sync,load,view,detail,pick,close,cancel,active,draw:islands.draw};
+  return {sync,load,view,detail,pick,close,cancel,active,draw(ctx,x,y,s){islands.draw(ctx,x,y,s);shape.draw(ctx,x,y,s);}};
 };

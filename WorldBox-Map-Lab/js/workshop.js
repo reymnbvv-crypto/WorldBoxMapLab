@@ -19,6 +19,13 @@ MapLab.workshop=(()=>{
   }
   function validate(c,input){
     const w=c.width*64,h=c.height*64;
+    if(input?.version===2){
+      const {guards,reshapes,sea,chain=false,...base}=input;
+      if(typeof chain!=='boolean')throw Error('重塑環境連動設定無效。');
+      const first=validate(c,{...base,version:1});
+      const next=MapLab.remodel.validate({guards,reshapes,sea},w,h);
+      return {...first,version:2,chain,...next};
+    }
     const int=(n,lo,hi)=>Number.isInteger(n)&&n>=lo&&n<=hi;
     const seed=n=>int(n,0,0xffffffff);
     const fail=()=>{throw Error('地圖調整的版本、範圍或參數無效。');};
@@ -162,13 +169,13 @@ MapLab.workshop=(()=>{
   function environment(c,b,map,v,codes,flags){
     const {labels}=b.contour.plan;
     const climate=MapLab.climate.soil(c,b,map);
-    for(let i=0;i<labels.length;i++)if(map.land[i]&&!flags.rim[i]&&!flags.climate[labels[i]]){
+    for(let i=0;i<labels.length;i++)if(map.land[i]&&(flags.fixed?.[i]||!flags.rim[i]&&!flags.climate[labels[i]])){
       for(const key of ['bank','temperature','humidity'])climate[key][i]=v.climate[key][i];
     }
     const area=MapLab.biomes.classify(c,b,map,climate);
     area.counts.fill(0);
     for(let i=0;i<labels.length;i++){
-      if(map.land[i]&&!flags.rim[i]&&!flags.climate[labels[i]]){
+      if(map.land[i]&&(flags.fixed?.[i]||!flags.rim[i]&&!flags.climate[labels[i]])){
         area.field[i]=v.area.field[i];area.lock[i]=v.area.lock[i];
       }
       if(area.field[i]!==255)area.counts[area.field[i]]++;
@@ -177,14 +184,14 @@ MapLab.workshop=(()=>{
     const {data,vegetation}=env;
     let fixed=0,changed=0;
     for(let i=0;i<labels.length;i++)if(map.land[i]){
-      if(!flags.rim[i]&&!flags.plant[labels[i]]){
+      if(flags.fixed?.[i]||!flags.rim[i]&&!flags.plant[labels[i]]){
         data.plants[i]=v.data.plants[i];
         fixed+=data.plants[i];
       }else changed+=data.plants[i];
     }
     if(fixed+changed>180000){
       let left=180000-fixed,remaining=changed;
-      for(let i=0;i<labels.length;i++)if(data.plants[i]&&(flags.rim[i]||flags.plant[labels[i]])){
+      for(let i=0;i<labels.length;i++)if(data.plants[i]&&!flags.fixed?.[i]&&(flags.rim[i]||flags.plant[labels[i]])){
         if(left>0&&(left>=remaining||(core.noise(128,i,0)+1)*.5*remaining<left)){left--;}else data.plants[i]=0;
         remaining--;
       }
@@ -200,12 +207,13 @@ MapLab.workshop=(()=>{
     const inland=core.coastDistance(land,w,h),original=v.z.slice();
     for(let i=0;i<land.length;i++){
       if(!land[i])original[i]=0;
-      else if(!v.land[i])original[i]=elevations[i]?Math.round(elevations[i]*11800):
+      else if(!v.land[i])original[i]=elevations?.[i]?Math.round(elevations[i]*11800):
         Math.round(270+Math.min(1,inland[i]/(.11*s))*2270);
     }
     // 只在可變的陸塊使用輪廓山系。原圖標尺與高度約束仍由既有高度模式負責。
     const prior={z:original,passes:(v.passes||[]).filter(i=>land[i]),changed:flags.ridge};
-    const relief=flags.ridge.includes(1)?MapLab.contourRelief.build(c,b,{w,h,land},inland,prior):prior;
+    const relief=flags.chosen?MapLab.remodel.terrain(c,b,v,coast,flags,prior,inland):
+      flags.ridge.includes(1)?MapLab.contourRelief.build(c,b,{w,h,land},inland,prior):prior;
     const {z}=relief;
     for(let i=0;i<land.length;i++)if(v.protect[i]===1)z[i]=v.z[i];
     const surface={...base,land,z};
@@ -226,6 +234,7 @@ MapLab.workshop=(()=>{
         }
       }
     }
+    if(flags.chosen)MapLab.remodel.altitude(c,v,surface,flags,plan);
     return {surface,inland,passes:relief.passes.filter(i=>land[i])};
   }
   function tiles(b,v,surface,inland,wet,flags){
@@ -236,9 +245,10 @@ MapLab.workshop=(()=>{
     const oldSea=core.coastDistance(v.land.map(x=>1-x),w,h);
     for(let i=0;i<land.length;i++){
       const k=labels[i];
+      if(flags.fixed?.[i])continue;
       if(!land[i]){
         // 已校準的水深只在岸線真的改變且靠近新海岸時更新。
-        if(!v.land[i]&&(offshore[i]===oldSea[i]||Math.min(offshore[i],oldSea[i])>s*.048))continue;
+        if(!v.land[i]&&(flags.chosen||offshore[i]===oldSea[i]||Math.min(offshore[i],oldSea[i])>s*.048))continue;
         const type=offshore[i]<=s*.016?2:offshore[i]<=s*.044?1:0;
         types[i]=type;water[i]=1;before[i]=walk[i]=0;
         if(depth)depth[i]=[3200,800,90][type];
@@ -260,24 +270,29 @@ MapLab.workshop=(()=>{
     }
     return {types,before,walk,water};
   }
-  function rebuild(raw,c,v,forms,codes){
-    const {w,h,s}=raw.b,edit=coast(raw.b,v,c.workshop,forms),{land,bareLand,stats}=edit;
+  function rebuild(raw,c,v,forms,codes,advanced){
+    const {w,h,s}=raw.b,edit=advanced?MapLab.remodel.coast(raw.b,v,c.workshop,forms,scopeMask):
+      coast(raw.b,v,c.workshop,forms);
+    const {land,bareLand,stats}=edit;
     const plan=MapLab.divisions.build({w,h,land},c.seed);
-    if(raw.divisions)remap(raw.divisions,plan);
-    const flags=controls(c,raw.b,plan,v,land,forms);
-    const m=model(c),runtime=contour.runtime(m,plan),seed=runtime.seed;
+    if(raw.divisions)remap(raw.sourcePlan||raw.divisions,plan);
+    const m=model(c);
+    const flags=advanced?MapLab.remodel.controls(m,plan,v,edit,forms):controls(c,raw.b,plan,v,land,forms);
+    if(advanced&&flags.allow.includes(1))m.contour.water=true;
+    const runtime=contour.runtime(m,plan),seed=runtime.seed;
     runtime.seed=(k,part,zone)=>seed(k,part,zone)^Math.imul(flags.seeds[k]?.[part]||0,0x9e3779b9);
     const rainSeed=(k,_,zone)=>seed(k,'river',zone)^Math.imul(flags.seeds[k]?.rain||0,0x9e3779b9);
     const b={w,h,s,stages:raw.b.stages,contour:runtime,rainSeed};
     const {surface,inland,passes}=surfaceOf(m,b,v,edit,flags);
     const {z}=surface;
-    const locked=v.protect.slice();
-    if(!m.contour.release&&surface.locked)for(let i=0;i<locked.length;i++)if(surface.locked[i])locked[i]=1;
+    const locked=flags.locked||v.protect.slice();
+    if(!advanced&&!m.contour.release&&surface.locked)for(let i=0;i<locked.length;i++)if(surface.locked[i])locked[i]=1;
     // 河道的阻力與雨帶使用不同種子。局部重算不把其他陸塊的降雨帶進這一步。
     const {labels}=plan;
+    const linked=advanced?c.workshop.chain:c.workshop.linked;
     const flow=MapLab.contourFlow.build(m,b,surface,locked,rain=>{
-      if(!c.workshop.linked){
-        for(const i of plan.cells)if(v.land[i]&&!flags.rain[labels[i]])rain[i]=v.rain[i];
+      if(!linked){
+        for(const i of plan.cells)if(v.land[i]&&(flags.fixed?.[i]||!flags.rain[labels[i]]))rain[i]=v.rain[i];
         return;
       }
       const variation=MapLab.hydro.rainfall(c,b);
@@ -289,13 +304,23 @@ MapLab.workshop=(()=>{
         }
       }
       rain.set(MapLab.climate.precipitation(b,land,z,variation,c.environment));
+      if(advanced)for(const i of plan.cells)if(flags.fixed[i])rain[i]=v.rain[i];
     });
-    for(const i of plan.cells)if(!flags.river[labels[i]]){
-      flow.wet[i]=v.wet[i];flow.q[i]=v.q[i];
+    for(const i of plan.cells){
+      if(flags.fixed?.[i]||!flags.river[labels[i]]){
+        flow.wet[i]=v.wet[i];flow.q[i]=v.q[i];
+      }else if(advanced&&!flags.allow[labels[i]])flow.wet[i]=0;
+      if(advanced&&flow.wet[i]!==v.wet[i])stats.changedWater++;
     }
     const data=tiles(b,v,surface,inland,flow.wet,flags);
-    const map={...v,...data,...flow,land,bareLand,sourceLand:v.land,z,terrain:surface,passes:passes.filter(i=>!flow.wet[i]),coastStats:stats};
-    const envSettings=c.terrain?{...c,land:100*v.t.landTotal/land.length}:c;
+    const map={...v,...data,...flow,land,bareLand,sourceLand:v.sourceLand||v.land,z,
+      terrain:surface,passes:passes.filter(i=>!flow.wet[i])};
+    if(advanced){
+      map.remodelStats=stats;map.seaEdit=edit.seaEdit;map.fixed=edit.fixed;
+      map.remodelLand=v.land;
+      if(c.ocean&&c.workshop.guards.length)map.fixedDepth=MapLab.waterMap.field(c,v,c.ocean);
+    }else map.coastStats=stats;
+    const envSettings=c.terrain?{...c,land:100*(advanced?plan.total:v.t.landTotal)/land.length}:c;
     map.rebuilt=environment(envSettings,b,map,v,codes,flags);
     if(!c.terrain){
       if(flags.river.includes(1)){
@@ -306,23 +331,34 @@ MapLab.workshop=(()=>{
     }
     return {map,plan};
   }
-  function build(raw,input,{measure,scoreWorld,codes}){
-    const workshop=validate(raw.c,input),c={...raw.c,workshop};
-    const forms=islands.build(raw.b,workshop.groups);
-    const b={...raw.b,stages:{...raw.b.stages,workshop:1}};
+  function stage(raw,c,forms,{measure,scoreWorld,codes},advanced){
+    const b={...raw.b,stages:{...raw.b.stages,workshop:c.workshop.version}};
     if(!c.terrain){
-      const maps=raw.list.map(v=>rebuild(raw,c,v,forms,codes).map);
+      const maps=raw.list.map(v=>rebuild(raw,c,v,forms,codes,advanced).map);
       const manualMask=b.manualMask?.slice()||new Uint8Array(b.w*b.h);
       for(const f of forms)for(const i of f.body)manualMask[i]=1;
       b.manualMask=manualMask;
       return {...scoreWorld({...raw,b,c,shore:maps[0].land},maps),forms};
     }
-    const {map,plan}=rebuild(raw,c,raw.pick,forms,codes);
+    const {map,plan}=rebuild(raw,c,raw.pick,forms,codes,advanced);
     // 測點和統計只看套用後的地格。原始底圖的交通與生態快取不再有效。
     if(b.contour)b.contour={plan};
     const pick=measure(c,b,map,null);
     if(b.contour)pick.survey=MapLab.contourSurvey.build(b,pick);
-    return {c,b,shore:map.land,pick,list:[pick],forms,divisions:plan,sourcePlan:raw.divisions};
+    return {c,b,shore:map.land,pick,list:[pick],forms,divisions:plan,sourcePlan:raw.sourcePlan||raw.divisions};
+  }
+  function build(raw,input,helpers){
+    const workshop=validate(raw.c,input),c={...raw.c,workshop};
+    const forms=islands.build(raw.b,workshop.groups);
+    if(workshop.version===1)return stage(raw,c,forms,helpers,false);
+    // 沒有第一階段的編輯時直接沿用底圖，單獨重抽海底不應重建任何陸地圖層。
+    const edited=forms.length||workshop.coasts.length||workshop.rolls.length;
+    const first=edited?stage(raw,c,forms,helpers,false):{...raw,c,forms,b:{...raw.b,stages:{...raw.b.stages,workshop:2}}};
+    if(workshop.reshapes.length)return stage(first,c,forms,helpers,true);
+    if(!workshop.guards.length)return first;
+    const fixed=MapLab.remodel.mask(raw.b,workshop.guards);
+    const list=first.list.map(v=>({...v,fixed,fixedDepth:c.ocean&&MapLab.waterMap.field(c,v,c.ocean)}));
+    return {...first,list,pick:list[first.list.indexOf(first.pick)]};
   }
   return {defaults,layers,validate,preview,build,compact,initial};
 })();

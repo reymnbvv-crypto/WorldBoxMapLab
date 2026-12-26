@@ -118,10 +118,10 @@ MapLab.heightUI=(()=>{
   function calibration(root,prefix,editing){
     const field=k=>$(prefix+k);
     const depthId=editing?'tuneDepth':'bandDepth';
-    root.innerHTML='<div id="'+depthId+'Field"><label>水深來源<select id="'+depthId+'" aria-describedby="'+depthId+'Note">'+
+    root.innerHTML='<div id="'+depthId+'Field"><label>圖例水深資料<select id="'+depthId+'" aria-describedby="'+depthId+'Note">'+
       (editing?'':'<option value="auto">自動判斷</option>')+
-      '<option value="coast">單色海洋 · 依距岸生成</option>'+
-      '<option value="legend">分層水深 · 依圖例還原</option></select></label>'+
+      '<option value="coast">僅辨識海陸</option>'+
+      '<option value="legend">依圖例取水深</option></select></label>'+
       '<p class="muted" id="'+depthId+'Note"></p></div>'+
       '<div class="heightPair"><label>高度單位<select id="'+prefix+'Unit">'+
       '<option value="m">公尺</option><option value="relative">相對高度</option></select></label>'+
@@ -221,9 +221,9 @@ MapLab.heightUI=(()=>{
       if(auto&&grid)waterBands=MapLab.altimetry.waterBands(grid);
       const result=auto?(ramps?.water?'已指定水深漸層。':'占可信水格至少 1% 的水色有 '+waterBands+' 種。'):'';
       const estimated=coast();
-      $(depthId+'Note').textContent=result+(estimated?
-        '水色只標示水域，工坊依距岸遠近推估水深。':
-        ramps?.water?'依水域校準點內插水深，缺值依距岸推估。':'依水域色票的上下限還原水深，缺值依距岸推估。');
+      $(depthId+'Note').textContent=result+(estimated?'水色只標示水域。':
+        ramps?.water?'依水域校準點內插水深。':'依水域色票的上下限推算水深。')+
+        (editing?'可在「地圖調整」選擇水深生成方式。':'上方「海洋水深」決定是否採用這些資料，以及如何補足缺值。');
       const bands=palette();
       bands.forEach(({type,min,max},i)=>{
         const row=table.children[i];
