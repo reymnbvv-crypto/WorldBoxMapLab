@@ -352,7 +352,8 @@ MapLab.studio=({show,job,modal,notify,changeLayer,locate,clearFocus,exportMap,re
         const d=number(heights[i]-reference[i]);
         return '偏差 '+(d>0?'+':'')+d+scale+' · 參考 '+number(reference[i])+' · 允許 '+number(lower[i])+'～'+number(upper[i]);
       }
-      const source=!q?(v.land[i]?'推估':'依距岸推估'):band?'色帶 '+value+' · '+band.min+'～'+band.max:'灰碼 '+value;
+      const source=!q?(v.land[i]?'推估':'依距岸推估'):c.ramps?.[band?.type]?'漸層 · 鄰近第 '+value+' 色':
+        band?'色帶 '+value+' · '+band.min+'～'+band.max:'灰碼 '+value;
       const amount=(v.land[i]?'海拔 ':'水深 ')+number(v.land[i]?heights[i]:-heights[i])+scale;
       if(key==='mountains'){
         const tile=!v.land[i]?'原圖水域':v.wet[i]?'河湖':v.types[i]===8?'山峰':v.types[i]===7?'山地':'可通行陸地';

@@ -51,7 +51,7 @@ MapLab.generate=(()=>{
     return result;
   }
   const stages=c=>c.terrain?{terrain:MapLab.terrain.version,rain:core.revisions.rain,latitude:1,...MapLab.biomes.revisions,
-    ...(c.elevation!==undefined?{elevation:1,altitudeFlow:1}:{}),
+    ...(c.elevation!==undefined?{elevation:c.elevation?.config?.ramps?MapLab.elevation.rampVersion:MapLab.elevation.version,altitudeFlow:1}:{}),
     ...(c.elevation?.config?.landform!==undefined?{landform:MapLab.heightLandform.version}:{}),
     ...(c.heightPlan!==undefined?{heightPlan:MapLab.heightPlan.version}:{}),
     ...(c.contour!==undefined?MapLab.contour.stages(c.contour):{}),
@@ -152,6 +152,7 @@ MapLab.generate=(()=>{
     const prior=cache?.b.contour,old=cache?.c;
     keys.height=JSON.stringify([c.elevation.config,limits,keys.relief]);
     const same=prior&&prior.keys.height===keys.height&&old.elevation.values===c.elevation.values&&
+      old.elevation.positions===c.elevation.positions&&
       old.elevation.quality===c.elevation.quality&&old.terrain.layers.locked===c.terrain.layers.locked&&
       old.terrain.layers.confidence===c.terrain.layers.confidence;
     const map=work.height=same?prior.height:limits?MapLab.heightRelief.build(model,b,surface,inland):

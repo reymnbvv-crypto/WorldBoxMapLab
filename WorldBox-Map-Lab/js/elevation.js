@@ -1,15 +1,49 @@
 'use strict';
-// 高度來源版本 1。只儲存取樣後的灰階原碼或色票編號，校準和分類可重做。
+// 版本 1 儲存灰階原碼或色票編號。版本 2 加入色帶位置，重校刻度不必重新取色。
 MapLab.elevation=(()=>{
   const {clamp,distance}=MapLab.core;
-  const version=1,top=16640,limit=299*64*64;
+  const version=1,rampVersion=2,top=16640,limit=299*64*64;
   const exact=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&
     Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
   const valid=n=>Number.isFinite(n)&&Math.abs(n)<=65535;
   const percent=n=>Number.isInteger(n)&&n>=0&&n<=100;
 
+  // 位置沿原圖例方向遞增。陸地和水域各有獨立的 0～65535 刻度。
+  function rampTable({ramps,palette}){
+    const table={land:[],water:[]};
+    if(ramps)for(const type of ['land','water'])if(ramps[type]){
+      const points=table[type];
+      palette.forEach((row,i)=>{if(row.type===type)points.push({id:i+1});});
+      points.forEach((point,i)=>point.position=Math.round(i*65535/Math.max(1,points.length-1)));
+    }
+    return table;
+  }
+  function checkRamps(config){
+    for(const [type,points] of Object.entries(rampTable(config))){
+      if(!config.ramps[type])continue;
+      const name=type==='land'?'陸高':'水深';
+      if(points.length<2)throw Error('連續'+name+'至少需要兩個色票。');
+      let previous,direction;
+      for(const {id} of points){
+        const {min,max}=config.palette[id-1];
+        if(min!==max)throw Error('第 '+id+' 個色票屬於連續'+name+'，請只指定一個刻度。');
+        if(previous!==undefined){
+          direction??=Math.sign(min-previous);
+          if(!direction||Math.sign(min-previous)!==direction)
+            throw Error('連續'+name+'刻度須依序遞增或遞減，請檢查第 '+id+' 個色票。');
+        }
+        previous=min;
+      }
+    }
+  }
   function settings(c){
     const fields=['kind','unit','low','high','reverse','palette','ceiling','mountain','plateau'];
+    if(c&&Object.hasOwn(c,'ramps')){
+      const r=c.ramps;
+      if(c.kind!=='bands'||!exact(r,['land','water'])||typeof r.land!=='boolean'||
+         typeof r.water!=='boolean'||!r.land&&!r.water)throw Error('連續色帶設定無效。');
+      fields.push('ramps');
+    }
     // 省略判定版本時沿用經典地格，避免舊設定重載後改變。
     if(c&&Object.hasOwn(c,'landform')){
       if(c.landform!==MapLab.heightLandform.version)throw Error('不支援此高度圖的地格判定版本。');
@@ -46,19 +80,42 @@ MapLab.elevation=(()=>{
       seen.add(color);
       palette.push({...row});
     }
-    return {...c,palette};
+    const config={...c,palette};
+    if(config.ramps){
+      config.ramps={...config.ramps};
+      checkRamps(config);
+    }
+    return config;
   }
 
-  function check(values,quality,config,land){
+  function check(values,quality,config,positions,land){
     const bands=config.kind==='bands',{palette}=config;
+    const anchors=[];
+    if(config.ramps){
+      if(!(positions instanceof Uint16Array)||positions.length!==values.length)
+        throw Error('連續色帶的位置圖層型別或格數無效。');
+      for(const points of Object.values(rampTable(config)))points.forEach(({id,position},i)=>{
+        // 編號記錄量化後最近的色票。兩點等距時取先出現的色票。
+        const prev=points[i-1],next=points[i+1];
+        const low=prev?Math.floor((prev.position+position)/2)+1:0;
+        const high=next?Math.floor((next.position+position)/2):65535;
+        anchors[id]={id,position,prev,next,low,high};
+      });
+    }else if(positions!==undefined)throw Error('沒有連續色帶時不可指定位置圖層。');
     for(let i=0;i<values.length;i++){
       if(quality[i]>100)throw Error('高度可信度須介於 0 至 100（第 '+i+' 格）。');
       if(!bands)continue;
       const id=values[i],row=palette[id-1];
+      if(positions){
+        const point=anchors[id],p=positions[i];
+        if(point?p<point.low||p>point.high:p!==0)
+          throw Error('色票與連續色帶位置不符（第 '+i+' 格）。');
+      }
       if(!id&&!quality[i])continue;
       if(!quality[i]||!row||row.type==='ignore')throw Error('色票編號與高度可信度不符（第 '+i+' 格）。');
       if(land&&!!land[i]!==(row.type==='land'))throw Error('色票類別與原始海陸不符（第 '+i+' 格）。');
     }
+    return anchors;
   }
   function encode(a){
     const parts=[];
@@ -75,18 +132,33 @@ MapLab.elevation=(()=>{
     for(let i=0;i<n;i++)a[i]=raw.charCodeAt(i);
     return a;
   }
-  function pack({values,quality},input){
+  // 設定一律先存低位元組，再存高位元組，與平台及輸入檢視的位移無關。
+  function encodePositions(positions){
+    const bytes=new Uint8Array(2*positions.length);
+    for(let i=0;i<positions.length;i++){
+      bytes[2*i]=positions[i];
+      bytes[2*i+1]=positions[i]>>>8;
+    }
+    return encode(bytes);
+  }
+  function decodePositions(text,n){
+    const bytes=decode(text,2*n),positions=new Uint16Array(n);
+    for(let i=0;i<n;i++)positions[i]=bytes[2*i]|bytes[2*i+1]<<8;
+    return positions;
+  }
+  function pack({values,quality,positions},input){
     if(!(values instanceof Uint8Array)||!(quality instanceof Uint8Array)||
       !values.length||values.length>limit||values.length!==quality.length)
       throw Error('高度資料和可信度的型別或格數無效。');
     const config=settings(input);
-    check(values,quality,config);
-    return {version,values:encode(values),quality:encode(quality),config};
+    check(values,quality,config,positions);
+    return {version:config.ramps?rampVersion:version,values:encode(values),quality:encode(quality),config,
+      ...(positions?{positions:encodePositions(positions)}:{})};
   }
 
   // 先找與較低或較高色帶接壤的格子，再沿同色四鄰量距。單位為格，
   // 1 表示邊界旁的第一格。海岸、圖框和未知格都不當作零高度邊界。
-  function edges(w,values,palette,queue,lower){
+  function edges(w,values,palette,queue,lower,anchors){
     const n=values.length,steps=new Uint32Array(n);
     let tail=0;
     function boundary(id,other){
@@ -96,7 +168,7 @@ MapLab.elevation=(()=>{
     }
     for(let i=0;i<n;i++){
       const id=values[i];
-      if(!id)continue;
+      if(!id||anchors[id])continue;
       const x=i%w;
       if(x&&boundary(id,values[i-1])||x<w-1&&boundary(id,values[i+1])||
         boundary(id,values[i-w])||boundary(id,values[i+w])){
@@ -116,16 +188,32 @@ MapLab.elevation=(()=>{
     }
     return steps;
   }
-  function interpolate({w,h},values,palette,queue,heights){
-    const low=edges(w,values,palette,queue,true),high=edges(w,values,palette,queue,false);
+  function interpolate({w,h},values,palette,queue,heights,positions,anchors){
+    // 只有離散區間需要計算與兩側色帶的距離。
+    const ranges=palette.some(row=>row.min!==row.max);
+    const low=ranges&&edges(w,values,palette,queue,true,anchors);
+    const high=ranges&&edges(w,values,palette,queue,false,anchors);
     const radius=Math.max(2,Math.min(w,h)/64);
     for(let i=0;i<values.length;i++)if(values[i]){
-      const row=palette[values[i]-1],a=low[i],b=high[i];
-      // 邊界位於相鄰格心中間。單側有界時往區間中點漸近，兩側皆無則取中點。
-      let t=.5;
-      if(a&&b)t=(a-.5)/(a+b-1);
-      else if(a||b)t+=(b?1:-1)*.5*Math.exp(-((a||b)-.5)/radius);
-      const v=row.min+(row.max-row.min)*t;
+      const row=palette[values[i]-1],point=anchors[values[i]];
+      let v=row.min;
+      if(point){
+        // 依量化後的兩端刻度內插。錨點自身精確取回原值，避免跨海陸或外推。
+        const p=positions[i];
+        if(p!==point.position){
+          const before=p<point.position;
+          const a=before?point.prev:point,b=before?point:point.next;
+          const first=palette[a.id-1].min,last=palette[b.id-1].min;
+          v=first+(last-first)*((p-a.position)/(b.position-a.position));
+        }
+      }else if(row.min!==row.max){
+        const a=low[i],b=high[i];
+        // 邊界位於相鄰格心中間。單側有界時往區間中點漸近，兩側皆無則取中點。
+        let t=.5;
+        if(a&&b)t=(a-.5)/(a+b-1);
+        else if(a||b)t+=(b?1:-1)*.5*Math.exp(-((a||b)-.5)/radius);
+        v+=(row.max-row.min)*t;
+      }
       heights[i]=row.type==='water'&&v?-v:v;
     }
   }
@@ -147,10 +235,10 @@ MapLab.elevation=(()=>{
       visit(i,i-w);visit(i,i+w);
     }
   }
-  function calibrate({w,h,land,z:fallback},values,quality,c){
+  function calibrate({w,h,land,z:fallback},values,quality,c,positions,anchors){
     const n=land.length,z=new Uint16Array(n),depth=new Uint16Array(n);
-    const heights=new Float32Array(n).fill(NaN),queue=new Uint32Array(n);
-    if(c.kind==='bands')interpolate({w,h},values,c.palette,queue,heights);
+    const heights=(positions?new Float64Array(n):new Float32Array(n)).fill(NaN),queue=new Uint32Array(n);
+    if(c.kind==='bands')interpolate({w,h},values,c.palette,queue,heights,positions,anchors);
     else for(let i=0;i<n;i++)if(quality[i]){
       const t=(c.reverse?255-values[i]:values[i])/255;
       const v=c.low+(c.high-c.low)*t;
@@ -225,16 +313,19 @@ MapLab.elevation=(()=>{
   }
   // 先讀取與校準來源，約束模式只需在完成起伏後進行一次地貌判定。
   function reference(source,surface){
-    if(!exact(source,['version','values','quality','config'])||source.version!==version)
+    const ramps=source?.config?.ramps,fields=['version','values','quality','config'];
+    if(ramps)fields.push('positions');
+    if(!exact(source,fields)||source.version!==(ramps?rampVersion:version))
       throw Error('不支援此高度來源版本或格式。');
     const {w,h,land}=surface,n=w*h;
     MapLab.core.checkSize(w/64,h/64);
     if(!(land instanceof Uint8Array)||land.length!==n||!(surface.z instanceof Uint16Array)||surface.z.length!==n)
       throw Error('高度來源與海陸遮罩格數不符。');
     const config=settings(source.config),values=decode(source.values,n),quality=decode(source.quality,n);
-    check(values,quality,config,land);
-    const {z,depth,heights}=calibrate(surface,values,quality,config);
-    return {...surface,z,depth,alt:{values,quality,heights}};
+    const positions=ramps?decodePositions(source.positions,n):undefined;
+    const anchors=check(values,quality,config,positions,land);
+    const {z,depth,heights}=calibrate(surface,values,quality,config,positions,anchors);
+    return {...surface,z,depth,alt:{values,quality,heights,...(positions?{positions}:{})}};
   }
   function label(surface,config){
     const {alt,z}=surface;
@@ -243,5 +334,5 @@ MapLab.elevation=(()=>{
   function resolve(source,surface){
     return label(reference(source,surface),source.config);
   }
-  return {version,settings,pack,reference,label,resolve,top,fill,classifier,classify};
+  return {version,rampVersion,rampTable,settings,pack,reference,label,resolve,top,fill,classifier,classify};
 })();

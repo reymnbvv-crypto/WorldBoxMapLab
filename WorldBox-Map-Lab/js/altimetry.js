@@ -1,5 +1,5 @@
 'use strict';
-// 高度來源保留原灰碼或從 1 開始編號的圖例索引，校準及高度內插在地格化後進行。
+// 高度來源保留原灰碼或從 1 開始編號的圖例索引。漸層另記同類色帶內的投影位置。
 // quality 為 0 才是缺值。黑色像素即使是 0，仍可能代表已知陸高或水深。
 MapLab.altimetry=(()=>{
   const byte=v=>Number.isInteger(v)&&v>=0&&v<=255;
@@ -99,7 +99,7 @@ MapLab.altimetry=(()=>{
     const {colors,lab,scale}=swatches(palette,{tolerance:40,...options}),cap=scale*(lab?8:12)**2;
     const pairs=[];
     for(let i=0;i<colors.length;i++)for(let j=i+1;j<colors.length;j++){
-      if(palette[i].type!==palette[j].type)continue;
+      if(palette[i].type!==palette[j].type||options?.ramps?.[palette[i].type])continue;
       const a=colors[i],b=colors[j];
       const d=(a.x-b.x)**2+(a.y-b.y)**2+(a.z-b.z)**2;
       if(d<=Math.min(a.limit,b.limit,cap))pairs.push([i,j]);
@@ -110,6 +110,17 @@ MapLab.altimetry=(()=>{
   // 保留完整 RGB 作快取鍵。最低位元組是色票編號，高位為可信度，
   // 編號 0 表示無法辨識，其中最高位用來區分歧義及超出容差。
   const ambiguousCode=1<<15;
+  function matchCode(id,best,second,rejected,scale,radius){
+    // 同色多義和距離幾乎相同的兩色不任意擇一。完全符合單一色票時優先。
+    if(best===second)return ambiguousCode;
+    if(!best)return 100<<8|id;
+    const distance=Math.sqrt(best/scale);
+    if(Math.sqrt(second/scale)-distance<=Math.min(2,radius/8))return ambiguousCode;
+    // 只有合格色票參與選色。更近但因個別容差排除的色票仍會拉低可信度。
+    const margin=Math.max(0,Math.sqrt(Math.min(second,rejected)/scale)-distance);
+    const certainty=(1-distance/(radius+1))*Math.min(1,margin/(distance+1));
+    return Math.max(1,Math.round(100*certainty))<<8|id;
+  }
   function matcher(palette,options){
     const {colors,lab,scale}=swatches(palette,options),point={x:0,y:0,z:0};
     const keys=new Uint32Array(65536),matches=new Uint16Array(65536);
@@ -125,17 +136,97 @@ MapLab.altimetry=(()=>{
         else if(d<second)second=d;
       }
       keys[slot]=key;
-      // 同色多義和距離幾乎相同的兩色不任意擇一。完全符合單一色票時優先。
-      if(!id)return matches[slot]=0;
-      if(best===second)return matches[slot]=ambiguousCode;
-      if(!best)return matches[slot]=100<<8|id;
-      const radius=colors[id-1].radius,distance=Math.sqrt(best/scale);
-      if(Math.sqrt(second/scale)-distance<=Math.min(2,radius/8))return matches[slot]=ambiguousCode;
-      // 只有合格色票參與選色。更近但因個別容差排除的色票仍會拉低可信度。
-      const margin=Math.max(0,Math.sqrt(Math.min(second,rejected)/scale)-distance);
-      const certainty=(1-distance/(radius+1))*Math.min(1,margin/(distance+1));
-      return matches[slot]=Math.max(1,Math.round(100*certainty))<<8|id;
+      return matches[slot]=id?matchCode(id,best,second,rejected,scale,colors[id-1].radius):0;
     };
+  }
+
+  // 8 位元 RGB 每個通道各有半階的量化區間，三個通道必須能取到同一個插值比例。
+  function roundsTo(s,x,y,z){
+    let lo=0,hi=1;
+    for(const [value,delta] of [[x-s.a.x,s.dx],[y-s.a.y,s.dy],[z-s.a.z,s.dz]]){
+      if(!delta){if(value)return false;continue;}
+      const t=value/delta,half=.5/Math.abs(delta);
+      lo=Math.max(lo,t-half);hi=Math.min(hi,t+half);
+      if(lo>hi)return false;
+    }
+    return true;
+  }
+
+  // 先依圖例列序把陸高和水深分成兩組，分別建立折線。只在各自的顏色空間
+  // 內投影，遠處相交的段、離散色與忽略色均可成為另一個候選。
+  function rampMatcher(palette,options){
+    const {colors,lab,scale}=swatches(palette,options),{ramps}=options;
+    if(!ramps||typeof ramps.land!=='boolean'||typeof ramps.water!=='boolean'||
+      !ramps.land&&!ramps.water||Object.keys(ramps).length!==2)
+      throw Error('請分別指定陸地和水域的漸層模式。');
+    const stops=[null,null],parts=[];
+    for(const [i,row] of palette.entries())if(!ramps[row.type])
+      parts.push({a:colors[i],id:i+1});
+    for(const type of ['land','water'])if(ramps[type]){
+      const group=stops[+(type==='land')]=[];
+      for(const [i,row] of palette.entries())if(row.type===type){
+        if(!Number.isFinite(row.min)||row.min!==row.max||Math.abs(row.min)>65535||type==='water'&&row.min<0)
+          throw Error('漸層色票需指定單一高度或水深。');
+        group.push({id:i+1,height:row.min});
+      }
+      const last=group.length-1;
+      if(last<1)throw Error('漸層至少需要兩個同類色票。');
+      const direction=Math.sign(group[last].height-group[0].height);
+      for(let j=0;j<=last;j++){
+        const next=group[j];
+        next.position=Math.round(j*65535/last);
+        if(!j)continue;
+        const start=group[j-1];
+        if((next.height-start.height)*direction<=0)throw Error('漸層刻度須依序升高或降低。');
+        const a=colors[start.id-1],b=colors[next.id-1];
+        const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,len=dx*dx+dy*dy+dz*dz;
+        if(!len)throw Error('相鄰的漸層色票不可同色。');
+        parts.push({a,b,id:start.id,start,next,dx,dy,dz,len,first:j===1,last:j===last});
+      }
+    }
+    // 高 16 位存放全段位置，低 16 位沿用離散色票的編碼。快取保留完整原色。
+    const keys=new Uint32Array(65536),matches=new Uint32Array(65536),point={};
+    function match(x,y,z){
+      const key=(x<<16|y<<8|z)+1,slot=(key^(key>>12))&65535;
+      if(keys[slot]===key)return matches[slot];
+      keys[slot]=key;
+      if(lab){oklab(x,y,z,point);x=point.x;y=point.y;z=point.z;}
+      let best=Infinity,second=Infinity,third=Infinity,rejected=Infinity,winner,runner,t=0,radius=0,atEnd=false;
+      for(let i=0;i<parts.length;i++){
+        const s=parts[i],a=s.a;
+        let u=x-a.x,v=y-a.y,w=z-a.z,r=a.radius,f=0;
+        if(s.b){
+          f=Math.max(0,Math.min(1,(u*s.dx+v*s.dy+w*s.dz)/s.len));
+          // 接點只取一次局部最短距離。若投影落在相鄰段內，兩段共用的端點
+          // 不算另一個可能高度。折線折返時不同位置的投影仍須互相比較。
+          const skip=f===0&&!s.first&&!atEnd;
+          atEnd=f===1;
+          if(skip||atEnd&&!s.last)continue;
+          u-=f*s.dx;v-=f*s.dy;w-=f*s.dz;
+          r+=f*(s.b.radius-r);
+        }
+        const squared=u*u+v*v+w*w;
+        const d=squared<1e-18?0:squared; // 浮點投影誤差，容差 0 仍接受正在線上的原色。
+        if(d>scale*r*r){rejected=Math.min(rejected,d);continue;}
+        if(d<best){third=second;second=best;runner=winner;best=d;winner=s;t=f;radius=r;}
+        else if(d<second){third=second;second=d;runner=s;}
+        else if(d<third)third=d;
+      }
+      if(!winner)return matches[slot]=0;
+      // 轉折附近若只有一段能量化成這個原色，相鄰段不構成第二個解。
+      // 另一段的平方距離大於 3 × 0.5² 才能排除，其他競爭色仍須檢查。
+      if(!lab&&best>0&&best<=.75&&second>.75&&winner.b&&runner?.b&&
+        (winner.next===runner.start||winner.start===runner.next)&&roundsTo(winner,x,y,z))second=third;
+      let id=winner.id,p=0;
+      if(winner.b){
+        const {start,next}=winner;
+        p=Math.round(start.position+t*(next.position-start.position));
+        if(p-start.position>next.position-p)id=next.id;
+      }
+      const code=matchCode(id,best,second,rejected,scale,radius);
+      return matches[slot]=code===ambiguousCode?code:p<<16|code;
+    }
+    return {match,stops};
   }
 
   // 未辨識的字跡、邊線只推估海陸，不填入鄰格海拔。從已辨識的四鄰
@@ -173,18 +264,23 @@ MapLab.altimetry=(()=>{
   function read(pixels,options){
     check(pixels);
     const {width,height,data}=pixels,n=width*height;
-    const {kind,mask,reverse=false,threshold=0,palette}=options?.altitude||{};
+    const {kind,mask,reverse=false,threshold=0,palette,ramps}=options?.altitude||{};
     const gray=kind==='gray',existing=mask==='existing',legend=mask==='legend';
     if(!['gray','bands'].includes(kind)||!['all','existing',gray?'threshold':'legend'].includes(mask)||
-        gray&&(!byte(threshold)||typeof reverse!=='boolean'))
+        gray&&(!byte(threshold)||typeof reverse!=='boolean'||ramps!==undefined))
       throw Error('高度辨識方式、海陸來源或灰階門檻無效。');
-    const match=gray?null:matcher(palette,options.altitude);
+    const ramp=ramps===undefined?null:rampMatcher(palette,options.altitude);
+    const match=gray?null:ramp?.match||matcher(palette,options.altitude);
     const result=existing?MapLab.segment.read(pixels,options):{
       land:new Uint8Array(n),coverage:new Uint8Array(n),confidence:new Uint8Array(n),filled:0,repaired:0,removed:0
     };
     const {land,coverage,confidence}=result;
     const values=new Uint8Array(n),quality=new Uint8Array(n),unknown=new Uint8Array(n);
     if(!gray)result.ambiguous=new Uint8Array(n);
+    if(ramp){
+      result.positions=new Uint16Array(n);
+      result.rampStops=ramp.stops;
+    }
     let missing=0;
     for(let i=0,p=0;i<n;i++,p+=4){
       const alpha=data[p+3];
@@ -197,7 +293,8 @@ MapLab.altimetry=(()=>{
       if(existing&&!confidence[i]&&(coverage[i]===0||coverage[i]===255)){
         unknown[i]=1;continue;
       }
-      const code=gray?Math.round((299*r+587*g+114*b)/1000):match(r,g,b);
+      const sample=gray?Math.round((299*r+587*g+114*b)/1000):match(r,g,b);
+      const code=sample&65535;
       if(code===ambiguousCode)result.ambiguous[i]=1;
       const id=code&255,type=gray?null:palette[id-1]?.type;
       if(!existing){
@@ -215,6 +312,7 @@ MapLab.altimetry=(()=>{
         if(!id||(type==='land')!==!!land[i]){unknown[i]=1;continue;}
       }
       values[i]=id;
+      if(ramp)result.positions[i]=sample>>>16;
       quality[i]=Math.max(1,Math.round(alpha*(gray?100:code>>8)/255));
     }
     Object.assign(result,{kind,values,quality,unknown});

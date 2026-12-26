@@ -60,13 +60,14 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     const raw=file.pixels;
     let next=raw;
     if(selection){
-      const {map:{x,y,w,h},key}=selection;
+      const {map:{x,y,w,h},areas}=selection;
       next=new ImageData(w,h);
-      const left=Math.max(0,key.x-x),right=Math.min(w,key.x+key.w-x);
+      const holes=Object.values(areas).map(k=>({left:Math.max(0,k.x-x),right:Math.min(w,k.x+k.w-x),
+        top:k.y-y,bottom:k.y+k.h-y}));
       for(let j=0;j<h;j++){
         const a=((j+y)*raw.width+x)*4;
         next.data.set(raw.data.subarray(a,a+4*w),j*w*4);
-        if(left<right&&j+y>=key.y&&j+y<key.y+key.h)
+        for(const {left,right,top,bottom} of holes)if(left<right&&j>=top&&j<bottom)
           next.data.fill(0,(j*w+left)*4,(j*w+right)*4);
       }
     }
@@ -237,7 +238,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     $('imageHint').textContent=picking?.band!==undefined?'點原圖替'+(picking.band<0?'新色票':'第 '+(picking.band+1)+' 列')+'取色，按原按鈕可取消。':
       picking?'請點原圖中的'+(picking==='sea'?'海洋':'陸地')+'取色，再按一次取色鍵可取消。':
       layer==='quality'?'高度信度由橙至綠，桃紅為未知，深藍為留白或推估水深。'+(grid.ambiguous?.some(Boolean)?'紫色為難分色。':''):
-      layer==='evidence'?(heights.selected?'反白顯示第 '+heights.selected+' 層，點同一編號取消。':'原始灰階或匹配色票。桃紅為未知，深藍為留白。'+(grid.ambiguous?.some(Boolean)?'紫色為難分色。':'')):
+      layer==='evidence'?(heights.selected?'反白顯示最接近第 '+heights.selected+' 色的範圍，點同一編號取消。':'原始灰階或校準色階。桃紅為未知，深藍為留白。'+(grid.ambiguous?.some(Boolean)?'紫色為難分色。':'')):
       layer==='confidence'?'青綠代表高可信度，橘色表示邊界不明或經過修補。':
       layer==='source'?'拖曳調整位置，格紋代表透明或留白區域。':
       '綠色為陸地，藍色為水域。可拖曳圖片調整位置。';
@@ -324,7 +325,7 @@ MapLab.imageUI=({job,accept,notify,size})=>{
     heights.reset(clear);
     $('imageLock').checked=!sculpt;
     if(heights.enabled()){
-      $('imageBuildNote').textContent=(gray?'灰階明暗決定高度。':'色票決定海陸與高度區間。')+
+      $('imageBuildNote').textContent=(gray?'灰階明暗決定高度。':'可分別設定陸地與水域的離散色塊或連續漸層。')+
         '在下方「高度模式」選擇忠實還原或約束生成，生成後仍可切換。';
       return;
     }

@@ -2,7 +2,7 @@
 MapLab.view=(()=>{
   const {clamp,coastDistance,noise}=MapLab.core;
   const legends={relief:'地勢示意 · 匯出顏色請看遊戲地格',terrain:'以存檔的地格代表色顯示',
-    evidence:'原灰碼或主色帶 · 桃紅為陸地缺值',quality:'橙色到青綠為低到高可信度 · 桃紅為缺值 · 深藍為推估水深',
+    evidence:'原灰碼、色塊或漸層 · 桃紅為陸地缺值',quality:'橙色到青綠為低到高可信度 · 桃紅為缺值 · 深藍為推估水深',
     deviation:'與忠實還原比較 · 橙色較高，青色較低 · 灰色相同',
     heightDelta:'與上一步比較 · 橙色升高，青色降低 · 灰色相同',
     mountains:'<b>金色山地</b> · 白色山峰 · 綠色可通行陸地 · 淺藍河湖',
@@ -46,7 +46,14 @@ MapLab.view=(()=>{
   // 取色時和生成後使用相同編號。未辨識的海陸邊界在匯入預覽中另行標示。
   function samples(config,grid,mode,selected=0){
     const colors=config.palette.map(row=>[1,3,5].map(k=>parseInt(row.color.slice(k,k+2),16)));
-    const {values,quality,land,unknown,ambiguous}=grid;
+    const {values,quality,land,unknown,ambiguous,positions}=grid;
+    // 保留細於色票間距的變化。用最近校準點及相鄰點重建顯示色，避免逐格搜尋。
+    const stops=[];
+    if(mode==='evidence'&&positions){
+      for(const points of Object.values(MapLab.elevation.rampTable(config)))
+        points.forEach(({id,position},i)=>{stops[id]={position,prev:points[i-1],next:points[i+1]};});
+    }
+    const rgb=[0,0,0];
     const dim=[30,40,52],tie=[177,112,255],missing=[245,78,157],water=[20,49,80];
     return i=>{
       const value=values[i];
@@ -56,6 +63,14 @@ MapLab.view=(()=>{
       if(!quality[i]&&!sourceWater)return land[i]||unknown?.[i]?missing:water;
       if(mode==='quality')return confidence[quality[i]];
       if(selected&&value!==selected)return dim;
+      const stop=stops[value];
+      if(stop&&positions[i]!==stop.position){
+        const neighbor=positions[i]<stop.position?stop.prev:stop.next;
+        const t=(positions[i]-stop.position)/(neighbor.position-stop.position);
+        const a=colors[value-1],b=colors[neighbor.id-1];
+        for(let k=0;k<3;k++)rgb[k]=Math.round(a[k]+(b[k]-a[k])*t);
+        return rgb;
+      }
       return config.kind==='gray'?gray[value]:colors[value-1];
     };
   }

@@ -24,7 +24,8 @@
 #similarBands i,#legendList i{width:16px;height:16px;border-radius:3px;border:1px solid #ffffff30}
 #imageSettings .colorMetric{display:flex;gap:8px;align-items:center;justify-content:space-between}
 #imageSettings #bandMetric{width:auto;max-width:70%;margin-top:0}
-#bandTable .bandExtra{display:flex;grid-column:1/-1;gap:5px;align-items:center;padding:3px 6px 6px;background:#112832;border-radius:6px}
+#bandTable [data-action=insert]{flex-basis:100%}
+#bandTable .bandExtra{display:flex;flex-wrap:wrap;grid-column:1/-1;gap:5px;align-items:center;padding:3px 6px 6px;background:#112832;border-radius:6px}
 #bandTable .bandExtra label{margin:0;display:flex;gap:5px;align-items:center;flex:1;white-space:nowrap;font-size:12px}
 #bandTable .bandExtra input{max-width:70px}
 .bandExtra button{padding:2px 8px;background:#223948;white-space:nowrap}
@@ -80,4 +81,29 @@
  #imageSize:has(+ #changeImage + #uncropImage:not([hidden])){display:none}
  #legendBounds{gap:4px}
  #legendStart{padding:9px}
+}
+/* 海陸分開校準。單一刻度占用原本兩個上下限欄位。 */
+#bandStyles label{margin-top:0;color:#bcd9d5;font-size:13px}
+#bandStyles i{display:block;height:6px;border-radius:3px;margin-top:6px}
+.bandHead.withRamps span:nth-child(3),.rampPoint .lo{grid-column:span 2}
+#bandTable .rampPoint .lo,#heightRanges .rampPoint .lo{color:#98efde;border-color:#387165;background:#0e2729}
+#legendMode{margin-left:6px;max-width:150px}
+#legendReview #keepOther{display:flex;gap:6px;align-items:center;margin:9px 0 0;cursor:pointer}
+#legendReview #keepOther input{height:16px;width:16px;margin:0;accent-color:var(--accent)}
+#rampRange{margin-top:10px;padding-block:6px 9px;border-block:1px solid #284150}
+#rampRange input{width:100%;display:block;margin-top:3px}
+#rampRange strong{font-size:13px;color:#bfe7de}
+#rampRange .link{font-size:13px;min-height:26px}
+#rampRange .legendPair{margin-top:2px}
+#legendList>div{overflow-wrap:anywhere}
+#legendList i{flex:none}
+#legendList span{white-space:nowrap}
+@media(max-width:740px){
+ #legendSteps .switch{width:100%}
+ #legendSteps .switch button{flex:auto}
+ #legendAxis,#legendMode{margin-left:3px}
+ #legendMode{max-width:115px}
+ #legendPicker:has(#rampRange:not([hidden])) #legendStage{height:clamp(140px,24dvh,270px)}
+ #legendReview #keepOther{min-height:25px;margin-top:4px}
+ #rampRange{margin-top:5px;padding:3px 0 6px}
 }

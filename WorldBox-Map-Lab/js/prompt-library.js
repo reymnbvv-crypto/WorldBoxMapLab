@@ -2,7 +2,7 @@
 // 提示詞和圖例共用本機範本管理，格式、儲存鍵及內容驗證分開。
 MapLab.presetLibrary=({kind,root,read,validate,apply,changed})=>{
   const legends=kind==='legends',prefix=legends?'legendPreset':'preset',subject=legends?'圖例':'提示詞';
-  const format='WorldBoxMapLab.'+kind,key=format+'.v1',maxBytes=2*1024*1024;
+  const format='WorldBoxMapLab.'+kind,version=legends?2:1,key=format+'.v'+version,maxBytes=2*1024*1024;
   root.innerHTML=`
     <summary>我的${legends?'圖例':''}範本</summary>
     <div class="libraryGrid">
@@ -26,7 +26,7 @@ MapLab.presetLibrary=({kind,root,read,validate,apply,changed})=>{
         <input id="${prefix}File" type="file" accept=".json,application/json" hidden>
       </div>
       <div id="${prefix}Status" role="status" aria-live="polite"></div>
-      <p class="muted">${legends?'包含色票、標尺、水深來源和色差設定。不含圖檔與裁切範圍。':'儲存時會包含手動編輯的文字。'}範本留在目前瀏覽器，換裝置或切換線上與離線版前請先匯出備份。</p>
+      <p class="muted">${legends?'包含色票、漸層、標尺、水深來源和色差設定。不含圖檔與裁切範圍。':'儲存時會包含手動編輯的文字。'}範本留在目前瀏覽器，換裝置或切換線上與離線版前請先匯出備份。</p>
     </div>`;
   const get=id=>root.querySelector('#'+prefix+id);
   const input=get('Name'),list=get('List'),file=get('File'),status=get('Status');
@@ -66,7 +66,7 @@ MapLab.presetLibrary=({kind,root,read,validate,apply,changed})=>{
   function parse(text){
     let data;
     try{data=JSON.parse(text);}catch{throw Error('無法解析 JSON，請選擇完整的範本檔。');}
-    if(!object(data,['format','version','items'])||data.format!==format||data.version!==1||
+    if(!object(data,['format','version','items'])||data.format!==format||![1,version].includes(data.version)||
        !Array.isArray(data.items)||data.items.length>100)throw Error('不支援這個範本檔的格式、版本或數量。');
     const names=new Set();
     return data.items.map((item,i)=>{
@@ -74,11 +74,12 @@ MapLab.presetLibrary=({kind,root,read,validate,apply,changed})=>{
       const name=nameOf(item.name);
       if(names.has(name))throw Error('範本檔內有重複的名稱。');
       names.add(name);
+      if(legends&&data.version===1&&item.payload?.ramps)throw Error('舊版圖例範本不支援漸層設定。');
       validate(item.payload);
       return {name,payload:item.payload};
     });
   }
-  const serialize=items=>JSON.stringify({format,version:1,items});
+  const serialize=items=>JSON.stringify({format,version,items});
   const temporary='變更僅暫存在本頁，請在重新整理前匯出。';
   function save(next,index,message){
     if(next.length>100)throw Error('最多保留 100 個範本，請先整理已存範本。');
@@ -94,9 +95,11 @@ MapLab.presetLibrary=({kind,root,read,validate,apply,changed})=>{
   }
   try{
     snapshot=localStorage.getItem(key);
-    if(snapshot!==null){
-      if(new Blob([snapshot]).size>maxBytes)throw Error();
-      items=parse(snapshot);
+    // 首次開啟新版時沿用舊圖例，直到玩家主動儲存才寫入新版儲存鍵。
+    const stored=legends&&snapshot===null?localStorage.getItem(format+'.v1'):snapshot;
+    if(stored!==null){
+      if(new Blob([stored]).size>maxBytes)throw Error();
+      items=parse(stored);
     }
   }catch{warning='無法讀取本機範本。'+temporary;}
   render();report();

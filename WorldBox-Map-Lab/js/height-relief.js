@@ -62,7 +62,8 @@ MapLab.heightRelief=(()=>{
         }
         lower[i]=Math.min(0,base[i]);upper[i]=Math.max(ceiling,base[i]);
       }else{
-        const row=kind==='bands'&&palette[values[i]-1];
+        // 漸層已內插為每格單一高度。色票編號只記最近的錨點，不能用它取代該格高度。
+        const row=kind==='bands'&&!config.ramps?.land&&palette[values[i]-1];
         // 原校準使用 Float32。小數單點與極窄色帶可能因浮點捨入超出圖例，
         // 這時只修正物理高度的顯示值，保留原來的工作刻度。
         if(row&&(reference[i]<row.min||reference[i]>row.max)){

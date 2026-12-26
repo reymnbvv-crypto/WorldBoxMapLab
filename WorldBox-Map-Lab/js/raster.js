@@ -111,16 +111,39 @@ MapLab.raster=(()=>{
     });
   }
 
+  // 各段色票可能代表不同高差。縮圖時平均物理高度，隨後還原成圖例位置，
+  // 讓玩家之後仍能重校刻度。單一像素和同色區直接保留原始的位置碼。
+  function heightAt(stops,p){
+    const last=stops.length-1,j=Math.min(last-1,Math.floor(p*last/65535));
+    const a=stops[j],b=stops[j+1];
+    return p===b.position?b.height:a.height+(b.height-a.height)*((p-a.position)/(b.position-a.position));
+  }
+  function average(stops,height,t,positions,values){
+    let lo=0,hi=stops.length-1;
+    const up=stops[lo].height<stops[hi].height;
+    while(hi-lo>1){
+      const j=(lo+hi)>>1;
+      if(up?height<stops[j].height:height>stops[j].height)hi=j;
+      else lo=j;
+    }
+    const a=stops[lo],b=stops[hi];
+    const f=Math.min(1,Math.max(0,(height-a.height)/(b.height-a.height)));
+    const p=Math.round(a.position+(b.position-a.position)*f);
+    positions[t]=p;
+    values[t]=p-a.position<=b.position-p?a.id:b.id;
+  }
   // 先決定海陸與小島去留，才從相同座標的同類樣本取高度。不混入海水、
-  // 透明和補海像素。色階採覆蓋面積最大的圖例，兩層等大時保留為未知。
+  // 透明和補海像素。離散色階採覆蓋面積最大的圖例，兩層等大時保留為未知。
   function heights(source,result,cols,rows,frame){
     const {land,w,h}=result,n=w*h,gray=source.kind==='gray';
     const values=new Uint8Array(n),quality=new Uint8Array(n),unknown=new Uint8Array(n);
     if(!gray)result.ambiguous=new Uint8Array(n);
+    if(source.positions)result.positions=new Uint16Array(n);
     const areas=new Float64Array(256),scores=new Float64Array(256),used=new Uint8Array(256);
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){
       const col=cols[x],row=rows[y],t=(h-1-y)*w+x;
-      let weight=0,sum=0,score=0,count=0,missing=0,tied=0;
+      const stops=source.rampStops?.[land[t]];
+      let weight=0,sum=0,score=0,count=0,missing=0,tied=0,mixed=false;
       for(let a=0;a<row.length;a++)for(let b=0;b<col.length;b++){
         const i=row[a].index+col[b].index;
         if(source.land[i]!==land[t])continue;
@@ -133,12 +156,22 @@ MapLab.raster=(()=>{
         const area=row[a].weight*col[b].weight,v=source.values[i];
         if(gray){
           weight+=area;sum+=v*area;score+=q*area;
+        }else if(stops){
+          const p=source.positions[i];
+          if(!weight){result.positions[t]=p;values[t]=v;}
+          else if(!mixed&&p!==result.positions[t]){
+            mixed=true;
+            sum=heightAt(stops,result.positions[t])*weight;
+          }
+          if(mixed)sum+=heightAt(stops,p)*area;
+          weight+=area;score+=q*area;
         }else{
           if(!areas[v])used[count++]=v;
           areas[v]+=area;scores[v]+=q*area;
         }
       }
       if(gray&&weight)values[t]=Math.round(sum/weight);
+      if(mixed)average(stops,sum/weight,t,result.positions,values);
       if(count){
         let best=0,second=0;
         for(let j=0;j<count;j++){
@@ -176,6 +209,10 @@ MapLab.raster=(()=>{
       throw Error('圖片辨識圖層格式錯誤。');
     if(source.values&&(!['gray','bands'].includes(source.kind)||
       source.ambiguous!==undefined&&(!(source.ambiguous instanceof Uint8Array)||source.ambiguous.length!==width*height)||
+      (source.positions!==undefined||source.rampStops!==undefined)&&
+        (source.kind!=='bands'||!(source.positions instanceof Uint16Array)||source.positions.length!==width*height||
+          !Array.isArray(source.rampStops)||source.rampStops.length!==2||
+          source.rampStops.some(group=>group!==null&&(!Array.isArray(group)||group.length<2||group.length>32)))||
       ![source.values,source.quality,source.unknown]
       .every(a=>a instanceof Uint8Array&&a.length===width*height)))
       throw Error('圖片高度圖層格式錯誤。');

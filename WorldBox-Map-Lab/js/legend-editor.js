@@ -1,5 +1,5 @@
 'use strict';
-// 只在匯入時使用容差和原圖範圍。成圖保存的是辨識後的色票編號與可信度。
+// 容差和原圖範圍只在匯入時使用。成圖保留色票編號、可信度與漸層位置。
 MapLab.legendEditor=(()=>{
   const $=id=>document.getElementById(id);
   function decorate(row,index,count,tolerance){
@@ -8,7 +8,8 @@ MapLab.legendEditor=(()=>{
     const extra=document.createElement('div');
     extra.className='bandExtra';extra.hidden=true;
     extra.innerHTML='<label>個別容差<input type="number" class="rowTolerance" min="0" max="255" placeholder="共用"></label>'+
-      '<button type="button" data-action="up">上移</button><button type="button" data-action="down">下移</button>';
+      '<button type="button" data-action="up">上移</button><button type="button" data-action="down">下移</button>'+
+      '<button type="button" data-action="insert" hidden>插入中間校準點</button>';
     const input=extra.querySelector('input');
     input.value=tolerance??'';
     row.classList.toggle('customTolerance',input.value!=='');
@@ -19,12 +20,13 @@ MapLab.legendEditor=(()=>{
   function create({source,pixels,setRegion,editor,initial,rescan,pick,highlight,message}){
     const table=$('bandTable'),metric=$('bandMetric'),range=$('bandTolerance'),similar=$('similarBands');
     const undo=$('undoBands'),note=$('estimatedBands');
+    const ramp=MapLab.rampUI;
     let selected=0,previous,drag;
     const defaults=()=>({rows:initial().palette.map(r=>({...r,tolerance:null})),unit:'m',
       ceiling:6000,estimated:false,depth:'auto',metric:'rgb',tolerance:40});
-    const read=()=>({rows:editor.palette(true),unit:$('altUnit').value,ceiling:$('altCeiling').valueAsNumber,
+    const read=()=>({rows:editor.palette(true),...(editor.ramps?{ramps:editor.ramps}:{}),unit:$('altUnit').value,ceiling:$('altCeiling').valueAsNumber,
       estimated:!note.hidden,depth:$('bandDepth').value,metric:metric.value,tolerance:+range.value});
-    const matching=({rows,metric,tolerance})=>({metric,tolerance,tolerances:rows.map(r=>r.tolerance)});
+    const matching=({rows,metric,tolerance,ramps})=>({metric,tolerance,...(ramps?{ramps}:{}),tolerances:rows.map(r=>r.tolerance)});
     const options=()=>{
       const data=read();
       data.rows.forEach(({tolerance},i)=>{
@@ -35,12 +37,14 @@ MapLab.legendEditor=(()=>{
     };
     function validate(data){
       const keys=Object.keys(defaults());
+      if(data&&Object.hasOwn(data,'ramps'))keys.push('ramps');
       if(!data||typeof data!=='object'||Array.isArray(data)||keys.length!==Object.keys(data).length||
          !keys.every(k=>Object.hasOwn(data,k))||typeof data.estimated!=='boolean'||
          !['auto','coast','legend'].includes(data.depth)||!Array.isArray(data.rows)||
          data.rows.some(r=>!r||!Object.hasOwn(r,'tolerance')))throw Error('圖例範本格式或水深來源無效。');
       const palette=data.rows.map(({tolerance,...row})=>row);
-      MapLab.elevation.settings({...initial(),unit:data.unit,ceiling:data.ceiling,palette});
+      MapLab.elevation.settings({...initial(),unit:data.unit,ceiling:data.ceiling,palette,
+        ...(keys.includes('ramps')?{ramps:data.ramps}:{})});
       MapLab.altimetry.similar(palette,matching(data));
     }
     function reset(){
@@ -50,7 +54,8 @@ MapLab.legendEditor=(()=>{
     function populate(d=defaults()){
       selected=0;
       metric.value=d.metric;range.value=d.tolerance;
-      editor.populate({...initial(),unit:d.unit,ceiling:d.ceiling,estimated:d.estimated,palette:d.rows},d.depth);
+      editor.populate({...initial(),unit:d.unit,ceiling:d.ceiling,estimated:d.estimated,palette:d.rows,ramps:d.ramps},d.depth);
+      for(const type of ramp.types)$(type+'Style').value=d.ramps?.[type]?'ramp':'bands';
     }
     function select(number){
       selected=number;
@@ -84,17 +89,22 @@ MapLab.legendEditor=(()=>{
       if(index<0)table.lastElementChild.querySelector('select').focus();
       return true;
     }
-    const openPicker=MapLab.legendPicker({source,pixels,apply(rows,selection){
-      const next=read();
-      if(next.unit==='relative')rows=rows.map(r=>({...r,min:r.min/6000,max:r.max/6000}));
-      replace({...next,estimated:true,rows},selection);
+    const openPicker=MapLab.legendPicker({source,pixels,read,apply(data,selection){
+      replace(data,selection);
       $('mainColors').hidden=true;
     }});
+    for(const type of ramp.types)$(type+'Style').oninput=e=>{
+      e.stopPropagation();
+      replace(ramp.convert(read(),type,e.target.value==='ramp'));
+    };
     $('captureLegend').onclick=()=>openPicker(false);
     $('estimateBands').onclick=()=>openPicker(true);
     $('confirmBands').onclick=()=>replace({...read(),estimated:false});
     $('standardBands').onclick=()=>replace(defaults());
-    $('oneBand').onclick=()=>replaceRows(editor.palette(true).slice(0,1));
+    $('oneBand').onclick=()=>{
+      const data=read();delete data.ramps;
+      replace({...data,rows:data.rows.slice(0,1)});
+    };
     $('reverseHeights').onclick=()=>{
       const rows=editor.palette(true);
       for(const type of ['land','water']){
@@ -121,6 +131,20 @@ MapLab.legendEditor=(()=>{
       add('#'+c.toString(16).padStart(6,'0'));
     };
     $('sampleBand').onclick=()=>pick(-1);
+    function insert(i){
+      const data=read(),{rows}=data,a=rows[i];
+      const b=rows.find((r,j)=>j>i&&r.type===a.type);
+      if(!b||!data.ramps?.[a.type])return;
+      if(rows.length>=32)return message('最多設定 32 個色票。');
+      const mid=Number(((a.min+b.min)/2).toPrecision(10));
+      if(!Number.isFinite(mid)||mid===a.min||mid===b.min)return message('請先填入兩個不同的有效刻度。');
+      const channel=(r,k)=>parseInt(r.color.slice(k,k+2),16);
+      const color='#'+[1,3,5].map(k=>Math.round((channel(a,k)+channel(b,k))/2).toString(16).padStart(2,'0')).join('').toUpperCase();
+      if(rows.some(r=>r.color===color))return message('中間色與現有色票相同，請從原圖挑選其他顏色。');
+      rows.splice(i+1,0,{color,type:a.type,min:mid,max:mid,tolerance:null});
+      replace({...data,estimated:true},undefined,i+2);
+      table.children[i+1].querySelector('.lo').focus();
+    }
     function move(i,j){
       const rows=editor.palette(true);
       if(i===j||!rows[i]||!rows[j])return;
@@ -138,6 +162,7 @@ MapLab.legendEditor=(()=>{
         case 'focus':select(selected===i+1?0:i+1);highlight();return;
         case 'up':return move(i,i-1);
         case 'down':return move(i,i+1);
+        case 'insert':return insert(i);
         case 'remove':{
           const rows=editor.palette(true);
           if(rows.length===1)return message('請保留至少一個色票。');
@@ -171,6 +196,7 @@ MapLab.legendEditor=(()=>{
     table.ondragend=clearDrag;
     function sync(){
       const data=read(),rows=data.rows;
+      ramp.sync(data);
       $('bandCount').textContent=rows.length+' 個色票';
       similar.hidden=true;similar.replaceChildren();
       // 即使重複色票使高度設定失效，仍須讓玩家用近色建議修正。

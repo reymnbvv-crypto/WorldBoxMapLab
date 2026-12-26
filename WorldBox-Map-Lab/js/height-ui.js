@@ -54,7 +54,7 @@ MapLab.heightUI=(()=>{
     const presets=Array.from(field('Presets').children);
     const bounded=()=>mode.value==='bounded';
     const invalid=()=>bounded()&&!error.validity.valid;
-    let kind,lastUnit,wasBounded;
+    let kind,lastUnit,wasBounded,panelRamp;
     for(const button of presets)button.onclick=()=>{
       error.value=button.value;
       error.dispatchEvent(new Event('input',{bubbles:true}));
@@ -80,7 +80,8 @@ MapLab.heightUI=(()=>{
         return;
       }
       const gray=kind==='gray',amount=error.valueAsNumber;
-      field('Label').textContent=gray?'容許誤差 ±':'色帶額外誤差 ±';
+      const continuous=gray||(prefix==='tune'?panelRamp:$('landStyle').value==='ramp');
+      field('Label').textContent=continuous?'容許誤差 ±':'色帶額外誤差 ±';
       presets.forEach((button,i)=>{
         const value=(percent?[0,2,5,10]:[0,100,300,500])[i];
         button.value=value;
@@ -90,11 +91,11 @@ MapLab.heightUI=(()=>{
       const equivalent=percent&&ceiling>0?'換算上限的 '+amount+'% 為 '+Number((ceiling*amount/100).toPrecision(5))+(relative?'。':' 公尺。'):'';
       hint.textContent=invalid()?'請輸入 0 到 '+error.max+(percent?'%':' 公尺')+' 的誤差。':
         !+field('Strength').value?'起伏強度為 0，保留原始山勢。':
-        !amount?(gray?'已知灰階高度固定。選擇大於 0 的誤差，才可重抽這些格子的山勢。':'嚴守原色帶上下限。在色帶內生成山脊、谷地與山口。'):
-        equivalent+(gray?'在各格高度的誤差內生成山勢。':'各陸地色帶的上下限都會向外放寬。');
+        !amount?(continuous?'已知'+(gray?'灰階':'漸層')+'高度固定。選擇大於 0 的誤差，才可重抽這些格子的山勢。':'嚴守原色帶上下限。在色帶內生成山脊、谷地與山口。'):
+        equivalent+(continuous?'在各格高度的誤差內生成山勢。':'各陸地色帶的上下限都會向外放寬。');
     }
     function populate(config,limits,draft){
-      kind=config.kind;wasBounded=prefix==='tune'&&!!limits;
+      kind=config.kind;panelRamp=config.ramps?.land;wasBounded=prefix==='tune'&&!!limits;
       const values=limits||draft||MapLab.heightPlan.defaults(config);
       mode.value=limits?'bounded':'faithful';
       unit.value=lastUnit=values.unit;error.value=values.error;
@@ -137,8 +138,8 @@ MapLab.heightUI=(()=>{
         slider('heightMountain','山地敏感度')+slider('heightPlateau','高原保留程度')+
         '<p class="muted">敏感度愈高愈容易成山。保留程度愈高，平坦高地愈適合通行。兩者都不會改動高程。</p>':'');
     const table=$(editing?'heightRanges':'bandTable'),depth=$(depthId);
-    let kind,waterBands=0;
-    const coast=()=>kind==='bands'&&(depth.value==='coast'||depth.value==='auto'&&waterBands<2);
+    let kind,ramps,waterBands=0;
+    const coast=()=>kind==='bands'&&(depth.value==='coast'||depth.value==='auto'&&!ramps?.water&&waterBands<2);
     function note(){
       const m=field('Unit').value==='m';
       field('UnitNote').textContent=(m?'換算上限對應工坊最高地勢，原海拔會另行保留。':'無標尺時可用 0～1 表示相對高低。水深 1 對應 6,000 公尺。')+
@@ -178,6 +179,7 @@ MapLab.heightUI=(()=>{
         const color=editing?row.dataset.color:row.querySelector('input').value.toUpperCase();
         const item={color,type,min:type==='ignore'?0:row.querySelector('.lo').valueAsNumber,
           max:type==='ignore'?0:row.querySelector('.hi').valueAsNumber};
+        if(ramps?.[type])item.max=item.min;
         if(full){
           const input=row.querySelector('.rowTolerance');
           item.tolerance=input.value||input.validity.badInput?input.valueAsNumber:null;
@@ -192,7 +194,7 @@ MapLab.heightUI=(()=>{
       note();
     };
     function populate(config,choice){
-      kind=config.kind;
+      kind=config.kind;ramps=config.ramps;
       $(depthId+'Field').hidden=kind!=='bands';
       depth.value=editing?config.depth||'legend':choice||'auto';
       waterBands=0;
@@ -206,6 +208,7 @@ MapLab.heightUI=(()=>{
         $('heightLandform').value=config.landform??1;
         $('heightMountain').value=config.mountain;$('heightPlateau').value=config.plateau;
         $('bandEdit').hidden=kind!=='bands';
+        $('bandEdit').querySelector('summary').textContent=ramps?'重校漸層刻度與色帶':'重校色帶上下限';
       }
       if(!editing)$('estimatedBands').hidden=!config.estimated;
       rows(config.palette);note();
@@ -216,19 +219,29 @@ MapLab.heightUI=(()=>{
       if(kind!=='bands')return;
       const auto=depth.value==='auto';
       if(auto&&grid)waterBands=MapLab.altimetry.waterBands(grid);
-      const result=auto?'占可信水格至少 1% 的水色有 '+waterBands+' 種。':'';
+      const result=auto?(ramps?.water?'已指定水深漸層。':'占可信水格至少 1% 的水色有 '+waterBands+' 種。'):'';
       const estimated=coast();
       $(depthId+'Note').textContent=result+(estimated?
         '水色只標示水域，工坊依距岸遠近推估水深。':
-        '依水域色票的上下限還原水深，缺值依距岸推估。');
+        ramps?.water?'依水域校準點內插水深，缺值依距岸推估。':'依水域色票的上下限還原水深，缺值依距岸推估。');
       const bands=palette();
       bands.forEach(({type,min,max},i)=>{
         const row=table.children[i];
         // 保留水深數值供切回圖例。若玩家正修正錯誤輸入，避免把欄位鎖住。
         const valid=min>=0&&min<=max&&max<=65535;
-        const inactive=type==='ignore'||type==='water'&&estimated&&valid;
-        row.querySelector('.lo').disabled=row.querySelector('.hi').disabled=inactive;
+        const point=!!ramps?.[type];
+        const inactive=type==='ignore'||type==='water'&&estimated&&valid&&!point;
+        const lo=row.querySelector('.lo'),hi=row.querySelector('.hi');
+        lo.disabled=inactive;hi.disabled=inactive||point;hi.hidden=point;
+        row.classList.toggle('rampPoint',point);
+        if(!editing)row.querySelector('[data-action=insert]').hidden=!point||!bands.some((r,j)=>j>i&&r.type===type);
+        if(point)hi.value=lo.value;
+        lo.setAttribute('aria-label','第 '+(i+1)+' 色'+(point?'漸層刻度':'下限'));
       });
+      const head=table.previousElementSibling;
+      head.classList.toggle('withRamps',!!ramps);
+      head.children[2].textContent=ramps?'漸層刻度／色塊上下限':'下限';
+      head.children[3].hidden=!!ramps;
       for(let i=0;i<bands.length;i++)for(let j=0;j<i;j++){
         const a=bands[i],b=bands[j];
         if(a.type==='water'&&estimated)continue;
@@ -243,12 +256,12 @@ MapLab.heightUI=(()=>{
       return MapLab.elevation.settings({kind,unit:field('Unit').value,
         low:field('Low').valueAsNumber,high:field('High').valueAsNumber,
         reverse:field('Direction').value==='dark',ceiling:field('Ceiling').valueAsNumber,
-        palette:kind==='bands'?palette():[],mountain:editing?+$('heightMountain').value:50,
+        palette:kind==='bands'?palette():[],...(ramps?{ramps}:{}),mountain:editing?+$('heightMountain').value:50,
         plateau:editing?+$('heightPlateau').value:70,...(coast()?{depth:'coast'}:{}),
         ...(kind==='bands'&&(editing?!$('tuneConfirm').hidden&&!$('tuneConfirmed').checked:!$('estimatedBands').hidden)?{estimated:true}:{}),
         ...(editing&&$('heightLandform').value==='1'?{}:{landform:MapLab.heightLandform.version})});
     }
-    return {populate,read,rows,palette,syncBands,coast};
+    return {populate,read,palette,syncBands,coast,get ramps(){return ramps;}};
   }
 
   function importer(actions){
@@ -371,13 +384,15 @@ MapLab.heightUI=(()=>{
     function populate(r){
       const {c,pick:v}=r,config=c.elevation.config,{quality,heights,movable,unrepresentable}=v.terrain.alt;
       // 同一張圖在本頁切回約束模式時，保留尚未寫進忠實設定的調整值。
-      const draft=previous===c.elevation.values?plan.draft():null;
-      previous=c.elevation.values;
+      const draft=previous?.values===c.elevation.values&&previous.positions===c.elevation.positions?plan.draft():null;
+      previous=c.elevation;
       editor.populate(config);
       plan.populate(config,c.heightPlan?.limits,draft);
       rainSeed=c.rainSeed;
       MapLab.heightDistribution.render($('heightBins'),v,config,c.heightPlan?.limits);
-      $('heightSource').textContent=config.kind==='bands'?config.palette.length+' 層色票'+(config.estimated?' · 推估':''):'8 位元灰階';
+      const mode=config.ramps?(config.ramps.land&&config.ramps.water?'海陸漸層':config.ramps.land?'陸高漸層':'水深漸層'):
+        config.kind==='bands'?config.palette.length+' 層色票':'8 位元灰階';
+      $('heightSource').textContent=mode+(config.estimated?' · 推估':'');
       $('heightWater').checked=c.hydrology.water;
       $('heightDensity').value=c.density;$('heightWidth').value=c.riverWidth;
       $('heightLakes').value=c.hydrology.lakes;

@@ -71,6 +71,7 @@
 <script defer src="./js/image.js"></script>
 <script defer src="./js/legend.js"></script>
 <script defer src="./js/prompt-library.js"></script>
+<script defer src="./js/ramp-ui.js"></script>
 <script defer src="./js/legend-picker.js"></script>
 <script defer src="./js/legend-editor.js"></script>
 <script defer src="./js/height-distribution.js"></script>
@@ -86,7 +87,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.14.0</small></div>
+  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.14.1</small></div>
   <div class="actions"><span class="offline"><i></i>本機離線</span>
     <button id="openImage"><i data-icon="image"></i>匯入圖片</button>
     <button id="openPrompts" class="plain" title="AI 地圖提示詞產生器">AI 提示詞</button>
@@ -518,9 +519,14 @@
             <button type="button" id="captureLegend">框選圖例</button>
             <button type="button" id="estimateBands">無圖例推估</button>
           </div>
+          <div class="legendPair" id="bandStyles">
+            <label>陸地<select id="landStyle"><option value="bands">離散色塊</option><option value="ramp">連續漸層</option></select><i id="landStrip"></i></label>
+            <label>水域<select id="waterStyle"><option value="bands">離散色塊</option><option value="ramp">連續漸層</option></select><i id="waterStrip"></i></label>
+          </div>
+          <p class="muted" id="rampNote" hidden>漸層依同類色票順序連線。每列只填一個刻度，請依序升高或降低。點編號可插入中間校準點。</p>
           <details id="legendLibrary"></details>
           <div id="estimatedBands" hidden>
-            <p>高度與水深為色彩推估。請到下方核對用途與上下限。</p>
+            <p>高度與水深刻度待核對。請確認下方色票的用途與數值。</p>
             <button type="button" id="confirmBands" class="link">已確認刻度</button>
           </div>
         </section>
@@ -612,6 +618,12 @@
     <div class="legendSource">
       <div id="legendSteps" class="row">
         <div class="switch"><button data-mark="key" aria-pressed="true">框選色帶</button><button data-mark="map" aria-pressed="false">裁切地圖</button></div>
+        <label>圖例類型<select id="legendMode">
+          <option value="auto">自動判斷</option>
+          <option value="land">陸高漸層</option><option value="water">水深漸層</option>
+          <option value="bands">全圖離散色塊</option>
+          <option value="landBands">陸地色塊</option><option value="waterBands">水域色塊</option>
+        </select></label>
         <label>讀取方向<select id="legendAxis">
           <option value="auto">自動</option><option value="x">橫向</option><option value="y">縱向</option>
         </select></label>
@@ -629,6 +641,14 @@
     <section id="legendReview">
       <h3 id="legendResult">尚未選取色帶</h3>
       <p id="legendAdvice" role="status"></p>
+      <div id="rampRange" hidden>
+        <div class="row"><strong id="rampDirection"></strong><button type="button" class="link" id="swapRamp">對調</button></div>
+        <div class="legendPair">
+          <label>起點<input id="rampStart" type="number" step="any" max="65535"></label>
+          <label>終點<input id="rampEnd" type="number" step="any" max="65535"></label>
+        </div>
+      </div>
+      <label id="keepOther" hidden><input type="checkbox" id="keepOtherBands" checked><span></span></label>
       <div id="legendSwatches"></div>
       <div id="legendList"></div>
     </section>
