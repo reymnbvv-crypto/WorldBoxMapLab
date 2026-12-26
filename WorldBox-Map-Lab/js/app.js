@@ -30,7 +30,7 @@
    '<p>請先備份。若同名資料夾已存在，請改用空槽，勿合併或覆寫。確認 map.wbox 直接位於存檔槽資料夾內。</p>';
  const set=(id,t)=>$(id).textContent=t;
  const canvas=$('map'),ctx=canvas.getContext('2d');
- let source,world,terrain,original,layer='terrain',ratio=1,dx=0,dy=0,grid=false,pin,hover,drag,queued=false,report;
+ let source,world,terrain,original,layer='terrain',ratio=1,cx,cy,grid=false,pin,hover,drag,queued=false,report;
  let sw=0,sh=0,toastId,processing=false;
  const clamp=(n,min,max)=>Math.min(Math.max(n,min),max);
  const header=()=>world.demo?'範例地圖':world===source?'版本 '+world.version:'匯出預覽';
@@ -72,7 +72,7 @@
  $('open').onclick=choose;
  $('guide').onclick=()=>modal('使用說明',
   '<h3>1　生成與比較</h3><p>選擇「風格」，在「世界」設定尺寸與種子，再按「套用並生成」。自訂混合按權重配置海岸與地勢，主構圖可手動指定。大陸差異會依同一種子調整各核心。主要大陸以河湖生成前的陸地計算。</p>'+
-  '<p>「儲存設定」保留種子、演算法版本與選定方案。每邊 2–23 區塊，共最多 299 區塊。v0.11.0 沿用 v0.6.11 隨機地形，內建存檔範本尚未在遊戲中測試。</p>'+
+  '<p>「儲存設定」保留種子、演算法版本與選定方案。每邊 2–23 區塊，共最多 299 區塊。v0.11.1 沿用 v0.6.11 隨機地形，內建存檔範本尚未在遊戲中測試。</p>'+
   '<h3>圖片生成地圖</h3><p>按「匯入圖片」或拖入單張 PNG、JPEG。用「取海色」或「取陸色」點選原圖，調整色彩容差。透明剪影可用「透明度」。手繪圖選「線稿」會填滿封閉區域，湖泊也會填滿。缺口修補可能接合狹窄海峽，請用疊合預覽確認。</p>'+
   '<p>拖曳或按方向鍵移動圖片，設定縮放及區塊尺寸。擴圖預設補海，貼邊大陸可選「延伸邊緣」。保留小島會嘗試替消失的島嶼補一格。生成前請儲存原世界設定。</p>'+
   '<p>「忠實還原」依距岸遠近生成高度，預設保留所有陸格。「依輪廓生成」依海陸和分區安排山脈、平原及河湖。兩種方式都只讀取圖片的海陸輪廓。儲存設定包含遮罩、可信度和生成參數，重新辨識時仍需原圖。按「回預設世界」返回隨機生成器。</p>'+
@@ -84,7 +84,7 @@
   '<p>「測點」依選取的陸塊顯示陸路與水路。可按字母定位起終點。路線中斷不會自動挖通或填平地形。若要回到原圖的地形，請按「山川」的「回距岸坡度」。</p>'+
   '<h3>隨機世界的局部重算與加島</h3><p>使用 v0.6.11 地形，到「調整」選擇重算類別，或按「新增島嶼」點選海面。調整半徑或重抽輪廓，確認後會更新三案，可復原最近一次調整。換種子、尺寸或演算法會清除手動島嶼，建議先儲存設定。</p>'+
   '<h3>批量生成</h3><p>依相同參數生成 2 至 6 個不同種子的世界。點縮圖放大，保留喜歡的候選圖，再重抽其餘位置。選用後仍能比較三種地形方案。</p>'+
-  '<h3>2　探索地圖</h3><p>滑鼠滾輪縮放，拖曳平移，點一下鎖定座標，再點同一格或按 Esc 解除。可用方向鍵移動、＋／－縮放、0 重設。左下角為 (0, 0)。地形圖按地格代表色繪製，原圖另外包含植被與建物。</p>'+
+  '<h3>2　探索地圖</h3><p>可把任一角拖到預覽中央，用滾輪放大游標指向的地格。點一下鎖定座標，用方向鍵逐格移動，再點同一格或按 Esc 解除。＋／－以畫面中央縮放。按縮放百分比、「適合視窗」或在地圖上按 0 回到全圖。左下角為 (0, 0)。地形圖按地格代表色繪製，原圖另外包含植被與建物。</p>'+
   '<h3>3　匯出 ZIP</h3><p>生成器內建版本 17 空白範本。可改世界名稱並輸入空槽號碼，或選「五個檔案平放」。匯出選項不會寫入地形設定。自選相容空白範本會沿用法則、鏡頭縮放與空白統計庫。</p>'+
   '<p>開啟既有存檔後，A 原樣往返保留原資料，可能包含玩家資訊。B 在全深海範本的 (3, 7)、(25, 9)、(8, 31) 放入沙地、低土、山地。空白模式保留全深海。這三種驗證輸出都平放五檔。</p>'+
   '<h3>4　透過檔案總管放入遊戲（Windows）</h3><p>先解壓至暫存位置，再把 save 加上槽號的資料夾整個複製到下列位置。平放格式請先自建空槽資料夾，再放入五檔。</p>'+slotHelp+
@@ -326,19 +326,32 @@
    });
  };
 
+ // 預覽中心以左上角為原點，單位為格。限制在最外一圈格心，四角都能置中。
+ const cellSize=()=>Math.min(sw/world.w,sh/world.h)*ratio;
+ function moveTo(x,y){
+   cx=clamp(x,.5,world.w-.5);
+   cy=clamp(y,.5,world.h-.5);
+   queue();
+ }
  function geometry(){
-   const s=Math.min(sw/world.w,sh/world.h)*ratio;
-   return {s,x:(sw-world.w*s)/2+dx,y:(sh-world.h*s)/2+dy};
+   const s=cellSize();
+   return {s,x:sw/2-cx*s,y:sh/2-cy*s};
  }
- function fitView(){ratio=1;dx=dy=0;hover=null;if(world?.generated&&studio.analysing())pin=null;queue();}
+ function fitView(){
+   ratio=1;hover=null;
+   if(world.generated&&studio.analysing())pin=null;
+   moveTo(world.w/2,world.h/2);
+ }
  function zoom(f,x=sw/2,y=sh/2){
-   const old=ratio;
+   const old=cellSize();
+   if(!old)return;
    ratio=clamp(f,.5,Math.max(32,world.w/8));
-   dx=(dx+sw/2-x)*ratio/old+x-sw/2;
-   dy=(dy+sh/2-y)*ratio/old+y-sh/2;
-   hover=null;queue();
+   // 補回游標到畫面中心的距離在縮放前後相差的格數。
+   const delta=1/old-1/cellSize();
+   hover=null;
+   moveTo(cx+(x-sw/2)*delta,cy+(y-sh/2)*delta);
  }
- function center(x,y){const {s}=geometry();dx=(world.w/2-x-.5)*s;dy=(y+.5-world.h/2)*s;queue();}
+ function center(x,y){moveTo(x+.5,world.h-y-.5);}
  function locate(){
    const scale=Math.min(sw/40,sh/45);
    ratio=scale/Math.min(sw/world.w,sh/world.h);
@@ -354,9 +367,7 @@
  function paint(){
    queued=false;
    if(!world||!sw||!sh)return;
-   const {s}=geometry(),W=world.w*s,H=world.h*s;
-   dx=clamp(dx,-Math.abs(W-sw)/2,Math.abs(W-sw)/2);dy=clamp(dy,-Math.abs(H-sh)/2,Math.abs(H-sh)/2);
-   const {x,y}=geometry();
+   const {s,x,y}=geometry(),W=world.w*s,H=world.h*s;
    ctx.setTransform(canvas.width/sw,0,0,canvas.height/sh,0,0);
    ctx.clearRect(0,0,sw,sh);ctx.imageSmoothingEnabled=false;
    ctx.drawImage(layer==='terrain'?terrain:original,x,y,W,H);
@@ -401,33 +412,43 @@
  }
  canvas.onwheel=e=>{
    e.preventDefault();const r=canvas.getBoundingClientRect();zoom(ratio*(e.deltaY<0?1.2:1/1.2),e.clientX-r.left,e.clientY-r.top);
+   hover=point(e);
  };
  canvas.onpointerdown=e=>{
-   if(e.button!==0)return;canvas.setPointerCapture(e.pointerId);
-   drag={x:e.clientX,y:e.clientY,dx,dy,moved:false};
+   if(e.button!==0||drag)return;canvas.setPointerCapture(e.pointerId);
+   drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
  };
  canvas.onpointermove=e=>{
    if(drag){
+     if(drag.id!==e.pointerId)return;
      const x=e.clientX-drag.x,y=e.clientY-drag.y;
      if(Math.abs(x)+Math.abs(y)>4)drag.moved=true;
-     if(drag.moved){dx=drag.dx+x;dy=drag.dy+y;canvas.classList.add('dragging');}
+     if(drag.moved){
+       // 每次從已限制的位置繼續拖曳，碰到邊界後反向移動立即生效。
+       const s=cellSize();
+       moveTo(cx-x/s,cy-y/s);
+       drag.x=e.clientX;drag.y=e.clientY;canvas.classList.add('dragging');
+     }
    }
    hover=point(e);queue();
  };
  canvas.onpointerup=e=>{
-   if(drag&&!drag.moved){
+   if(drag?.id!==e.pointerId)return;
+   if(!drag.moved){
      const pt=point(e);
      if(world.generated&&studio.place(pt))pin=null;
      else pin=pin && pt && pin.x===pt.x && pin.y===pt.y?null:pt;
    }
    drag=null;canvas.classList.remove('dragging');queue();
  };
- canvas.onpointercancel=()=>{drag=null;canvas.classList.remove('dragging');};
+ canvas.onlostpointercapture=canvas.onpointercancel=e=>{
+   if(drag?.id===e.pointerId){drag=null;canvas.classList.remove('dragging');}
+ };
  canvas.onpointerleave=()=>{hover=null;queue();};
  canvas.onkeydown=e=>{
    const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
    if(delta){
-     e.preventDefault();const p=pin||hover||{x:Math.floor(world.w/2),y:Math.floor(world.h/2)};
+     e.preventDefault();const p=pin||hover||{x:Math.floor(cx),y:world.h-1-Math.floor(cy)};
      pin={x:clamp(p.x+delta[0],0,world.w-1),y:clamp(p.y+delta[1],0,world.h-1)};
      center(pin.x,pin.y);
    }else if(e.key==='Enter'&&world.generated&&pin&&studio.place(pin)){pin=null;queue();}
@@ -450,8 +471,7 @@
  new ResizeObserver(()=>{
    const r=canvas.getBoundingClientRect();
    if(!r.width||!r.height)return;
-   if(sw&&sh){const f=Math.min(r.width/world.w,r.height/world.h)/Math.min(sw/world.w,sh/world.h);dx*=f;dy*=f;}
-   sw=r.width;sh=r.height;
+   sw=r.width;sh=r.height;hover=null;
    canvas.width=Math.round(sw*devicePixelRatio);canvas.height=Math.round(sh*devicePixelRatio);
    queue();
  }).observe($('stage'));

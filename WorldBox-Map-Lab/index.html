@@ -69,7 +69,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.11.0</small></div>
+  <div class="brand"><img src="./island.svg" width="43" height="43" alt=""><h1>WorldBox <span>地圖工坊</span></h1><small>v0.11.1</small></div>
   <div class="actions"><span class="offline"><i></i>本機離線</span>
     <button id="openImage"><i data-icon="image"></i>匯入圖片</button>
     <button id="openBatch"><i data-icon="batch"></i>批量生成</button>
@@ -108,7 +108,7 @@
       </div>
     </div>
     <div id="stage">
-      <canvas id="map" tabindex="0" aria-label="地圖。滾輪縮放，拖曳平移，點一下鎖定地格，方向鍵移動選取。"></canvas>
+      <canvas id="map" tabindex="0" aria-label="地圖。拖曳可將邊角移到中央，滾輪縮放，點一下鎖定地格，方向鍵移動選取，按 0 回到全圖。"></canvas>
       <div class="compass" aria-hidden="true"><span>N</span><svg viewBox="0 0 40 46"><path d="M20 2L8 40 20 32Z" fill="#fff"/><path d="M20 2L32 40 20 32Z" fill="#76dad9"/></svg></div>
       <div class="floating zoom">
         <button id="minus" class="icon" aria-label="縮小" title="縮小"><i data-icon="minus"></i></button>

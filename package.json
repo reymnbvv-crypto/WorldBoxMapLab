@@ -1,6 +1,6 @@
 {
   "name": "worldbox-map-lab",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "private": true,
   "description": "Offline WorldBox map generator and developer regression tests",
   "engines": {
@@ -8,7 +8,7 @@
   },
   "scripts": {
     "test": "node tests/verify.cjs && node tests/check610.cjs --v611 && node tests/adjust70.cjs && node tests/source.cjs && node tests/segment.cjs && node tests/raster.cjs && node tests/spine.cjs && node tests/divisions.cjs && node tests/contour-relief.cjs --classic && node tests/contour-relief.cjs && node tests/contour-flow.cjs && node tests/contour-life.cjs && node tests/contour.cjs --classic && node tests/contour.cjs && node tests/contour-ranges.cjs",
-    "test:browser": "node tests/export612.cjs && node tests/release66.cjs && node tests/workshop70.cjs && node tests/source-browser.cjs && node tests/image-browser.cjs && node tests/division-browser.cjs && node tests/contour-browser.cjs",
+    "test:browser": "node tests/export612.cjs && node tests/release66.cjs && node tests/workshop70.cjs && node tests/source-browser.cjs && node tests/image-browser.cjs && node tests/division-browser.cjs && node tests/contour-browser.cjs && node tests/preview-browser.cjs",
     "test:replay": "node tests/phase66.cjs --v612",
     "test:coast": "node tests/coast611.cjs",
     "test:terrain": "node tests/terrain66.cjs --v611 && node tests/terrain610.cjs --v611",

@@ -2,7 +2,7 @@
 
 在瀏覽器中生成世界、比較陸路與航道，再將選定的地圖匯出為 WorldBox 存檔。這是非官方工具，檔案只在瀏覽器內處理。
 
-**工坊 v0.11.0** · 地形演算法 v0.6.11 · 匯出格式 `saveVersion = 17`
+**工坊 v0.11.1** · 地形演算法 v0.6.11 · 匯出格式 `saveVersion = 17`
 
 [開啟線上工坊](https://reymnbvv-crypto.github.io/WorldBoxMapLab/) · [半島試用設定](./docs/peninsula.json) · [山系對照測試](./TECHNICAL.md#v0110)
 
@@ -17,6 +17,14 @@
 5. 按「匯出 ZIP」，輸入世界名稱和空槽號碼，使用內建空白範本下載。[查看匯出畫面](./docs/export.png)
 
 例如槽號填 `52`，解壓後會有一個 `save52/` 資料夾，裡面含五個存檔檔案。請先備份，確認槽位未使用再複製。網頁無法查詢空槽，也不會自動寫入遊戲目錄。若要自行安排資料夾，可選「五個檔案平放」。
+
+## 放大檢查地圖邊角
+
+在主地圖上拖曳，可把四個角落的地格移到預覽中央。[查看同一張地圖的操作對照](./docs/preview-corners.png)。隨機世界、圖片生成的世界與已開啟的存檔都支援這項操作。
+
+- 把游標放在要細看的地格上，用滾輪放大。按「＋」或「－」會以預覽中央縮放。拖到最外一格時會停住，地圖仍在視野內。
+- 點一下鎖定地格，用方向鍵移動選取。再點同一格或按 Esc 解除。切換圖層或放大工作區時仍保留視野中心。
+- 按縮放百分比、「適合視窗」或在地圖上按 `0` 回到全圖。預覽操作不會裁切匯出內容。若要調整圖片取景，請在「匯入圖片」視窗操作。
 
 ## 從圖片建立世界
 
@@ -113,7 +121,7 @@ npx playwright install --with-deps chromium
 | 指令 | 檢查內容 |
 | --- | --- |
 | `npm test` | 程式語法、前端資源、文件連結、歷史設定、G35 島嶼與氣候、G41 局部重算與加島、G43 外部地形格式、G45 辨識與補洞、G46 地格化、G49 與 G49a 陸塊分區和骨架、G52 至 G55 輪廓地形、水系、生態、分層重算及設定重建、[G58 半島與獨立山系](./TECHNICAL.md#v0110) |
-| `npm run test:browser` | G39 離線匯出與個人資料隔離、記憶體封裝、G42 加島與批量生成、G44 外部地形離線往返、G47 圖片匯入與匯出、G50 選取與分區、G56 兩種圖片生成方式、山系切換、重算與測點，含窄螢幕與網站子路徑 |
+| `npm run test:browser` | G39 離線匯出與個人資料隔離、記憶體封裝、G42 加島與批量生成、G44 外部地形離線往返、G47 圖片匯入與匯出、G50 選取與分區、G56 兩種圖片生成方式、山系切換、重算與測點、[G59 預覽拖曳與縮放](./TECHNICAL.md#v0111)，含窄螢幕與網站子路徑 |
 | `node tests/spine.cjs --large`、`node tests/divisions.cjs --large` | 23 × 13 區塊的全陸、碎島、長蛇與雙岸各 16 區。另備九張測試圖可執行 [G48](./TECHNICAL.md#v080)、[G51](./TECHNICAL.md#v090) 和 [G57](./TECHNICAL.md#v0100) |
 | `node tests/contour-relief.cjs --large`、`node tests/contour-flow.cjs --large`、`node tests/contour-life.cjs --large`、`node tests/contour-browser.cjs --large` | 最大尺寸、跨區山系與河道、微型島群配額及大型雙岸地圖的離線匯出 |
 | `node tests/contour-ranges.cjs` | 半島分支、骨架以外的山群、狹岬、舊版重現與跨島隔離。G52 和 G55 可另加 `--classic` 測經典山系，`npm test` 包含兩版 |
