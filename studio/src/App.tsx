@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   SquareDashed, Clipboard, Crop, Brush, Archive, FilePlus2, Scaling, Eraser, Pipette, LandPlot, Layers, Palmtree, Shell, Mountain, ShieldCheck, History, MapPin, Split, SwatchBook, ChartPie, Files, FileSearch, MessageSquareText,
   Ban, ChartNoAxesCombined, Check, ChevronDown, CircleHelp, Dices, Download, Earth, Spline,
@@ -31,7 +31,7 @@ import { CropDialog } from './editor/CropDialog'
 import { CanvasDialog } from './editor/CanvasDialog'
 import { land, sea, usesSource } from './editor/model'
 import { Analysis } from './Analysis'
-import { BatchDialog } from './BatchDialog'
+const BatchDialog=lazy(()=>import('./BatchDialog'))
 import icon from './generated/island.svg'
 import css from './Shell.module.css'
 
@@ -159,7 +159,7 @@ export function App() {
     if (ok) enterEditor()
     return ok
   }
-  const allowBatch=!blocked&&!c?.terrain&&!state.sheet&&!planned
+  const allowBatch=!blocked&&!plan.fresh
   const togglePanel=()=>{setPanel(!panel||full);setFull(false)}
   const open=(key:Modal)=>show(key)
   const close=()=>show(null)
@@ -463,6 +463,7 @@ export function App() {
     ['新建空白世界',FilePlus2,()=>open('blank'),'',blocked,'blankWorld'],
     ['開啟工程檔',FolderOpen,()=>file.current?.click(),'',!!(locked||trial||preview||tool?.locked),'openProject'],
     ['儲存工程檔',Save,()=>editor.save(),hasProject?'Ctrl S':'',blocked,'saveProject'],
+    ['批量生成與比較',GalleryHorizontalEnd,()=>open('batch'),'',!allowBatch,'fileBatch'],
     ['工程備份',Archive,()=>open('backups'),'',blocked,'projectBackups'],
     ['讀取遊戲存檔',FileSearch,()=>openSave({kind:'open'}),'',locked||!selected,'save-open'],
     ['與遊戲重存檔比對',Files,()=>openSave({kind:'compare'}),'',locked||!selected,'save-compare'],
@@ -508,7 +509,7 @@ export function App() {
       onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f) void load(f)}}/>
     <header className={css.header}>
       <div className={css.brand}><img src={icon} alt=""/><strong>WorldBox <span>地圖工坊</span></strong>
-        <button onClick={()=>open('help')} title={'Studio v'+__STUDIO_VERSION__}>5F</button></div>
+        <button onClick={()=>open('help')} title={'Studio v'+__STUDIO_VERSION__}>5G</button></div>
       <nav className={css.menus} aria-label="主選單">
         {fly('fileMenu','檔案',fileMenu)}{fly('editMenu','編輯',editMenu)}{fly('viewMenu','檢視',viewMenu)}{fly('helpMenu','說明',helpMenu)}
       </nav>
@@ -558,6 +559,7 @@ export function App() {
           <hr/>
           <Tool id="geo-open" title="地理連動與診斷" label="地理" Icon={ChartNoAxesCombined}
             disabled={locked&&!geo.pending} active={geo.active} onClick={()=>area('geo')}/>
+          <Tool id="editorBatch" title="批量生成與候選比較" label="批量" Icon={GalleryHorizontalEnd} onClick={()=>open('batch')} disabled={!allowBatch}/>
           <Tool id="nature-open" title="自然化" label="自然化" Icon={Sparkles}
             disabled={locked&&!nature.pending} active={!pan&&nature.active} onClick={()=>area('nature')}/>
           <Tool id="paint-land"  title="切換至陸地筆刷" label="陸地" Icon={LandPlot}
@@ -638,7 +640,7 @@ export function App() {
               onWeights={!dirty&&!planned&&!detached&&!c?.terrain&&selected?.analysis?state.weights:undefined}/>
           </div>
           <div className={css.controls}>
-            <button id="openBatch" className="secondary" disabled={!allowBatch} title={allowBatch?'用已套用的設定批量生成':'目前限已套用的隨機世界，圖片與手繪批量列入 5G'} onClick={()=>open('batch')}>
+            <button id="openBatch" className="secondary" disabled={!allowBatch} title={allowBatch?'用已套用的設定批量生成':'請先完成設定、預覽或切回調整目前世界'} onClick={()=>open('batch')}>
               <GalleryHorizontalEnd/>批量</button>
             <button id="generate" className="primary" disabled={locked||!current||!draft.seed.trim()||!validSize(draft.width,draft.height)}
               onClick={()=>apply(randomize?{...draft,seed:randomSeed()}:draft)}>
@@ -680,6 +682,14 @@ export function App() {
       ignore={editor.ignore} close={changed=>{close();if(changed){enterEditor();useStudio.setState({resetKey:state.resetKey+1})}}}/>}
     {modal==='help'&&<HelpDialog close={close} prompts={current?()=>{close();importing({kind:'prompts'})}:undefined}/>}
     {modal==='export'&&editor.target&&<ExportDialog edited={!!state.sheet} target={editor.target} close={close}/>}
-    {modal==='batch'&&c&&<BatchDialog settings={c} close={close} onSelect={s=>{close();void load(s)}}/>}
+    {modal==='batch'&&c&&<Suspense fallback={<div role="status">正在載入候選工具…</div>}>
+      <BatchDialog plan={plan} save={signal=>editor.save(false,signal)} close={()=>{
+        close()
+        if(current!==useStudio.getState().current){
+          if(useStudio.getState().sheet)enterEditor()
+          else {setMode('world');analyse(false);setZone(null);focus(undefined);selectSection('')}
+        }
+      }}/>
+    </Suspense>}
   </div>
 }

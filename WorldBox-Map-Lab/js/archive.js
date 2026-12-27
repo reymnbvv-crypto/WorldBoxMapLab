@@ -51,11 +51,16 @@ MapLab.archive = (() => {
   }
   function pack(files,slot=null) {
     const prefix=folder(slot);
+    return bundle(names.map(name=>[prefix+name,files[name]]));
+  }
+  // 批量下載只包裝通過逐張驗證的結果，遊戲的五檔與固定次序仍由 pack 控制。
+  function bundle(entries) {
+    check(entries.length>0&&entries.length<65535,'ZIP 檔案數目無效。');
     const parts=[],index=[];
     let offset=0,dirLength=0;
     const now=new Date();
-    for (const name of names) {
-      const data=files[name], key=utf.encode(prefix+name);
+    for (const [name,data] of entries) {
+      const key=utf.encode(name);
       const local=new Uint8Array(30+key.length), h=view(local);
       h.setUint32(0,0x04034b50,true);
       h.setUint16(4,20,true);
@@ -71,7 +76,7 @@ MapLab.archive = (() => {
       offset+=local.length+data.length; dirLength+=cd.length;
     }
     const end=new Uint8Array(22), v=view(end);
-    v.setUint32(0,0x06054b50,true); v.setUint16(8,names.length,true); v.setUint16(10,names.length,true);
+    v.setUint32(0,0x06054b50,true); v.setUint16(8,entries.length,true); v.setUint16(10,entries.length,true);
     v.setUint32(12,dirLength,true); v.setUint32(16,offset,true);
     check(offset+dirLength+22<=limit,'ZIP 超過 96 MiB 限制。');
     return new Blob([...parts,...index,end],{type:'application/zip'});
@@ -127,5 +132,5 @@ MapLab.archive = (() => {
     check(out['map.wbox'],'找不到 map.wbox，請選取單一存檔內的檔案。');
     return out;
   }
-  return {names,check,crc32,read,unpack,pack,folder,inflate,deflate,utf,dec};
+  return {names,check,crc32,read,unpack,pack,bundle,folder,inflate,deflate,utf,dec};
 })();

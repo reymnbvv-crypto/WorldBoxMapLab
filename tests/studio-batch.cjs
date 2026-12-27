@@ -1,0 +1,342 @@
+'use strict'
+// 正式網站的全流程。從匯入圖片和一塊手繪島出發，兩張候選來自相同工程。
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const {gunzipSync,gzipSync}=require('node:zlib')
+const {chromium}=require('playwright')
+const {PNG}=require('pngjs')
+const JSZip=require('jszip')
+const {generate}=require('./terrain66.cjs')
+const check=require('./check-export.cjs')
+const shots=process.env.STUDIO_SHOTS
+// 用存檔內的生成設定還原底圖，再獨立展開有修改的頁面。不可用匯出的預覽反推預期值。
+function fromLayers(doc,name){
+  const s=doc.sheets[doc.present.sheet],{w,h}=s
+  const base=generate.restore(doc.snapshots[doc.present.snapshot]).selected.data
+  assert.deepEqual([w,h,s.ox,s.oy],[base.w,base.h,0,0])
+  const map=base.map.slice(),tiles=new Uint16Array(base.tiles),ice=new Set(base.ice)
+  const plants=new Uint8Array(base.plants??w*h)
+  for(const k of [s.retained,...s.layers.slice().reverse()]){
+    if(k==null)continue
+    const layer=doc.layers[k]
+    if(k!==s.retained&&!layer.visible)continue
+    for(const [page,no] of layer.tiles){
+      const ids=Buffer.from(doc.pages[no],'base64'),entry=layer.detail?.find(([key])=>key===page)
+      const info=entry&&Buffer.from(doc.attributes[entry[1]],'base64')
+      const first=Math.floor(page*64/w)*w*64+(page%(w/64))*64
+      for(let j=0;j<4096;j++)if(ids[j]){
+        const code=doc.inks[ids[j]],i=first+(j>>6)*w+(j&63),v=info?.readUInt32LE(j*4)??0
+        tiles[i]=map.includes(code)?map.indexOf(code):map.push(code)-1
+        plants[i]=v&1
+        if(v&2)ice.add(i)
+        else ice.delete(i)
+      }
+    }
+  }
+  return {w,h,name,map,tiles,ice,plants,plantCount:plants.reduce((n,v)=>n+v,0)}
+}
+async function main(){
+  const browser=await chromium.launch(process.env.CHROMIUM_PATH?
+    {executablePath:process.env.CHROMIUM_PATH}:{channel:process.env.MAPLAB_BROWSER||undefined})
+  const p=await browser.newPage({viewport:{width:1440,height:920},acceptDownloads:true})
+  const errors=[]
+  p.setDefaultTimeout(90000)
+  p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+  p.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
+  p.on('dialog',d=>d.accept())
+  await p.addInitScript(()=>{
+    const draw=CanvasRenderingContext2D.prototype.drawImage
+    CanvasRenderingContext2D.prototype.drawImage=function(image,...rect){
+      if(this.canvas.id==='map'&&rect.length===4){window.terrain=image;window.rect=rect}
+      return draw.call(this,image,...rect)
+    }
+  })
+  const click=id=>p.click('#'+id)
+  const ready=async()=>{
+    await p.waitForSelector('#map')
+    await p.locator('#busy').waitFor({state:'hidden'})
+    await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
+    assert.deepEqual(errors,[])
+  }
+  const done=async()=>{
+    await p.waitForSelector('dialog[open]>footer[role=status]:not(:has(button:text-is("取消")))')
+    const footer=await p.locator('dialog[open]>footer').innerText()
+    assert.doesNotMatch(footer,/錯誤|無效|失敗|不一致|未完成|無法/)
+  }
+  async function download(button){
+    const [file]=await Promise.all([p.waitForEvent('download'),button.click()])
+    return fs.readFileSync(await file.path())
+  }
+  const shot=async name=>{if(shots)await p.screenshot({path:shots+'/batch-'+name+'.png'})}
+  const load=async buffer=>{
+    await p.setInputFiles('#configFile',{name:'候選.wblab',mimeType:'application/gzip',buffer})
+    await ready()
+  }
+  const project=()=>download(p.locator('#saveBatchProject'))
+  const save=(name,bytes)=>{if(shots)fs.writeFileSync(shots+'/batch-'+name,bytes)}
+  const card=i=>p.locator('article[data-index="'+i+'"]')
+  const pixels=async()=>{await ready();return PNG.sync.read(Buffer.from(await p.evaluate(()=>window.terrain.toDataURL().split(',')[1]),'base64'))}
+  const checkSize=async()=>assert(await p.locator('dialog[open]').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+  try{
+    await p.goto(process.env.STUDIO_URL)
+    await ready()
+    await click('mode-import')
+    await p.setInputFiles('#imageFile',require.resolve('../docs/terrain.png'))
+    await p.locator('#applyImage:enabled').waitFor()
+    await p.fill('#imageWidth','3')
+    await p.fill('#imageHeight','2')
+    await p.selectOption('#imageMode','color')
+    await p.selectOption('#imageTarget','sea')
+    await p.evaluate(()=>{
+      const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set
+      for(const [id,v] of [['imageColor','#4084e2'],['imageTolerance','35']]){
+        const control=document.getElementById(id)
+        set.call(control,v)
+        control.dispatchEvent(new Event('input',{bubbles:true}))
+      }
+    })
+    await click('applyImage')
+    await p.locator('#workSeaMode').waitFor()
+    await click('mode-edit')
+    await click('paint-land')
+    await ready()
+    const prior=await pixels()
+    const at=await p.evaluate(()=>{
+      const {width:w,height:h}=window.terrain
+      const [l,t,W,H]=window.rect,b=document.querySelector('#map').getBoundingClientRect()
+      const d=window.terrain.getContext('2d').getImageData(0,0,w,h).data
+      for(let y=15;y<h-15;y++)for(let x=20;x<w-20;x++){
+        const i=4*(y*w+x)
+        if(d[i+2]>d[i]+80&&d[i+2]>d[i+1]+50)return [b.x+l+(x+.5)*W/w,b.y+t+(y+.5)*H/h,i]
+      }
+    })
+    assert(at)
+    await p.mouse.click(at[0],at[1])
+    const original=await pixels()
+    assert.notEqual(original.data.readUInt32BE(at[2]),prior.data.readUInt32BE(at[2]))
+    await click('area-select')
+    await click('select-rect')
+    await p.mouse.click(at[0],at[1])
+    await click('area-protect')
+    await click('zoneAll')
+    await click('zoneSave')
+    await click('clearRange')
+    await click('editorBatch')
+    await p.waitForSelector('#batchSize')
+    await shot('initial')
+    assert(await p.isChecked('#batchKeep0'))
+    await p.selectOption('#batchMode','cross')
+    await p.fill('#batchValues0','374,923')
+    await p.fill('#batchValues1','W')
+    await click('startBatch')
+    await p.locator('#batchRound').waitFor()
+    await click('pauseBatch')
+    await p.locator('#resumeBatch').waitFor()
+    await click('batch-files')
+    const paused=await project()
+    const queued=JSON.parse(gunzipSync(paused)).book.rounds[0].rows.map(r=>r.recipe)
+    await click('closeDialog')
+    await load(paused)
+    await click('editorBatch')
+    assert.equal(await p.inputValue('#batchMode'),'cross')
+    assert.equal(await p.inputValue('#batchValues0'),'374,923')
+    await click('resumeBatch')
+    await done()
+    assert.equal(await p.locator('article[data-index]').count(),2)
+    await shot('gallery')
+    await card(0).locator('[aria-pressed]').click()
+    await done()
+    assert.equal(await card(0).getAttribute('data-kept'),'true')
+    for(const i of [0,1])await card(i).locator('input[type=checkbox]').first().check()
+    await click('batch-score')
+    await p.selectOption('#batchPreset','water')
+    await click('batchRequirements')
+    await shot('scoring')
+    await click('batchCompare')
+    await p.waitForSelector('#compare-map-0[data-ready=true]')
+    await p.selectOption('#compare-mode','diff')
+    await p.waitForSelector('#compare-count')
+    await shot('diff')
+    await click('compare-merge')
+    await click('mergeNext')
+    await p.selectOption('#mergeFusion','blend')
+    await click('mergePreview')
+    await p.waitForSelector('#mergeChanged')
+    if(await p.isVisible('#mergeConsent'))await p.check('#mergeConsent')
+    await p.fill('#mergeName','島嶼與雙峰')
+    await shot('merge')
+    await click('mergeSave')
+    await p.waitForSelector('#batchRound')
+    await done()
+    assert.match(await card(0).innerText(),/島嶼與雙峰/)
+    await click('batch-files')
+    const file=await project(),doc=JSON.parse(gunzipSync(file))
+    save('image.wblab',file)
+    assert.equal(doc.version,5)
+    assert.equal(doc.book.config.preset,'water')
+    assert.equal(doc.book.rounds.length,2)
+    const [first,merged]=doc.book.rounds
+    assert.deepEqual(first.rows.map(r=>r.recipe),queued)
+    assert(first.rows[0].file&&!first.rows[1].file)
+    assert.equal(merged.rows[0].parents.length,2)
+    assert.equal(first.rows[0].seed,first.rows[1].seed)
+    assert.notEqual(first.rows[0].info.check,first.rows[1].info.check)
+    assert.equal(first.rows[1].info.summary.coast,1)
+    console.log('5G PNG、手繪、組合實驗、合成評分、完整收藏、比較與移植通過')
+    await p.selectOption('#batchFormat','project')
+    await click('batchExport')
+    await done()
+    const exported=await download(p.locator('dialog button').filter({hasText:/\.wblab ·/}).first())
+    save('merged.wblab',exported)
+    const mergedProject=JSON.parse(gunzipSync(exported))
+    assert(mergedProject.past.length>0)
+    await p.selectOption('#batchFormat','game')
+    await click('batchExport')
+    await done()
+    const game=await download(p.locator('dialog button').filter({hasText:/\.zip ·/}).first())
+    save('game.zip',game)
+    await check(game,fromLayers(mergedProject,'島嶼與雙峰'))
+    const archive=await JSZip.loadAsync(game,{checkCRC32:true})
+    const preview=PNG.sync.read(await archive.file('preview.png').async('nodebuffer'))
+    save('preview.png',PNG.sync.write(preview))
+    assert.equal(Object.keys(archive.files).length,5)
+    await click('closeDialog')
+    assert((await pixels()).data.equals(original.data))
+    await load(exported)
+    const rendered=await pixels()
+    save('tiles.png',PNG.sync.write(rendered))
+    assert(rendered.data.equals(preview.data))
+    assert.equal(preview.data.readUInt32BE(at[2]),original.data.readUInt32BE(at[2]))
+    await click('undo')
+    assert(!(await pixels()).data.equals(preview.data))
+    await click('redo')
+    assert((await pixels()).data.equals(preview.data))
+    await load(file)
+    await click('editorBatch')
+    await p.selectOption('#batchRound',first.id)
+    await click('batch-files')
+    await p.selectOption('#batchOutputScope','round')
+    await p.selectOption('#batchFormat','report')
+    await click('batchExport')
+    await done()
+    const zip=await JSZip.loadAsync(await download(p.locator('dialog button').filter({hasText:/WorldBox-report-1\.zip/})),{checkCRC32:true})
+    assert.equal(Object.keys(zip.files).length,3)
+    const report=JSON.parse(await zip.file('comparison.json').async('string'))
+    assert.equal(report.items.length,2)
+    assert.equal(report.items[1].recipe.values.ridgeSeed,923)
+    assert(Number.isFinite(report.items[0].rating.total))
+    await p.setInputFiles('#batchImport',{name:'來源.wblab',mimeType:'application/gzip',buffer:exported})
+    await done()
+    assert.match(await card(0).innerText(),/島嶼與雙峰/)
+    await p.selectOption('#batchRound',first.id)
+    await card(1).locator('input[type=checkbox]').first().check()
+    await click('batchCompare')
+    await p.waitForSelector('#compare-map-0[data-ready=true]')
+    await click('compare-close')
+    await click('batchMerge')
+    await p.waitForSelector('#mergeNext')
+    await click('closeDialog')
+    await p.waitForSelector('#batchRound')
+    await p.getByRole('button',{name:'清除勾選',exact:true}).click()
+    await card(1).locator('input[type=checkbox]').first().check()
+    await p.setViewportSize({width:390,height:780})
+    await checkSize()
+    await shot('phone')
+    await p.setViewportSize({width:1440,height:920})
+    await click('batch-plan')
+    await p.selectOption('#batchTarget','expand')
+    await p.fill('#batchCount','1')
+    await click('deriveBatch')
+    await done()
+    const extended=await card(0).innerText()
+    assert.match(extended,/256 × 128/)
+    await card(0).getByText('選用',{exact:true}).click()
+    await p.waitForSelector('dialog[open]',{state:'hidden'})
+    assert.equal((await pixels()).width,256)
+    await click('undo')
+    assert((await pixels()).data.equals(original.data))
+    await click('redo')
+    assert.equal((await pixels()).width,256)
+    const corrupt=JSON.parse(gunzipSync(file))
+    corrupt.book.rounds[0].rows[0].source=-1
+    await load(gzipSync(JSON.stringify(corrupt)))
+    assert.equal((await pixels()).width,256)
+    await click('editorBatch')
+    await p.selectOption('#batchTarget','nature')
+    await p.selectOption('#batchSubject','ecology')
+    await p.fill('#batchCount','1')
+    await click('newBatch')
+    await done()
+    assert.match(await card(0).innerText(),/生態 · 自然融合/)
+    await card(0).locator('[aria-pressed]').click()
+    await done()
+    await click('batch-files')
+    const last=await project()
+    const row=JSON.parse(gunzipSync(last)).book.rounds.at(-1).rows[0]
+    const nature=JSON.parse(gunzipSync(Buffer.from(row.file,'base64')))
+    assert(nature.layers[nature.sheets[nature.present.sheet].layers[0]].recipe)
+    await click('closeDialog')
+    await load(last)
+    await click('editorBatch')
+    assert.match(await card(0).innerText(),/生態 · 自然融合/)
+    await click('closeDialog')
+    // 在瀏覽器的 IndexedDB 另存版本，移除這批後再從該版本復原。
+    async function backups(){
+      await click('fileMenu')
+      await click('projectBackups')
+      await p.waitForSelector('dialog [aria-busy=false]')
+    }
+    await backups()
+    await p.fill('#backupTitle','自然化前後')
+    await click('saveBackup')
+    const saved=p.locator('dialog [data-kind=named]').filter({hasText:'自然化前後'})
+    await saved.waitFor()
+    await click('closeDialog')
+    await click('editorBatch')
+    await click('batch-files')
+    await click('clearBatch')
+    assert.doesNotMatch(await card(0).innerText(),/生態 · 自然融合/)
+    await click('closeDialog')
+    await backups()
+    await saved.getByRole('button',{name:'還原'}).click()
+    await p.waitForSelector('dialog[open]',{state:'hidden'})
+    await ready()
+    await click('editorBatch')
+    assert.match(await card(0).innerText(),/生態 · 自然融合/)
+    await click('closeDialog')
+    await click('area-select')
+    await click('select-rect')
+    const box=await p.locator('#map').boundingBox()
+    const [x,y,w,h]=await p.evaluate(()=>window.rect)
+    await p.mouse.move(box.x+x+.2*w,box.y+y+.25*h)
+    await p.mouse.down()
+    await p.mouse.move(box.x+x+.7*w,box.y+y+.75*h,{steps:4})
+    await p.mouse.up()
+    const before=await pixels()
+    await click('editorBatch')
+    await p.selectOption('#batchTarget','local')
+    await p.fill('#batchCount','1')
+    await click('newBatch')
+    await done()
+    await card(0).getByText('選用',{exact:true}).click()
+    await p.waitForSelector('dialog[open]',{state:'hidden'})
+    const after=await pixels()
+    assert.equal(before.width,after.width)
+    let changed=0
+    for(let k=0;k<before.data.length;k+=4){
+      if(before.data.readUInt32BE(k)===after.data.readUInt32BE(k))continue
+      const x=k/4%before.width,y=Math.floor(k/4/before.width)
+      assert(x>=before.width*.2-1&&x<=before.width*.7+1&&y>=before.height*.25-1&&y<=before.height*.75+1)
+      changed++
+    }
+    console.log('5G 版本備份復原、局部連動區外 0 格變化，區內可見變更',changed)
+    assert.deepEqual(errors,[])
+    console.log('5G 跨工程、暫停重開續跑、比較報告、批量自然化與生成圖層保存通過')
+    console.log('5G 暫存候選重播、獨立工程、v17 預覽、延伸派生、復原重做、壞檔隔離及手機視窗通過')
+  }catch(e){
+    console.error('瀏覽器',errors,(await p.locator('body').innerText()).slice(-980))
+    await shot('error').catch(()=>{})
+    throw e
+  }finally{await browser.close()}
+}
+main().catch(e=>{console.error(e);process.exitCode=1})

@@ -1,0 +1,55 @@
+.shell {display:flex;flex:1;min-width:0;min-height:0;width:100%;background:var(--bg);color:var(--text);font-size:13px}
+.main,.side,.map {display:flex;flex-direction:column;min-width:0;min-height:0}
+.main,.map {flex:1}
+.title,.heading,.actions,.status,.row,.scroll label {display:flex;align-items:center;gap:8px}
+.title,.heading {flex:none;min-height:49px;padding:7px 14px;border-bottom:1px solid var(--line)}
+.title strong {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.title button,.scroll button {border:1px solid var(--line);border-radius:6px;background:var(--control);font-size:13px;min-height:32px;padding:5px 9px;gap:6px}
+.shell button[aria-pressed=true] {border-color:#458b7a;color:var(--mint);background:#21413e}
+.status {padding:6px 13px;background:var(--bg);color:var(--dim);font-size:12px;justify-content:space-between}
+.status span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.status b {font-weight:500;white-space:nowrap}
+.side {width:clamp(314px,26%,382px);background:var(--sheet);border-left:1px solid var(--line)}
+.heading strong {font-size:15px}
+.heading b {font-size:12px;color:var(--mint)}
+.heading span {font-size:12px;color:var(--dim);margin-left:auto}
+.scroll {overflow:auto;min-height:0;flex:1;padding:14px 16px;overscroll-behavior:contain}
+.scroll,.scroll fieldset,.review {display:flex;flex-direction:column;gap:12px}
+.scroll fieldset {margin:0;border:none;padding:0;min-width:0}
+.scroll p {color:var(--dim);font-size:12px;line-height:1.65;margin:0;overflow-wrap:anywhere}
+.scroll h4 {font-size:14px;color:var(--mint);padding-top:12px;margin:0;border-top:1px solid var(--line)}
+.scroll summary {color:var(--mint);cursor:pointer;margin-bottom:6px}
+.scroll label {justify-content:space-between}
+.scroll label.check {justify-content:start}
+.scroll select,.scroll input {min-width:0;border:1px solid var(--line);background:var(--bg);accent-color:var(--mint);border-radius:6px}
+.scroll select,.scroll input:not([type=checkbox],[type=range]) {width:62%;height:34px;padding:4px 7px}
+.scroll input[type=checkbox] {width:16px;height:16px;flex:none}
+.scroll input[type=range] {flex:1}
+.row button {flex:1;padding-inline:5px}
+.pair,.bits,.summary {display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.pair label {font-size:12px;color:var(--dim);gap:4px}
+.pair label input[type=number],.pair label select {padding:4px;flex:1;max-width:72%;color:var(--text)}
+.bits {grid-template-columns:repeat(4,minmax(0,1fr));font-size:12px}
+.summary {background:var(--bg);font-size:12px;color:#c0ccd3;padding:12px;border-radius:8px}
+.summary b {color:var(--mint)}
+.scroll .warning {color:#ffd098}
+.actions {border-top:1px solid var(--line);padding:12px 14px;justify-content:space-between}
+.actions button:last-child {flex:1;max-width:65%}
+@media(max-width:740px) and (orientation:portrait) {
+  .shell {flex-direction:column}
+  .side {width:100%;flex:1 1 0;border-left:none;border-top:1px solid var(--line)}
+  .shell[data-hidden=false] .main {flex:0 0 48%}
+}
+@media(max-width:740px),(max-height:640px) {
+  .title,.heading {padding:4px 9px;min-height:36px;gap:6px}
+  .heading strong {font-size:13px}
+  .title button {padding:2px 6px;font-size:12px;min-height:28px}
+  .title button svg {width:15px}
+  .status {display:none}
+  .scroll {padding:11px 13px}
+  .actions {padding:7px 10px}
+  .actions button {min-height:34px}
+}
+@media(max-width:740px) and (orientation:landscape) {
+  .side {width:min(300px,48%)}
+}

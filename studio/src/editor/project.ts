@@ -9,6 +9,7 @@ import { api } from '../sources/sourceEngine'
 import { dimensions, inks, type Brush, type Layer, type Sheet, type Tiles, type View } from './model'
 import type { Detail, Zone } from './area'
 import { layerLimit, nameLimit } from './layerOps'
+import type { Book } from '../batch/catalog'
 
 export interface Frame {
   snapshot:Snapshot
@@ -16,6 +17,7 @@ export interface Frame {
   label:string
 }
 export interface Timeline {
+  book?:Book
   past:Frame[]
   present:Frame
   future:Frame[]
@@ -71,7 +73,7 @@ export function verifyBase(data:GameMap,stored:ReturnType<typeof capture>|undefi
   check(data.w===stored.w&&data.h===stored.h&&Array.isArray(stored.codes)&&stored.codes.length===data.map.length&&
     data.map.every((code,i)=>code===stored.codes[i])&&capture(data).cells===stored.cells,'生成底圖比對')
 }
-export async function writeProject(t:Timeline,source:GameMap,compact=false) {
+export async function writeProject(t:Timeline,source:GameMap,compact=false,photo:Picture|undefined=original.current) {
   const snapshots=pool((s:Snapshot)=>s), pages=pool(encode)
   const attributes=pool((page:Uint32Array)=>{
     const bytes=new Uint8Array(16384),view=new DataView(bytes.buffer)
@@ -90,8 +92,9 @@ export async function writeProject(t:Timeline,source:GameMap,compact=false) {
     zones:s.zones?.map(z=>({...z,mask:masks.ref(z.mask)}))}))
   const record=(f:Frame)=>({snapshot:snapshots.ref(f.snapshot),sheet:f.sheet?frames.ref(f.sheet):null,label:f.label})
   const present=record(t.present),past=compact?[]:t.past.map(record),future=compact?[]:t.future.map(record)
-  const picture=compact?undefined:imageFor(t.present.snapshot)
-  return {format,version:4,base:compact?undefined:capture(source),inks,present,past,future,brush:t.brush,view:t.view,
+  const picture=!compact&&sameSource(t.present.snapshot,photo)?photo:undefined
+  const book=!compact&&t.book?.rounds.length?t.book:undefined
+  return {format,version:book?5:4,book,base:compact?undefined:capture(source),inks,present,past,future,brush:t.brush,view:t.view,
     attributes:attributes.table,masks:masks.table,maskPages:maskPages.table,
     snapshots:snapshots.table,sheets:frames.table,layers:layers.table,fills:fills.table,pages:pages.table,
     picture:picture?encode(new Uint8Array(await picture.blob.arrayBuffer())):undefined}
@@ -123,7 +126,8 @@ function validSnapshot(s:Snapshot) {
 }
 export async function readProject(raw:unknown) {
   const p=raw as Awaited<ReturnType<typeof writeProject>>
-  check(p?.format===format&&(p.version===1||p.version===2||p.version===3||p.version===4),'格式或版本')
+  check(p?.format===format&&[1,2,3,4,5].includes(p.version),'格式或版本')
+  check(p.version===5?!!p.book:p.book===undefined,'候選版本')
   if(p.version===1){p.maskPages=[];p.attributes=[];p.masks=[]}
   check(samePalette(p.inks,p.version<3),'筆色表')
   for (const list of [p.sheets,p.layers,p.fills,p.pages,p.past,p.future,p.snapshots,p.maskPages,p.attributes,p.masks])
@@ -186,7 +190,7 @@ export async function readProject(raw:unknown) {
     }
     check(l.path===undefined||p.version>=3&&l.kind==='layer','路徑格式')
     const path=l.path===undefined?undefined:parsePath(l.path)
-    check(l.recipe===undefined||p.version===4&&!path&&l.kind==='layer','生成圖層格式')
+    check(l.recipe===undefined||p.version>=4&&!path&&l.kind==='layer','生成圖層格式')
     const recipe=l.recipe===undefined?undefined:validate(l.recipe,id=>ref(masks,id))
     if(recipe?.sketch)for(const page of Object.values(recipe.sketch))
       check(page.every(v=>Object.hasOwn(sketches,v)),'引導地形')
@@ -274,5 +278,5 @@ export async function readProject(raw:unknown) {
     check(sameSource(present.snapshot,picture),'原圖校驗')
   }
   const view={cx:v.cx,cy:v.cy,zoom:v.zoom,grid:v.grid}
-  return {present,past,future,view,brush,picture,base:p.base}
+  return {present,past,future,view,brush,picture,base:p.base,book:p.book}
 }

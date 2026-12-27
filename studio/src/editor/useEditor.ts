@@ -159,20 +159,23 @@ export function useEditor(active:boolean,pan:boolean,setPan:(pan:boolean)=>void,
   }
   function create(compact=false) {
     if(!current||!sheet) throw Error('請先開啟世界。')
-    return writeProject({past:state.past,future:state.future,present:{sheet,snapshot:current.snapshot,label:state.lastAction},
+    return writeProject({book:state.book,past:state.past,future:state.future,present:{sheet,snapshot:current.snapshot,label:state.lastAction},
       brush,view:view.current??initialView(sheet.w,sheet.h)},selectedOf(current).data,compact)
   }
-  async function save(compact=false) {
+  async function save(compact=false,signal?:AbortSignal) {
     if (saving||drawing||!sheet) return
     setSaving(true)
     try {
       const value=await create(compact)
       const file=compact?new Blob([JSON.stringify(value)],{type:'application/json'}):await packProject(value)
       if (compact&&file.size>24*1024*1024) throw Error('設定超過 24 MiB，請改用儲存工程。')
+      signal?.throwIfAborted()
       download(file,filename+(compact?'.json':'.wblab'))
       notify(compact?'已下載手繪設定，不含操作歷史與原圖。':'已下載工程檔，包含圖層與操作歷史。')
-    } catch(e) {notify((e as Error).message,true)}
-    finally {setSaving(false)}
+    } catch(e) {
+      if(signal)throw e
+      notify((e as Error).message,true)
+    } finally {setSaving(false)}
   }
   return {active,sheet,source,target,title,input,pan,composed,selected,unlocked,drawing,saving,revision,view,
     opacity,setOpacity,create,save,pick,setBrush,section,go,selection,clip,library,precision,path,nature,geo,ignore,setIgnore,show,setShow,

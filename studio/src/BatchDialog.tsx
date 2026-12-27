@@ -1,138 +1,107 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Check, CircleStop, Dices, Maximize2, Minimize2, Star, Trash2 } from 'lucide-react'
-import { create } from 'zustand'
-import { engine, percent, randomSeed, type Candidate, type Snapshot } from './engine'
-import type { Settings } from './settings/types'
-import { run } from './worker'
-import { Dialog } from './Dialogs'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Archive, ChevronLeft, Download, GalleryHorizontalEnd, Import, LoaderCircle, PanelLeft, Star, Trash2, X } from 'lucide-react'
+import { download } from './Dialogs'
+import type { Plan } from './rebuild/plan'
+import { useBatches, type Controller } from './batch/useBatches'
+import { bytes, estimated } from './batch/catalog'
+import { formats, type Format } from './batch/exports'
+import { asMap } from './batch/runtime'
+import { Compare } from './batch/ComparePanel'
+import { Merge } from './batch/Merge'
+import { ScorePanel } from './batch/ScorePanel'
+import { OptionsPanel } from './batch/OptionsPanel'
+import { Gallery } from './batch/Gallery'
+import { choices } from './batch/choices'
 import css from './BatchDialog.module.css'
 
-type Row = {candidate?:Candidate,keep?:boolean,error?:string}
-interface Collection {
-  base:string
-  rows:Row[]
-  count:number
+type Tab='plan'|'score'|'files'
+function Output({b,save}:{b:Controller,save:(signal:AbortSignal)=>Promise<void>}) {
+  const [format,set]=useState<Format>('project')
+  const [t,scope]=useState('picked')
+  const input=useRef<HTMLInputElement>(null)
+  const rows=b.round?.rows??[]
+  const items=t==='round'?rows.filter(r=>!r.rejected&&r.info):t==='kept'?b.kept:b.picks
+  const size=estimated(b.book)
+  return <section className={css.files}>
+    <h3>跨工程取用</h3>
+    <button className="secondary" id="batchAddCurrent" disabled={!!b.busy} onClick={()=>b.include()}>加入目前地圖</button>
+    <button className="secondary" disabled={!!b.busy} onClick={()=>input.current?.click()}><Import/>從工程加入一張</button>
+    <input type="file" id="batchImport" ref={input} hidden accept=".wblab,.json" onChange={e=>{
+      const f=e.target.files?.[0];e.target.value='';if(f)b.include(f)
+    }}/>
+    <p>匯入工程的目前地圖，勾選後切換批次即可跨工程比較與組合。</p>
+    <h3>保存進度</h3>
+    <p>候選資料約 {bytes(size)}，另計當前世界與編輯歷史。整份工程解壓後上限 192 MiB。</p>
+    {size>128*1024*1024&&<p className={css.alert}>候選資料較大，建議分批匯出工程後再移除已保存的批次。</p>}
+    <button className="secondary" id="saveBatchProject" disabled={!!b.busy} onClick={()=>b.storeProject(save)}><Archive/>儲存含全部候選的工程</button>
+    <h3>分批匯出</h3>
+    <label>範圍<select value={t} id="batchOutputScope" onChange={e=>scope(e.target.value)}>
+      <option value="picked">已勾選 · {b.picks.length} 案</option><option value="round">本批未淘汰</option><option value="kept">本批收藏</option>
+    </select></label>
+    <label>檔案<select id="batchFormat" value={format} onChange={e=>set(e.target.value as Format)}>{choices(formats)}</select></label>
+    <p>{format==='report'?'包含生成設定及比較報告。完整圖層與手繪請另存候選工程。':
+      format==='game'?'每案使用內建空白範本，先驗證五檔再打包。請解開外層 ZIP，分別安裝並備份舊存檔。':
+      format==='png'?'依遊戲地格輸出原始尺寸。':'每案獨立保存地格、路徑和圖層，不附其他候選。'}</p>
+    <button className="primary" id="batchExport" disabled={!items.length||!!b.busy} onClick={()=>b.output(format,items)}>
+      <Download/>準備 {items.length} 案</button>
+    {b.outputs.map((f,i)=><button className={css.link} key={i} onClick={()=>download(f.file,f.name)}>
+      <Download/>{f.name} · {bytes(f.file.size)}</button>)}
+    {!!b.outputs.length&&!b.busy&&<button onClick={()=>b.files([])}>清除下載清單</button>}
+    {b.round&&<button id="clearBatch" disabled={!!b.busy} className={css.delete} onClick={b.remove}><Trash2/>刪除這一批</button>}
+  </section>
 }
-const useCollection=create<Collection>(()=>({base:'',rows:[],count:3}))
-
-function baseSettings(settings:Settings) {
-  const base={...settings,seed:''}
-  delete base.adjust
-  delete base.workshop
-  const adjust=settings.adjust
-  if (adjust && (adjust.shelfSeed || adjust.riverSeed))
-    base.adjust={...adjust,bridgeLine:0,islands:[]}
-  return base
-}
-function Thumb({image}:{image:ImageData}) {
-  const ref=useRef<HTMLCanvasElement>(null)
-  useLayoutEffect(()=>ref.current?.getContext('2d')?.putImageData(image,0,0),[image])
-  return <canvas ref={ref} width={image.width} height={image.height}/>
-}
-
-export function BatchDialog({settings,close,onSelect}:{
-  settings:Settings,close:()=>void,onSelect:(s:Snapshot)=>void
-}) {
-  const base=baseSettings(settings)
-  const id=JSON.stringify(base)
-  const collection=useCollection()
-  const {count}=collection
-  const rows=collection.base===id ? collection.rows : []
-  const [order,sort]=useState('index')
-  const [layer,view]=useState('terrain')
-  const [expanded,expand]=useState(-1)
-  const [active,setActive]=useState(-1)
-  const [message,report]=useState('')
-  const controller=useRef<AbortController|null>(null)
-  const kept=rows.filter(row=>row.keep).length
-  const running=active!==-1
-  const update=(rows:Row[])=>useCollection.setState({rows,base:id})
-  useEffect(()=>()=>controller.current?.abort(),[])
-  function stop() {
-    controller.current?.abort()
-    setActive(-1)
-    report('已停止，可選用已完成的世界。')
-  }
-  async function start() {
-    const queue=new AbortController()
-    controller.current=queue
-    const extra=rows.slice(count).filter(row=>row.keep)
-    const slots=Array.from({length:count},(_,i)=>rows[i]?.keep ? rows[i] : extra.shift()??{})
-    const used=new Set([settings.seed,...rows.map(row=>row.candidate?.snapshot.settings.seed)])
-    update(slots.slice())
-    expand(-1)
-    const time=performance.now()
-    for (let i=0;i<count;i++) {
-      if (slots[i].keep) continue
-      setActive(i)
-      report('正在生成第 '+(i+1)+' 張，共 '+count+' 張。')
-      try {
-        let seed=randomSeed()
-        while (used.has(seed)) seed=randomSeed()
-        used.add(seed)
-        const candidate=await run({kind:'candidate',settings:{...base,seed}},queue.signal)
-        if (queue.signal.aborted) return
-        slots[i]={candidate}
-      } catch(e) {
-        if (queue.signal.aborted) return
-        slots[i]={error:e instanceof Error ? e.message : String(e)}
-      }
-      // 等待下一張期間，保留玩家剛勾選或取消的候選。
-      const latest=useCollection.getState().rows
-      update(slots.map((row,j)=>j!==i&&latest[j]?.candidate?latest[j]:row))
-    }
-    setActive(-1)
-    report('完成 '+slots.filter(s=>s.candidate).length+' / '+count+' 張 · '+((performance.now()-time)/1000).toFixed(1)+' 秒')
-  }
-  const value=(v?:Candidate)=>!v ? -3 : v.reasons.length ? -2 : (order==='total'?v.total:v.scores[+order])??-1
-  const cards=rows.map(({candidate,keep,error},i)=>({i,candidate,keep,error}))
-  if (order!=='index') cards.sort((a,b)=>value(b.candidate)-value(a.candidate))
-  return <Dialog title="批量生成" close={close} wide>
-    <div className={css.bar}>
-      <label>張數<select id="batchSize" disabled={running} value={count} onChange={e=>useCollection.setState({count:+e.target.value})}>
-        {[2,3,4,5,6].map(n=><option key={n} disabled={n<kept}>{n}</option>)}
-      </select></label>
-      <label>圖層<select id="batchLayer" value={layer} onChange={e=>view(e.target.value)}>
-        <option value="terrain">遊戲地格</option><option value="relief">地勢著色</option>
-        {settings.environment&&<option value="biomes">群系分布</option>}
-      </select></label>
-      <label>排序<select id="batchSort" value={order} onChange={e=>sort(e.target.value)}>
-        <option value="index">生成順序</option><option value="total">綜合分數</option>
-        {engine.styles.axes.map((axis,i)=><option key={i} value={i}>{axis}</option>)}
-      </select></label>
-      <div>
-        <button id="clearBatch" className="secondary" disabled={running||!rows.length}
-          onClick={()=>{update([]);expand(-1);report('')}}><Trash2 size={15}/>清空</button>
-        {running?<button id="stopBatch" className="secondary" onClick={stop}><CircleStop/>停止</button>:
-          <button id="startBatch" className="primary" disabled={kept>=count} onClick={()=>void start()}>
-            <Dices/>{kept?'重抽未保留':'開始生成'}</button>}
-      </div>
-    </div>
-    <p className={css.message} role="status">{message||'沿用目前設定，逐張抽取新種子。已放置的島嶼、重塑與水深調整不會套用到新世界。'}</p>
-    <div className={css.grid}>
-      {cards.map(({i,candidate:v,keep,error})=>v?
-        <article key={i} className={expanded===i?css.large:''} data-index={i} data-kept={!!keep}>
-          <div className={css.row}>
-            <strong>{i+1}　{v.snapshot.settings.seed}</strong>
-            <button className={css.keep} aria-pressed={!!keep} disabled={!keep&&kept>=count}
-              onClick={()=>update(rows.map((row,j)=>i===j?{...row,keep:!keep}:row))}>
-              <Star size={14} fill={keep?'currentColor':'none'}/>{keep?'已保留':'保留'}</button>
-          </div>
-          <button className={css.picture} aria-label={(expanded===i?'縮小':'放大')+v.snapshot.settings.seed}
-            onClick={()=>expand(expanded===i?-1:i)}>
-            <Thumb image={v.images[layer]??v.images.terrain}/>{expanded===i?<Minimize2/>:<Maximize2/>}
-          </button>
-          <p>陸地 {percent(v.ratio)} · 大陸 {v.count} 塊 · 次要島嶼 {v.islands} 座</p>
-          <p role={v.reasons.length?'alert':undefined}>{v.reasons.join('。')||
-            '陸路 '+(v.scores[1]??'—')+'　水路 '+(v.scores[2]??'—')+'　自然 '+(v.scores[4]??'—')}</p>
-          <div className={css.row}>
-            <span>{engine.generate.names[v.snapshot.variant]} · {v.reasons.length?'未達條件':v.total==null?'未評分':v.total.toFixed(1)+' 分'}</span>
-            <button className="secondary" onClick={()=>{stop();onSelect(v.snapshot)}}><Check/>選用</button>
-          </div>
-        </article>:
-        <article key={i} className={css.wait} data-active={active===i}>
-          {error??('第 '+(i+1)+' 張 · '+(active===i?'生成中…':running?'等待中':'未生成'))}
-        </article>)}
-    </div>
-  </Dialog>
+export default function BatchDialog({plan,close,save}:{plan:Plan,close:()=>void,save:(signal:AbortSignal)=>Promise<void>}) {
+  const ref=useRef<HTMLDialogElement>(null)
+  const b=useBatches(plan,close)
+  const {stage,book,round,busy}=b
+  const [tab,select]=useState<Tab>('plan')
+  const [panel,toggle]=useState(true)
+  const mobile=()=>window.innerWidth<=800
+  useEffect(()=>{
+    const modal=ref.current!
+    modal.showModal()
+    return ()=>modal.close()
+  },[])
+  useEffect(()=>{if(!busy&&round&&mobile()&&tab==='plan')toggle(false)},[busy,round?.id])
+  const maps=useMemo(()=>stage?.items.map(({row,value})=>asMap(value,row.id,row.name)),[stage])
+  const scoring={config:book.config,onChange:(config:typeof book.config)=>b.save({...book,config})}
+  return <dialog ref={ref} className={css.dialog} aria-label="批量生成" onCancel={e=>{e.preventDefault();b.leave()}}>
+    <header className={css.heading}>
+      {!stage&&<button id="batchPanel" title="顯示或收合設定" aria-label="設定" onClick={()=>toggle(!panel)}><PanelLeft/></button>}
+      <h2><GalleryHorizontalEnd/>候選世界</h2>
+      {round&&!stage&&<select id="batchRound" aria-label="切換批次" value={round.id} disabled={!!busy}
+        onChange={e=>b.save({...book,active:e.target.value})}>
+        {book.rounds.map(r=><option key={r.id} value={r.id}>{r.name} · {r.rows.filter(c=>c.info).length}/{r.rows.length}</option>)}</select>}
+      {!stage&&<span className={css.source}>{b.base.sheet.name} · {b.base.sheet.w} × {b.base.sheet.h} 格</span>}
+      <span className={css.gap}/>
+      {!stage&&<button className={css.archive} disabled={!!busy} onClick={()=>{select('files');toggle(true)}}><Archive/><span>保存與匯出</span></button>}
+      <button id="closeDialog" aria-label={stage?'返回':'關閉'} disabled={!!busy&&busy!=='generate'} onClick={()=>{
+        if(!stage&&busy==='generate'){b.stop();close()}else b.leave()
+      }}>{stage?<ChevronLeft/>:<X/>}</button>
+    </header>
+    {stage&&maps?(stage.type==='merge'?<Merge target={maps[0]} donor={maps[1]} onSave={b.merge} onCancel={()=>b.display(undefined)}/>:
+      <Compare maps={maps} onClose={()=>b.display(undefined)} onSelect={b.adopt} {...scoring}
+        summaries={Object.fromEntries(stage.items.map(i=>[i.row.id,i.row.info!.summary]))}
+        onMerge={(a,c)=>b.display({type:'merge',items:[a,c].map(id=>stage.items.find(item=>item.row.id===id)!)})}/>)
+    :<div className={css.workspace} data-panel={panel}>
+      <aside className={css.side} hidden={!panel}>
+        <nav>{([['plan','批量生成'],['score','評分篩選'],['files','保存匯出']] as const).map(([id,name])=>
+          <button id={'batch-'+id} key={id} aria-pressed={tab===id} onClick={()=>select(id)}>{name}</button>)}</nav>
+        <div className={css.settings} key={tab}>
+          {tab==='plan'?<>
+            {round&&<p>重抽沿用本批來源。新批次可從目前世界或勾選案開始。</p>}
+            <OptionsPanel b={b}/>
+          </>:tab==='score'?<ScorePanel {...scoring}/>:<Output b={b} save={save}/>}
+        </div>
+        <button className={css.mobileBack} onClick={()=>toggle(false)}>查看候選</button>
+      </aside>
+      <Gallery b={b}/>
+    </div>}
+    {(!stage||busy||b.error)&&<footer className={css.status} role="status">
+      {busy?<LoaderCircle className={css.spin}/>:<Star/>}
+      <span className={b.error?css.alert:''}>{b.error||b.message||'點圖檢視完整地格，勾選 2～4 張比較。星號會保留完整成果。'}</span>
+      {busy&&<button onClick={()=>b.stop()}>取消</button>}
+      {!stage&&!!b.kept.length&&<button onClick={()=>b.mark(b.kept.map(c=>c.id))}>勾選本批收藏 · {b.kept.length}</button>}
+    </footer>}
+  </dialog>
 }

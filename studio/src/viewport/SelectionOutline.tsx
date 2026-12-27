@@ -46,7 +46,7 @@ export function outline(ctx: CanvasRenderingContext2D, mask: Tiles, c: Camera, d
 }
 
 // 選區只在相機或內容變化時描邊。用 source-atop 滑動黑白條紋，動畫不必重畫地格。
-export function SelectionOutline({mask,camera}:{mask:Tiles,camera:Camera}) {
+export function SelectionOutline({mask,camera,id}:{mask:Tiles,camera:Camera,id:string}) {
   const canvas=useRef<HTMLCanvasElement>(null)
   useLayoutEffect(()=>{
     if (!camera.scale) return
@@ -82,5 +82,5 @@ export function SelectionOutline({mask,camera}:{mask:Tiles,camera:Camera}) {
     const timer=window.setInterval(animate,105)
     return ()=>window.clearInterval(timer)
   },[mask,camera])
-  return <canvas id="selectionOutline" aria-hidden="true" className={css.brush} ref={canvas}/>
+  return <canvas id={id} aria-hidden="true" className={css.brush} ref={canvas}/>
 }

@@ -31,10 +31,11 @@ async function release() {
     zip.file(dirname+'/'+name,bytes)
   }
   const html=fs.readFileSync(path.join(dist,'index.html'),'utf8')
-  assert(html.includes('WorldBox 地圖工坊 · Studio 5F'))
+  assert(html.includes('WorldBox 地圖工坊 · Studio 5G'))
   const references=[...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m=>m[1])
   assert(references.length && references.every(r=>r.startsWith('./')&&files.includes(r.slice(2))))
-  for(const worker of ['generation.worker-','image-worker-','nature.worker-','geo.worker-','smart.worker-'])
+  for(const worker of ['generation.worker-','image-worker-','nature.worker-','geo.worker-','smart.worker-',
+    'batch.worker-','compare.worker-','merge.worker-'])
     assert(files.some(file=>file.startsWith('assets/'+worker)))
   const bytes=await zip.generateAsync({type:'nodebuffer',compression:'DEFLATE',compressionOptions:{level:9}})
   const zipped=await JSZip.loadAsync(bytes,{checkCRC32:true})

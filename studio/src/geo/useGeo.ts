@@ -1,46 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { engine, selectedOf, type World } from '../engine'
+import { selectedOf, type World } from '../engine'
 import { useStudio } from '../store'
 import { controlsOf } from '../rebuild/plan'
-import { count, extend, groundInk, usesSource, type Sheet, type Tiles, type View as Camera } from '../editor/model'
-import { getMask, setMask } from '../editor/area'
-import { byIndex, combine } from '../editor/selection'
+import { count, type Sheet, type Tiles, type View as Camera } from '../editor/model'
+import { getMask } from '../editor/area'
+import { byIndex } from '../editor/selection'
 import { defaultsExtension, type Extension } from './extend'
 import { defaults, issues, keys, type GeoOptions, type Issue, type Page, type Repair, type Request, type Result, type View } from './types'
-
-function oldLocks(s:Sheet,world:World,keep:string) {
-  const saved=keep==='selection'?s.selection:s.named?.[Number(keep.slice(1))]?.mask
-  const mask:Tiles={}
-  if(keep&&saved)for(const k in saved)mask[k]=saved[k].slice()
-  const workshop=world.snapshot.settings.workshop as {guards?:unknown[]}|undefined
-  const forms=world.result.forms as {locked:boolean,body:number[]}[]|undefined
-  if(usesSource(s)&&(workshop?.guards?.length||forms?.some(f=>f.locked))){
-    const {data}=selectedOf(world)
-    const api=engine as unknown as {remodel:{mask:(g:{w:number,h:number},guards:unknown[])=>Uint8Array}}
-    const fixed=api.remodel.mask(data,workshop?.guards??[])
-    for(const f of forms??[])if(f.locked)for(const i of f.body)fixed[i]=1
-    for(let i=0;i<fixed.length;i++)if(fixed[i]){
-      const x=i%data.w+s.ox,y=Math.floor(i/data.w)+s.oy,j=y*s.w+x
-      if(x>=0&&y>=0&&x<s.w&&y<s.h&&!groundInk(s,j))setMask(mask,j,s.w)
-    }
-  }
-  return Object.keys(mask).length?mask:undefined
-}
-
-function nextSheet(s:Sheet,result:Result,r:Request) {
-  const l=result.layer!
-  let before=s
-  if(r.page==='expand'){
-    const {edges,seed}=r.extension!
-    before=extend(s,...edges,1)
-    before.origin={x:edges[3]*64,y:edges[2]*64,w:s.w,h:s.h,...before.origin,seed:seed.trim()?seed:s.origin?.seed??r.settings.seed}
-  }
-  const source=r.repair?byIndex(s.w,r.repair.cells):r.options.source==='selection'?s.selection:undefined
-  const left=source&&s.trace?combine(s.trace,source,'subtract'):r.page==='expand'?before.trace:undefined
-  const trace=left&&count(left)?left:undefined
-  const expanded={...before,layers:[l,...before.layers],active:l.id,trace,lastKind:trace?s.lastKind:undefined}
-  return {...result,expanded,before}
-}
+import { oldLocks } from './oldLocks'
+import { nextSheet } from './nextSheet'
 
 function repairOptions(o:GeoOptions,kind:Issue) {
   const enabled={...o.enabled}

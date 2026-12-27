@@ -13,6 +13,7 @@ const groups={
   editing:['brush','layers','selection','protection','clip','precision','paths'],
   generation:['simple','rebuild'],
   geography:['geo','smart'],
+  batch:['batch'],
   saves:['parity','saves','project','backup','palette','nature'],
 }
 const all=Object.values(groups).flat()
@@ -54,7 +55,7 @@ async function main() {
     const host='http://127.0.0.1:'+server.address().port
     const url=host+prefix
     const entry=await fetch(url)
-    if (!entry.ok||!(await entry.text()).includes('Studio 5F')) throw Error('Studio 入口驗證失敗 '+url)
+    if (!entry.ok||!(await entry.text()).includes('Studio 5G')) throw Error('Studio 入口驗證失敗 '+url)
     for (const test of tests) {
       if (!/^[a-z-]+$/.test(test)) throw Error('測試名稱錯誤')
       const sub=spawn(process.execPath,[join(__dirname,'studio-'+test+'.cjs')],{

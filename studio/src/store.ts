@@ -10,6 +10,7 @@ import { pushHistory } from './editor/history'
 import { controlsOf, type Plan, type Trial } from './rebuild/plan'
 import { original } from './importer/original'
 import { unpackProject } from './editor/storage'
+import type { Book } from './batch/catalog'
 
 type Notice = { text:string, error:boolean }
 type Commit = 'edit'|'undo'|'redo'|'init'
@@ -28,6 +29,8 @@ interface Workspace {
   revision: number
   lastAction: string
   savedView?: View
+  book?:Book
+  adopt:(world:World,sheet:Sheet|null,label:string,picture:typeof original.current)=>boolean
   edit: (sheet:Sheet|null,label:string)=>boolean
   restoreProject: (value:unknown)=>Promise<boolean>
   draft: Settings
@@ -115,12 +118,13 @@ export const useStudio = create<Workspace>((set,get) => {
   }
 
   async function openProject(value:unknown,signal:AbortSignal) {
-    const {present,past,future,view,brush,picture,base}=await readProject(value)
+    const {present,past,future,view,brush,picture,base,book}=await readProject(value)
+    if(book)(await import('./batch/catalog')).checked(book)
     const world=await run({kind:'restore',snapshot:present.snapshot},signal)
     verifyBase(selectedOf(world).data,base)
     const canonical=(f:Frame)=>f.snapshot===present.snapshot?{...f,snapshot:world.snapshot}:f
     original.current=picture
-    set({current:world,sheet:present.sheet,brush,past:past.map(canonical),future:future.map(canonical),
+    set({current:world,sheet:present.sheet,brush,book,past:past.map(canonical),future:future.map(canonical),
       lastAction:present.label,revision:get().revision+1,savedView:view,preview:null,seaChange:undefined,
       dirty:false,draft:controlsOf(world,present.sheet),trial:null,resetKey:get().resetKey+1,layer:'terrain'})
     get().notify('已還原工程、操作歷史與視角。')
@@ -128,6 +132,11 @@ export const useStudio = create<Workspace>((set,get) => {
 
   return {
     sheet:null,trial:null,brush:defaultBrush,revision:0,lastAction:'初始世界',
+    adopt(world,sheet,label,picture) {
+      const ok=commit(world,'edit',{sheet,snapshot:world.snapshot,label})
+      if(ok&&picture)original.current=picture
+      return ok
+    },
     edit(sheet,label) {
       if (!get().current||get().busy||get().preview||get().dirty) return false
       const {current,revision}=get()

@@ -128,16 +128,6 @@ export interface Result {
   list: Variant[]
 }
 export type World = { result: Result, snapshot: Snapshot }
-export type Candidate = {
-  snapshot: Snapshot
-  images: Record<string, ImageData>
-  total: number|null
-  scores: (number|null)[]
-  ratio: number
-  count: number
-  islands: number
-  reasons: string[]
-}
 export type ExportInfo = {name: string, slot: string|null, prefix: string, filename: string}
 type Overlay<T> = (ctx: CanvasRenderingContext2D, object: T, x: number, y: number, scale: number) => void
 
@@ -176,7 +166,7 @@ interface Engine {
   climate: {latitude:(c: Settings) => {name:string}}
   atlas: {sides: string[], supports: (v:string)=>boolean, hasIslands: (v:string)=>boolean}
   ecology: {assets: Map<string,string>, sampled: string[]}
-  archive: {read: (files: File[]) => Promise<unknown>}
+  archive: {read: (files: File[]) => Promise<unknown>,bundle:(entries:[string,Uint8Array][])=>Blob}
   terrain: {fileLimit: number}
   world: {
     exportInfo: (target: GameMap, name: string, slot: string|null) => ExportInfo

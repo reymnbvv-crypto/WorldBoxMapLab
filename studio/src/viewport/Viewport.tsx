@@ -322,7 +322,7 @@ function MapView(props: ViewportProps) {
         onPointerCancel={brush ? edit.stop : stop} onLostPointerCapture={brush ? edit.stop : stop}
         onPointerLeave={() => setCursor(null)} />
       {brush && <canvas ref={edit.preview} aria-hidden="true" className={css.brush} />}
-      {brush?.selection && <SelectionOutline mask={brush.selection} camera={camera}/>}
+      {brush?.selection && <SelectionOutline id={id('selectionOutline')} mask={brush.selection} camera={camera}/>}
       {mode === 'split' && <>
         {dividerX > 118 && <span className={css.tagLeft}>{leftLabel}</span>}
         {sw - dividerX > 118 && <span className={css.tagRight}>{rightLabel}</span>}

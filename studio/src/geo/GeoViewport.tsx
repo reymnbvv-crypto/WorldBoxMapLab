@@ -12,7 +12,7 @@ import { views, issues, type Metrics, type View, type Issue } from './types'
 import type { Geo } from './useGeo'
 import css from '../Shell.module.css'
 
-const legend:Partial<Record<View,string>>={
+export const legend:Partial<Record<View,string>>={
   impact:'綠 原範圍　黃 銜接帶　橙 額外連動　紅 保護或受阻　灰藍 唯讀參考',
   diff:'桃紅 變更地格（含高程與生態）',problems:'橘色 診斷位置　亮黃 目前類別　白框 目前位置',
   height:'深藍 海面　綠 低地　淺褐 高山　白 山峰',slope:'相鄰四格最大高差 · 暗藍低，亮黃高',
@@ -30,7 +30,7 @@ function mix(a:number,b:number,p:number){
   const c=(shift:number)=>Math.round(((a>>shift)&255)*(1-p)+((b>>shift)&255)*p)
   return c(16)<<16|c(8)<<8|c(0)
 }
-function shade(m:Metrics,i:number,view:View){
+export function shade(m:Metrics,i:number,view:View){
   switch(view){
     case 'height':return m.z[i]===0?0x16396b:m.z[i]<5400?mix(0x419667,0xbb925f,m.z[i]/5400):mix(0xbb925f,0xffffff,(m.z[i]-5400)/6200)
     case 'slope':return mix(0x172945,0xffcf5a,Math.sqrt(m.slope[i]/4400))

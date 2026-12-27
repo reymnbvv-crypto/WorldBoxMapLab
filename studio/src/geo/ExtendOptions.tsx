@@ -4,13 +4,14 @@ import { styles, type Extension } from './extend'
 import css from './ExtendOptions.module.css'
 
 interface Props {
+  batch?:boolean
   sheet:Sheet
   value:Extension
   onChange:(options:Extension)=>void
 }
 
 const blends={keep:'固定原世界',seam:'融合舊邊界',link:'地理連動'}
-export function ExtendOptions({sheet,value,onChange}:Props) {
+export function ExtendOptions({sheet,value,onChange,batch}:Props) {
   const {edges,style,blend}=value
   const [north,east,south,west]=edges
   const w=sheet.w/64+west+east,h=sheet.h/64+north+south
@@ -37,8 +38,8 @@ export function ExtendOptions({sheet,value,onChange}:Props) {
     <p>{blend==='keep'?'只在新區域生成。原世界的每一格都保持不變。':
       (blend==='link'?'融合舊邊界，並在整個原世界依新地勢、風向與河網重算海底和生態。':'只在指定寬度內調整舊世界的地勢、海底與生態。')+
       '保留手繪、特殊地格及受保護內容。'}</p>
-    <label className={css.seed}>延伸種子<input id="extendSeed" value={value.seed} maxLength={64}
-      placeholder="沿用原種子" onChange={e=>update({seed:e.target.value})}/></label>
+    {!batch&&<label className={css.seed}>延伸種子<input id="extendSeed" value={value.seed} maxLength={64}
+      placeholder="沿用原種子" onChange={e=>update({seed:e.target.value})}/></label>}
     <p>沿用世界原點和原緯度。接受後會新增一個可獨立隱藏的圖層。</p>
   </div>
 }

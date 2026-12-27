@@ -80,14 +80,14 @@ async function run() {
     await p.click('#openBatch')
     await p.selectOption('#batchSize','2')
     await p.click('#startBatch')
-    await p.locator('article[data-index="1"]').waitFor()
+    await p.locator('article[data-index="1"]').waitFor({timeout:60000})
     await p.click('article[data-index="0"] [aria-pressed]')
     const seed=i=>p.innerText('article[data-index="'+i+'"] strong')
     const first=await seed(0),second=await seed(1)
     await p.selectOption('#batchLayer','biomes')
     await p.selectOption('#batchSort','total')
     await p.click('#startBatch')
-    await p.locator('article[data-index="1"]').waitFor()
+    await p.locator('article[data-index="1"]').waitFor({timeout:60000})
     assert.equal(await seed(0),first)
     assert.notEqual(await seed(1),second)
     await shot('batch')
@@ -136,7 +136,15 @@ async function run() {
 
     // 早期快照缺少樣式、環境、島嶼等新欄位，不可把表單預設值寫回。
     const legacy=Object.values(require('../fixtures/replays.json')['0.6.5'])[0].snapshot
+    // 候選資料也會隨工程備份。取消換圖時須保留原世界，確認後再核對歷史快照。
+    const prompts=[]
+    p.once('dialog',async d=>{prompts.push(d.message());await d.dismiss()})
     await load(legacy)
+    assert.match(prompts[0],/請先儲存工程/)
+    assert.deepEqual(await snapshot(),picked)
+    p.once('dialog',async d=>{prompts.push(d.message());await d.accept()})
+    await load(legacy)
+    assert.equal(prompts[1],prompts[0])
     assert.deepEqual(await snapshot(),legacy)
     await p.click('#analysis')
     await p.locator('#variants').waitFor()

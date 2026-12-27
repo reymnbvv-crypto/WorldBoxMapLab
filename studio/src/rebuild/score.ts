@@ -24,7 +24,7 @@ const api=runtime as {
 }
 
 // 外部海岸沒有事先規劃的內海中心或出口。只以原始海水辨識，不讓橫越陸地的河道充當出口。
-function innerSea(c:Settings,{w,h,s}:Grid,land:Uint8Array,g:Land):Sea|null {
+export function innerSea(c:Settings,{w,h,s}:Grid,land:Uint8Array,g:Land):Sea|null {
   if(!g.total||g.total===w*h)return null
   const water=land.map(x=>1-x)
   const open=(labels:Int32Array)=>{
