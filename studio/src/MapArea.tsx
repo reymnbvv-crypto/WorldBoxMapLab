@@ -1,3 +1,4 @@
+import { inks } from './editor/catalog'
 import { useCallback, useMemo, useState, type ComponentProps } from 'react'
 import { LocateFixed } from 'lucide-react'
 import { engine, percent, selectedOf, type World } from './engine'
@@ -31,15 +32,17 @@ export function MapArea({world,image,pan,focusCell,zones,onPlace,tools,editor,sh
   const displayed=preview??world
   const v=selectedOf(displayed)
   const editing=editor.active
-  const base=editing&&active==='editorBase'
-  const fade=editing&&active==='editorFade'
+  const nature=editor.nature
+  const base=editing&&!nature.active&&active==='editorBase'
+  const fade=editing&&!nature.active&&active==='editorFade'
   const final=!image&&!preview&&(editing||(!!editor.composed&&showFinal&&active==='terrain'))
   const projectMap=useMemo(()=>{
     if(!final) return null
+    if(nature.map)return nature.map
     if(base&&editor.sheet) return composite(editor.sheet,v.data,true)
     return editor.composed??measure(v.data)
-  },[editor.composed,editor.sheet,v,final,base])
-  const layers=editing?[{id:'terrain',label:'遊戲地格'},{id:'editorBase',label:'未手繪的底圖'},{id:'editorFade',label:'圖層透視'}]:image ? [{id:'image',label:image.label}] : layersFor(displayed)
+  },[editor.composed,editor.sheet,v,final,base,nature.map])
+  const layers=nature.active?[{id:'terrain',label:'遊戲地格'}]:editing?[{id:'terrain',label:'遊戲地格'},{id:'editorBase',label:'未手繪的底圖'},{id:'editorFade',label:'圖層透視'}]:image ? [{id:'image',label:image.label}] : layersFor(displayed)
   if (tools?.layers) for (const item of tools.layers) if (!layers.some(l=>l.id===item.id)) layers.push(item)
   if (!image&&!editing&&(preview||seaChange)) layers.push({id:'seaDiff',label:'水深差異'})
   const layer=layers.find(l=>l.id===active) ?? layers[0]
@@ -74,8 +77,9 @@ export function MapArea({world,image,pan,focusCell,zones,onPlace,tools,editor,sh
     ctx.drawImage(rendered,0,0)
     return blended
   },[underneath,rendered,editor.opacity])
-  const before=useMemo(()=>image?.before ?? (preview&&key!=='seaDiff'?engine.view.render(world.result,selectedOf(world),key):undefined),
-    [preview,world,key,image])
+  const before=useMemo(()=>nature.active&&nature.mode==='split'&&nature.map?
+    codec.palette.render(editor.composed??measure(v.data)):image?.before ?? (preview&&key!=='seaDiff'?engine.view.render(world.result,selectedOf(world),key):undefined),
+    [preview,world,key,image,nature.map,nature.mode,nature.active,editor.composed,v])
   const overlay=useCallback((ctx:CanvasRenderingContext2D,x:number,y:number,s:number)=>{
     if (!image && !(key==='routes' && v.survey)) drawOverlay(ctx,displayed,v,key,zones,x,y,s)
     tools?.overlay?.(ctx,x,y,s)
@@ -85,19 +89,19 @@ export function MapArea({world,image,pan,focusCell,zones,onPlace,tools,editor,sh
     <Viewport topTools={editing?<QuickBrush editor={editor}/>:undefined} brush={editing?editor.input:undefined}
       savedView={final?savedView:undefined} onView={view=>{if (!image&&(final||!editor.composed)) editor.view.current=view}}
       source={source} before={before} layer={key} layers={layers} resetKey={resetKey}
-      comparisonLabels={image ? ['原始圖片',image.label] : ['套用前','調整預覽']}
+      comparisonLabels={nature.active?['原圖','候選']:image ? ['原始圖片',image.label] : ['套用前','調整預覽']}
       describe={projectMap?(x,y)=>{
         const i=y*projectMap.w+x
-        const cell=editing?(base?editor.readBase:editor.read)(i):null
+        const cell=editing?(base?editor.readBase:nature.read??editor.read)(i):null
         return engine.palette.info(projectMap.map[projectMap.tiles[i]]).label+
           (projectMap.ice.has(i)?' · 凍結':projectMap.plants?.[i]?' · 植被':'')+
           (cell?.wet===1?' · 河流':cell?.wet===2?' · 湖泊':'')+
-          (cell?.z!=null?' · 高程 '+cell.z:'')
+          (cell?.z!=null?' · 高程 '+cell.z:'')+(nature.active?nature.describe(i):'')
       }:image ? image.describe ?? (()=>image.label) : (x,y)=>difference ?
         preview ? describe(world,'ocean',x,y)+' → '+describe(displayed,'ocean',x,y)
           : describe(world,'ocean',x,y)+(seaChange?.[y*v.data.w+x]?' · 水深級別改變':' · 級別未改變')
         : tools?.describe?.(key,y*v.data.w+x) ?? describe(displayed,key,x,y)}
-      beforeDescribe={image ? ()=> '原始圖片' : preview ? (x,y)=>describe(world,key,x,y) : undefined}
+      beforeDescribe={nature.active?(x,y)=>'原圖 · '+engine.palette.info(inks[editor.read(y*source.width+x).ink]).label:image ? ()=> '原始圖片' : preview ? (x,y)=>describe(world,key,x,y) : undefined}
       pan={pan} onInspect={(x,y,detail)=>inspect({x,y,detail})} focusCell={focusCell}
       overlay={final?undefined:overlay} onLayer={layer=>{useStudio.setState({layer});tools?.onLayer?.(layer)}}
       onPlace={image?.onPlace??tools?.onPlace??onPlace}
@@ -109,8 +113,8 @@ export function MapArea({world,image,pan,focusCell,zones,onPlace,tools,editor,sh
         <span>{source.width} × {source.height} 格</span>
         {projectMap?<span>成圖陸地率 {percent(1-projectMap.water/(projectMap.w*projectMap.h))}</span>:!image&&<><span>成圖陸地率 {percent(v.ratio)}</span><span>主要大陸 {v.t.counts[1]} 塊</span></>}
       </span>
-      <span className={css.version} data-warning={!!(dirty||preview)}>
-        {dirty?'設定未套用':preview?'水深預覽':editing?layer.label:editor.composed&&!image?(final?'含手繪圖層':'生成底圖 · '+layer.label):layer.label} <small>v{__STUDIO_VERSION__}</small>
+      <span className={css.version} data-warning={!!(dirty||preview||nature.pending)}>
+        {nature.pending?'自然化預覽':dirty?'設定未套用':preview?'水深預覽':editing?layer.label:editor.composed&&!image?(final?'含手繪圖層':'生成底圖 · '+layer.label):layer.label} <small>v{__STUDIO_VERSION__}</small>
       </span>
     </footer>
   </>

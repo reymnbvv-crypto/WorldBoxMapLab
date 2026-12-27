@@ -151,7 +151,7 @@ async function run(){
     await click('closeDialog')
     const project=await download('saveConfig')
     const value=JSON.parse(gunzipSync(project.buffer))
-    assert.equal(value.version,3)
+    assert.equal(value.version,4)
     assert.deepEqual(value.brush,item.brush)
     await p.reload()
     await ready()

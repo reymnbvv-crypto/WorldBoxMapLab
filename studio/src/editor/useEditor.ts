@@ -1,3 +1,4 @@
+import { useNature } from './nature/useNature'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStudio } from '../store'
 import { selectedOf } from '../engine'
@@ -15,7 +16,7 @@ import { type Sheet, reader, activeLayer, composite, fresh, initialView, inkInfo
 import { writeProject } from './project'
 import { packProject } from './storage'
 
-export type Section='draw'|'select'|'protect'|'clip'|'path'
+export type Section='draw'|'select'|'protect'|'clip'|'path'|'nature'
 export function useEditor(active:boolean,pan:boolean,setPan:(pan:boolean)=>void,showPanel:()=>void) {
   const state=useStudio()
   const {current,sheet:stored,notify,brush,revision}=state
@@ -48,9 +49,13 @@ export function useEditor(active:boolean,pan:boolean,setPan:(pan:boolean)=>void,
   const library=useLibrary(brush,b=>{go('draw');setBrush(b)},notify)
   const warnings=library.book.warnings
   const path=usePath({sheet,variant:variant??undefined,commit:state.edit,notify,ignore,active:active&&section==='path',warnings})
+  const nature=useNature({sheet,variant:variant??undefined,seed:current?.snapshot.settings.seed??'731',
+    active:active&&section==='nature',notify,commit:state.edit,back:()=>{switchSection('draw');setPan(false)}})
   function go(page:Section) {
+    if(nature.pending&&page!=='nature')return
     if(clip.active && page!=='clip')clip.cancel()
     if(page!==section||page==='draw')selection.escape()
+    if(page==='nature')setIgnore(false)
     switchSection(page)
     setPan(false)
     useStudio.setState({layer:'terrain'})
@@ -76,7 +81,7 @@ export function useEditor(active:boolean,pan:boolean,setPan:(pan:boolean)=>void,
   const interaction:BrushInput['interaction']=clip.active?{
     key:'floating',cursor:'move',start:p=>{origin.current=p},move:drag,
     end:p=>{drag(p);origin.current=null},cancel:()=>{origin.current=null},
-  }:section==='path'?path.interaction:section!=='draw'?selection.interaction:undefined
+  }:section==='path'?path.interaction:section==='nature'?undefined:section!=='draw'?selection.interaction:undefined
   const title=target?.name??''
   const filename=title.replace(/[\\/:*?"<>|]/g,'_')
   const selected=sheet&&activeLayer(sheet)
@@ -110,7 +115,7 @@ export function useEditor(active:boolean,pan:boolean,setPan:(pan:boolean)=>void,
     },
     layerId:sheet?.active,enabled,
     onBlocked:()=>notify(state.layer==='editorBase'?'目前正在查看底圖。請切回「遊戲地格」繪製。':
-      selected?.path?'這是路徑圖層。可編輯路徑，或新增繪圖層再下筆。':selected?.kind==='group'?'請選取或新增繪圖層。':'請先顯示並解鎖目前圖層和群組。'),
+      selected?.recipe?'這是生成圖層，可在引導模式重調或轉為手繪。':selected?.path?'這是路徑圖層。可編輯路徑，或新增繪圖層再下筆。':selected?.kind==='group'?'請選取或新增繪圖層。':'請先顯示並解鎖目前圖層和群組。'),
     onSize:size=>setBrush({size}),
     onDrawing:setDrawing,
     onSample:i=>{
@@ -140,6 +145,7 @@ export function useEditor(active:boolean,pan:boolean,setPan:(pan:boolean)=>void,
       else if(release) notify('範圍內沒有可交回的手繪內容。鎖定及隱藏的圖層會保留。')
     },
     ...precision.input,
+    ...(nature.active?nature.input:{}),
   }
   function create(compact=false) {
     if(!current||!sheet) throw Error('請先開啟世界。')
@@ -159,7 +165,7 @@ export function useEditor(active:boolean,pan:boolean,setPan:(pan:boolean)=>void,
     finally {setSaving(false)}
   }
   return {active,sheet,source,target,title,input,pan,composed,selected,unlocked,drawing,saving,revision,view,
-    opacity,setOpacity,create,save,pick,setBrush,section,go,selection,clip,library,precision,path,ignore,setIgnore,show,setShow,
+    opacity,setOpacity,create,save,pick,setBrush,section,go,selection,clip,library,precision,path,nature,ignore,setIgnore,show,setShow,
     strength,setStrength,resetTools,changeLayers,read,readBase}
 }
 export type Editor = ReturnType<typeof useEditor>

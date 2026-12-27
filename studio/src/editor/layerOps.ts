@@ -1,3 +1,4 @@
+import { stamp } from './nature/recipe'
 import type { Layer, Sheet, Tiles } from './model'
 
 export const layerLimit = 128
@@ -65,8 +66,17 @@ export function copyLayer(sheet:Sheet, layer:Layer) {
   // 圖塊為不可變資料，副本沿用相同的區塊，直到畫筆修改才複製。
   const copy={...layer,id:id(),name,locked:false}
   const list=layers.slice()
-  list.splice(layers.indexOf(layer),0,copy,...children.map(l=>({...l,id:id(),parent:copy.id})))
-  return update(sheet,list,copy.id)
+  const copies=children.map(l=>({...l,id:id(),parent:copy.id}))
+  list.splice(layers.indexOf(layer),0,copy,...copies)
+  const next=update(sheet,list,copy.id)
+  // 群組內的生成圖層應跟著同一組的路徑副本，群組外的來源則維持原連結。
+  const ids=new Map(children.map((l,j)=>[l.id,copies[j].id]))
+  for(const l of copies)if(l.recipe){
+    const r=l.recipe,sources=r.sources.map(key=>ids.get(key)??key)
+    const current=stamp(sheet,r.sources)===r.fingerprint
+    l.recipe={...r,sources,fingerprint:current?stamp(next,sources):r.fingerprint}
+  }
+  return next
 }
 
 export function removeLayer(sheet:Sheet, layer:Layer) {
@@ -127,7 +137,7 @@ export function mergeLayer(sheet:Sheet, layer:Layer) {
   const {canMerge,children,below}=options(layers,layer)
   if (!canMerge) return sheet
   const target=layer.kind==='group' ? children : [layer,below]
-  const merged:Layer={...layer,kind:'layer',path:undefined,...flatten(target)}
+  const merged:Layer={...layer,kind:'layer',path:undefined,recipe:undefined,...flatten(target)}
   const list=layers.filter(l=>l===layer || !target.includes(l))
   list[list.indexOf(layer)]=merged
   return update(sheet,list,merged.id)

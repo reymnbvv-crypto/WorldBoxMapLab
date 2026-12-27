@@ -8,10 +8,10 @@ const {once}=require('node:events')
 
 // 依 Pages 上各項的耗時分組。世界尺寸包含裁切與擴充，片段貼上則與選取工具一起驗證。
 const groups={
-  world:['redirect','viewport','settings','workspace','analysis','versions','crop'],
+  world:['redirect','viewport','settings','workspace','analysis','versions','crop','templates'],
   import:['source','importer','terrain','workshop'],
   editing:['brush','layers','selection','protection','clip','precision','paths'],
-  saves:['parity','saves','project','backup','palette'],
+  saves:['parity','saves','project','backup','palette','nature'],
 }
 const all=Object.values(groups).flat()
 function suite(args) {
@@ -52,7 +52,7 @@ async function main() {
     const host='http://127.0.0.1:'+server.address().port
     const url=host+prefix
     const entry=await fetch(url)
-    if (!entry.ok||!(await entry.text()).includes('Studio 5C')) throw Error('Studio 入口驗證失敗 '+url)
+    if (!entry.ok||!(await entry.text()).includes('Studio 5D')) throw Error('Studio 入口驗證失敗 '+url)
     for (const test of tests) {
       if (!/^[a-z-]+$/.test(test)) throw Error('測試名稱錯誤')
       const sub=spawn(process.execPath,[join(__dirname,'studio-'+test+'.cjs')],{

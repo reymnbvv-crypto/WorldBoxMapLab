@@ -10,7 +10,7 @@ function size(snapshot:Snapshot) {
 }
 function difference(before:Sheet|null,sheet:Sheet|null) {
   if (!sheet || before===sheet) return 0
-  const masks=(s:Sheet|null)=>[s?.selection,s?.padding,...(s?.named??[]).map(n=>n.mask),...(s?.zones??[]).map(z=>z.mask)]
+  const masks=(s:Sheet|null)=>[s?.selection,s?.padding,...(s?.layers??[]).flatMap(l=>l.recipe?[l.recipe.area,l.recipe.sketch,...l.recipe.guides]:[]),...(s?.named??[]).map(n=>n.mask),...(s?.zones??[]).map(z=>z.mask)]
     .filter((mask):mask is Tiles=>!!mask)
   let bytes=256+sheet.layers.length*12+(sheet.named?.length??0)*160+(sheet.zones?.length??0)*256
   const previous=new Set(masks(before))
@@ -29,6 +29,7 @@ function difference(before:Sheet|null,sheet:Sheet|null) {
     const old=l===sheet.retained?before?.retained:before?.layers.find(o=>o.id===l.id)
     if (old===l) continue
     bytes+=256
+    if(l.recipe&&l.recipe!==old?.recipe)bytes+=2048+l.recipe.sources.length*92
     if(l.path)bytes+=new Blob([JSON.stringify(l.path)]).size
     if (l.detail&&old?.detail!==l.detail)for (const k in l.detail) {
       if(l.detail[k]!==old?.detail?.[k]) bytes+=21900

@@ -1,3 +1,5 @@
+import { stamp } from './nature/recipe'
+import { Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import {
   ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Copy, Earth, Eye, EyeOff,
@@ -109,13 +111,14 @@ export function Layers({sheet,onChange,onSelect,notify}:Props) {
     const {children,inherited,canMove,canEdit}=options(layers,layer)
     const {id,name,visible,locked}=layer
     const group=layer.kind==='group'
+    const stale=layer.recipe&&layer.recipe.fingerprint!==stamp(sheet,layer.recipe.sources)
     const closed=folded.includes(id)
     const show=(visible?'隱藏':'顯示')+name
     const protect=(locked?'解鎖':'鎖定')+name
     const expand=(closed?'展開':'收合')+name
     const editing=renaming===layer && active===layer && canEdit
     const state=inherited ? '群組已隱藏或鎖定' : locked ? '已鎖定' : !visible ? '已隱藏' : ''
-    return <div key={id} data-id={id} data-path={layer.path?.kind} data-kind={layer.kind} data-parent={layer.parent}
+    return <div key={id} data-id={id} data-path={layer.path?.kind} data-generated={layer.recipe?true:undefined} data-kind={layer.kind} data-parent={layer.parent}
       className={css.row} aria-current={layer===active} data-muted={!visible || inherited}
       data-drop={drop?.id===id ? drop.edge : undefined}
       onDragOver={e=>preview(e,layer)} onDrop={e=>preview(e,layer)}>
@@ -137,8 +140,8 @@ export function Layers({sheet,onChange,onSelect,notify}:Props) {
           onClick={()=>toggle(layer)}>{closed?<ChevronRight size={15}/>:<ChevronDown size={15}/>}</button>}
         <button type="button" className={css.select} data-select="" title={state?name+' · '+state:name}
           onClick={()=>{if(layer!==active)onSelect(id)}} onDoubleClick={()=>{if (canEdit) rename(layer)}}>
-          {group ? closed ? <Folder size={16}/> : <FolderOpen size={16}/> : layer.path ? <Spline size={16}/> : <SquareDashed size={16}/>}
-          <span>{name}</span>{group && <small>{children.length}</small>}
+          {group ? closed ? <Folder size={16}/> : <FolderOpen size={16}/> : layer.recipe ? <Sparkles size={16}/> : layer.path ? <Spline size={16}/> : <SquareDashed size={16}/>}
+          <span>{name}</span>{stale&&<small title="引導來源已變動，點選圖層後可預覽更新">需更新</small>}{group && <small>{children.length}</small>}
         </button>
         <button type="button" title={protect} aria-label={protect} data-lock="" aria-pressed={locked} disabled={inherited}
           onClick={()=>change(layer,{locked:!locked},locked?'解鎖圖層':'鎖定圖層')}>
@@ -174,8 +177,8 @@ export function Layers({sheet,onChange,onSelect,notify}:Props) {
           run={()=>commit(copyLayer(sheet,active),groupSelected?'複製群組':'複製圖層')}/>
         <Action id="layerMerge" icon={LayersArrowDown} label={groupSelected?'合併群組':'向下合併'} disabled={!action.canMerge}
           run={()=>{
-            if((groupSelected?action.children:[active,action.below]).some(l=>l?.path)&&
-              !confirm('合併後將保留地格，路徑控制點會移除。要繼續合併嗎？'))return
+            if((groupSelected?action.children:[active,action.below]).some(l=>l?.path||l?.recipe)&&
+              !confirm('合併後將保留地格，路徑控制點與生成參數會移除。要繼續合併嗎？'))return
             commit(mergeLayer(sheet,active),groupSelected?'合併群組':'向下合併')
           }}/>
         <i/>

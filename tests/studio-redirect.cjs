@@ -14,13 +14,13 @@ async function run() {
     const previous=url+'previous.html'
     await p.route(previous,route=>route.fulfill({contentType:'text/html',body:'<title>Before</title>'}))
     for(const bookmark of ['studio/','classic/']) {
-      const suffix='?v=0.21.0&map=%E7%BE%A4%E5%B3%B6#terrain'
+      const suffix='?v=0.22.0&map=%E7%BE%A4%E5%B3%B6#terrain'
       await p.goto(previous)
       await p.goto(url+bookmark+suffix,{waitUntil:'commit'})
       await p.waitForURL(url+suffix)
       await p.locator('#map').waitFor()
       await p.locator('#busy').waitFor({state:'hidden'})
-      assert.match(await p.title(),/Studio 5C/)
+      assert.match(await p.title(),/Studio 5D/)
       await p.goBack()
       assert.equal(await p.title(),'Before')
     }

@@ -1,3 +1,4 @@
+import { NaturePanel } from './nature/NaturePanel'
 import { useState } from 'react'
 import { Brush as BrushIcon, SwatchBook, Circle, Diamond, Square, ChevronDown, PenTool, FilePlus2, Scaling,
   Archive, FolderOpen, Lock, Undo2, Redo2 } from 'lucide-react'
@@ -28,7 +29,7 @@ export function EditorPanel({editor:e,action}:{editor:Editor,action:(v:ProjectAc
   const {edit,brush:b,notify,lastAction,past,future,history,layer}=useStudio()
   const s=e.sheet!
   const [expanded,expand]=useState(true)
-  const pending=!!(e.clip.active||e.path.dirty)
+  const pending=!!(e.clip.active||e.path.dirty||e.nature.pending)
   const l=activeLayer(s)
   const size=(size:number)=>e.setBrush({size})
   const tool={paint:'筆刷',erase:'橡皮擦',release:'交回生成',sample:'吸管'}[b.tool]
@@ -38,7 +39,7 @@ export function EditorPanel({editor:e,action}:{editor:Editor,action:(v:ProjectAc
       <button id="newBlank" disabled={pending} onClick={()=>action('blank')}><FilePlus2/>空白世界</button>
     </header>
     <nav className={css.sections} aria-label="編輯面板">
-      {([['draw','筆刷'],['path','路徑'],['select','選區'],['protect','保護'],['clip','剪貼簿']] as const).map(([key,name])=>
+      {([['draw','筆刷'],['path','路徑'],['nature','引導'],['select','選區'],['protect','保護'],['clip','剪貼']] as const).map(([key,name])=>
         <button key={key} id={'tab-'+key} aria-pressed={e.section===key} disabled={pending&&key!==e.section}
           onClick={()=>e.go(key)}>{name}</button>)}
     </nav>
@@ -47,7 +48,7 @@ export function EditorPanel({editor:e,action}:{editor:Editor,action:(v:ProjectAc
         <button id="clearRange" disabled={pending} onClick={e.selection.clear} title="解除選取 (Ctrl+D)">解除</button></>}
       {e.ignore&&<button id="restoreZones" disabled={pending} onClick={()=>e.setIgnore(false)}>已忽略保護 · 恢復</button>}
     </div>}
-    <div className={css.body} key={e.section}>
+    {e.section==='nature'?<NaturePanel sheet={s} nature={e.nature} warnings={e.library.book.warnings}/>:<div className={css.body} key={e.section}>
       {e.section==='path'?<PathPanel path={e.path}/>:
         e.section==='select'?<SelectionPanel selection={e.selection}/>:
         e.section==='protect'?<ProtectionPanel sheet={s} commit={edit} notify={notify} show={e.show} setShow={e.setShow}
@@ -81,6 +82,7 @@ export function EditorPanel({editor:e,action}:{editor:Editor,action:(v:ProjectAc
         </div>
         <PrecisionPanel precision={e.precision}/>
         {layer==='editorBase'?<button className={css.hint} onClick={()=>useStudio.setState({layer:'terrain'})}>正在預覽底圖，按此回到遊戲地格</button>:
+          l.recipe?<button id="editNature" className={css.hint} onClick={()=>e.go('nature')}>{e.nature.stale?'引導來源已改動 · 預覽更新':'重調生成圖層 · 轉為手繪'}</button>:
           l.path?<button className={css.hint} id="editPath" onClick={()=>{if(e.path.edit())e.go('path')}}>編輯{l.path.kind==='mountain'?'山脈':'河流'}路徑 · 調整控制點或轉為地格</button>:
           !e.unlocked?<div className={css.warn}><Lock size={13}/> {l.kind==='group'?'選取繪圖層後即可下筆':'目前圖層或群組已鎖定或隱藏'}</div>:
           <div className={css.hint}>{e.pan?'拖曳移動視角，按 B 回到筆刷。':b.tool==='erase'?'只擦除此圖層，露出下方地格。':
@@ -122,8 +124,8 @@ export function EditorPanel({editor:e,action}:{editor:Editor,action:(v:ProjectAc
           <button onClick={()=>e.pick('paint',land)}>回到陸地筆刷</button>
         </details>}
       </div>}
-    </div>
-    {!pending&&<div className={css.bottom}>
+    </div>}
+    {!pending&&!e.nature.active&&<div className={css.bottom}>
       <button id="expandWorld" onClick={()=>action('expand')}><Scaling/>擴充</button>
       <button id="openEditor" onClick={()=>action('open')}><FolderOpen/>開啟工程</button>
       <button id="editBackups" onClick={()=>action('backups')}><Archive/>備份</button>

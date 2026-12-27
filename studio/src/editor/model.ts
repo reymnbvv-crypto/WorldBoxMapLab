@@ -1,3 +1,4 @@
+import { remap, type Recipe } from './nature/recipe'
 import { type Detail, type Zone, type Cell, block, getMask, plain, readLayer } from './area'
 import type { GameMap, Variant } from '../engine'
 import { measure, type Measured } from '../saves/codec'
@@ -19,6 +20,7 @@ export interface Layer {
   tiles:Tiles
   detail?:Detail
   path?:TerrainPath
+  recipe?:Recipe
 }
 export interface Rect {x:number,y:number,w:number,h:number}
 export interface Sheet {
@@ -63,7 +65,7 @@ export function visible(s:Sheet,l:Layer) {
   return l.visible && (!l.parent || !!s.layers.find(p=>p.id===l.parent)?.visible)
 }
 export function writable(s:Sheet,l:Layer) {
-  return l.kind==='layer' && !l.path && visible(s,l) && !l.locked && (!l.parent || !s.layers.find(p=>p.id===l.parent)?.locked)
+  return l.kind==='layer' && !l.path && !l.recipe && visible(s,l) && !l.locked && (!l.parent || !s.layers.find(p=>p.id===l.parent)?.locked)
 }
 
 // 歷史共用未改動區塊。每次落筆只複製命中的區塊，不複製整張地圖。
@@ -120,7 +122,7 @@ export function extend(s:Sheet,n:number,e:number,south:number,west:number,ink:nu
     return moved
   }
   const relocate=(l:Layer)=>({...l,tiles:shift(l.tiles),detail:l.detail&&shift(l.detail),
-    path:l.path&&shiftPath(l.path,west*64,south*64)})
+    recipe:l.recipe&&remap(l.recipe,shift),path:l.path&&shiftPath(l.path,west*64,south*64)})
   return {...s,w:w*64,h:h*64,ox:s.ox+west*64,oy:s.oy+south*64,fill,layers:s.layers.map(relocate),
     selection:s.selection&&shift(s.selection),
     named:s.named?.map(n=>({...n,mask:shift(n.mask)})),
@@ -139,7 +141,7 @@ export function groundInk(s:Sheet,i:number) {
 }
 
 // 讀取保留的高程與河湖類型。普通手繪只有地格，不能由顏色反推原始高程。
-export function reader(s:Sheet,v:Variant,baseOnly=false) {
+export function reader(s:Sheet,v:Pick<Variant,'data'|'z'|'land'|'wet'>,baseOnly=false) {
   const data=v.data,colors=data.map.map(code=>inks.indexOf(code))
   const layers=baseOnly?[]:s.layers.filter(l=>l.kind==='layer'&&visible(s,l))
   if(s.retained) layers.push(s.retained)

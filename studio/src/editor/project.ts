@@ -1,3 +1,4 @@
+import { remap, sketches, validate } from './nature/recipe'
 import { samePalette } from './catalog'
 import { parsePath } from './path'
 import { parseBrush } from './presets'
@@ -79,7 +80,7 @@ export async function writeProject(t:Timeline,source:GameMap,compact=false) {
   const maskPages=pool(encode)
   const masks=pool((m:Tiles)=>Object.entries(m).map(([k,a])=>[+k,maskPages.ref(a)]))
   const mask=(m?:Tiles)=>m?masks.ref(m):undefined
-  const layers=pool((l:Layer)=>({...l,tiles:Object.entries(l.tiles).map(([k,a])=>[+k,pages.ref(a)]),
+  const layers=pool((l:Layer)=>({...l,recipe:l.recipe&&remap(l.recipe,masks.ref),tiles:Object.entries(l.tiles).map(([k,a])=>[+k,pages.ref(a)]),
     detail:l.detail&&Object.entries(l.detail).map(([k,a])=>[+k,attributes.ref(a)])}))
   const fills=pool((f:number[])=>f)
   const frames=pool((s:Sheet)=>({...s,fill:fills.ref(s.fill),layers:s.layers.map(layers.ref),
@@ -89,7 +90,7 @@ export async function writeProject(t:Timeline,source:GameMap,compact=false) {
   const record=(f:Frame)=>({snapshot:snapshots.ref(f.snapshot),sheet:f.sheet?frames.ref(f.sheet):null,label:f.label})
   const present=record(t.present),past=compact?[]:t.past.map(record),future=compact?[]:t.future.map(record)
   const picture=compact?undefined:imageFor(t.present.snapshot)
-  return {format,version:3,base:compact?undefined:capture(source),inks,present,past,future,brush:t.brush,view:t.view,
+  return {format,version:4,base:compact?undefined:capture(source),inks,present,past,future,brush:t.brush,view:t.view,
     attributes:attributes.table,masks:masks.table,maskPages:maskPages.table,
     snapshots:snapshots.table,sheets:frames.table,layers:layers.table,fills:fills.table,pages:pages.table,
     picture:picture?encode(new Uint8Array(await picture.blob.arrayBuffer())):undefined}
@@ -121,7 +122,7 @@ function validSnapshot(s:Snapshot) {
 }
 export async function readProject(raw:unknown) {
   const p=raw as Awaited<ReturnType<typeof writeProject>>
-  check(p?.format===format&&(p.version===1||p.version===2||p.version===3),'格式或版本')
+  check(p?.format===format&&(p.version===1||p.version===2||p.version===3||p.version===4),'格式或版本')
   if(p.version===1){p.maskPages=[];p.attributes=[];p.masks=[]}
   check(samePalette(p.inks,p.version<3),'筆色表')
   for (const list of [p.sheets,p.layers,p.fills,p.pages,p.past,p.future,p.snapshots,p.maskPages,p.attributes,p.masks])
@@ -161,6 +162,7 @@ export async function readProject(raw:unknown) {
     return m
   })
   const ends=masks.map(m=>Math.max(-1,...Object.keys(m).map(Number)))
+  const checked=new WeakSet<Uint8Array>()
   const layers=p.layers.map(l=>{
     check(typeof l?.id==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(l.id)&&title(l.name,nameLimit),'圖層名稱')
     check(['layer','group'].includes(l.kind)&&typeof l.locked==='boolean'&&typeof l.visible==='boolean'&&
@@ -181,12 +183,23 @@ export async function readProject(raw:unknown) {
         detail[entry[0]]=page
       }
     }
-    check(l.path===undefined||p.version===3&&l.kind==='layer','路徑格式')
+    check(l.path===undefined||p.version>=3&&l.kind==='layer','路徑格式')
     const path=l.path===undefined?undefined:parsePath(l.path)
-    return {path,id:l.id,kind:l.kind,parent:l.parent,locked:l.locked,visible:l.visible,name:l.name,tiles,detail:l.detail?detail:undefined}
+    check(l.recipe===undefined||p.version===4&&!path&&l.kind==='layer','生成圖層格式')
+    const recipe=l.recipe===undefined?undefined:validate(l.recipe,id=>ref(masks,id))
+    if(recipe?.sketch)for(const page of Object.values(recipe.sketch))
+      check(page.every(v=>Object.hasOwn(sketches,v)),'引導地形')
+    if(recipe)for(const m of recipe.guides)for(const page of Object.values(m))if(!checked.has(page)) {
+      check(page.every(v=>v<=101),'保留程度')
+      checked.add(page)
+    }
+    return {path,recipe,id:l.id,kind:l.kind,parent:l.parent,locked:l.locked,visible:l.visible,name:l.name,tiles,detail:l.detail?detail:undefined}
   })
   for(const f of p.fills) check(Array.isArray(f)&&f.length<=2048&&f.every(v=>integer(v,0,p.inks.length-1)),'邊界填色')
-  const maxKeys=layers.map(l=>Math.max(-1,...Object.keys(l.tiles).map(Number)))
+  const maxKeys=layers.map(l=>{
+    const pages=[l.tiles,...(l.recipe?.guides??[]),l.recipe?.area??{},l.recipe?.sketch??{}]
+    return Math.max(-1,...pages.map(m=>Math.max(-1,...Object.keys(m).map(Number))))
+  })
   const sheets=p.sheets.map((s):Sheet=>{
     check(s&&title(s.name,64)&&(s.cut?integer(s.ox,-8192,8192)&&integer(s.oy,-8192,8192):integer(s.ox/64,0,127)&&integer(s.oy/64,0,127)),'世界名稱或位置')
     dimensions(s.w/64,s.h/64)

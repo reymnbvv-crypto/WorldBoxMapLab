@@ -132,5 +132,5 @@ jobs:
           verify_page "" index.html "$ENTRY_HASH"
           verify_page studio/ studio.html "$BOOKMARK_HASH"
           verify_page classic/ classic.html "$BOOKMARK_HASH"
-          grep -Fq 'WorldBox 地圖工坊 · Studio 5C' index.html
+          grep -Fq 'WorldBox 地圖工坊 · Studio 5D' index.html
           grep -Fq "location.replace('../' + location.search + location.hash)" classic.html

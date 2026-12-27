@@ -15,3 +15,4 @@
 @container (width<970px){.bar .strength {display:none}}
 @container (width<828px){.bar button span,.bar button i {display:none}}
 @container (width<715px){.bar,.path {display:none}}
+.bar[aria-label="快速引導"] button[aria-pressed=true] {background:#264440;color:var(--mint)}

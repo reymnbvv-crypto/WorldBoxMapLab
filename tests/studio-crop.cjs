@@ -119,7 +119,7 @@ async function main() {
       assert(large.data.subarray(start,start+1280).equals(cropped.data.subarray(i*1280,(i+1)*1280)))
     }
     const value=await download('saveConfig'),doc=JSON.parse(gunzipSync(value))
-    assert.equal(doc.version,3)
+    assert.equal(doc.version,4)
     const sheet=doc.sheets[doc.present.sheet]
     assert.equal(sheet.zones[0].name,'島鏈')
     assert.equal(sheet.named[0].name,'裁切範圍')
