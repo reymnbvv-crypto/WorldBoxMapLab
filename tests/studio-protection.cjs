@@ -170,8 +170,12 @@ async function main() {
     await click('undo')
     await size(rect)
     await p.setViewportSize({width:360,height:760})
+    const panel=p.locator('#protectionPanel')
+    await panel.waitFor({state:'hidden'})
     await click('area-protect')
-    assert(await p.locator('#protectionPanel').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+    await panel.waitFor({state:'visible'})
+    assert(await panel.evaluate(el=>el.clientWidth>0&&el.scrollWidth<=el.clientWidth+1))
+    await size(rect)
     assert.deepEqual(errors,[])
     console.log('Studio protection PASS 工程重開、範圍與權限保存、刪除復原、窄螢幕')
   } finally {await browser.close()}
