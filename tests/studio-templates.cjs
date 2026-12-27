@@ -168,7 +168,9 @@ async function run(){
     await expand()
     assert.deepEqual(await snapshot(),options)
     await p.setViewportSize({width:360,height:740})
-    if(!await settings.isVisible())await click('togglePanel')
+    // 跨過窄螢幕斷點後，等面板自動收合再打開，避免讀到桌面狀態。
+    await settings.waitFor({state:'hidden'})
+    await click('togglePanel')
     await settings.waitFor()
     assert(await settings.evaluate(fits))
     await p.locator('#nature-ridgeHeight').scrollIntoViewIfNeeded()
