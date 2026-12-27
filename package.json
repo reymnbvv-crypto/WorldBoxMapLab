@@ -13,7 +13,12 @@
     "test:coast": "node tests/coast611.cjs",
     "test:terrain": "node tests/terrain66.cjs --v611 && node tests/terrain610.cjs --v611",
     "preview:coast": "node tests/review611.cjs",
-    "release:zip": "node tests/release66.cjs --pack"
+    "release:zip": "npm --prefix studio run build && node tests/studio-release.cjs --pack",
+    "release:offline": "node tests/release66.cjs --pack",
+    "dev": "npm --prefix studio run dev",
+    "build": "npm --prefix studio run build && node tests/studio-release.cjs",
+    "preview": "npm --prefix studio run preview",
+    "test:studio": "npm run build && node tests/run-studio.cjs"
   },
   "devDependencies": {
     "@napi-rs/canvas": "0.1.100",

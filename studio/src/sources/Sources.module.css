@@ -1,0 +1,158 @@
+.panel {
+  display:flex;
+  flex-direction:column;
+  flex:1 1 auto;
+  height:100%;
+  min-height:0;
+  min-width:0;
+  overflow:hidden;
+  background:var(--sheet);
+}
+.heading,.line,.actions,.thumb,.color,.drop,.padding {
+  display:flex;
+  gap:10px;
+  align-items:center;
+}
+.heading {
+  padding:0 var(--edge);
+  min-height:51px;
+  border-bottom:1px solid var(--line);
+  flex:none;
+  font-weight:700;
+  font-size:17px;
+}
+.heading > svg {color:var(--mint)}
+.heading button {
+  display:flex;
+  gap:6px;
+  align-items:center;
+  margin-left:auto;
+  background:transparent;
+  border:none;
+  padding:6px 0 6px 6px;
+  color:#aebbc8;
+  font-size:12px;
+  font-weight:400;
+}
+.heading button:hover {color:var(--mint)}
+.scroll {
+  flex:1;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#4c5969 transparent;
+}
+.fields {border:0;margin:0;padding:0;min-width:0}
+.padding {padding:var(--gap) var(--edge);gap:var(--gap);flex-direction:column;align-items:stretch}
+.padding:first-child {border-bottom:1px solid var(--line)}
+.actions {
+  border-top:1px solid var(--line);
+  background:#1d242c;
+  padding:13px var(--edge);
+  flex:none;
+}
+.actions button {
+  display:flex;
+  gap:7px;
+  align-items:center;
+  justify-content:center;
+  border:1px solid #3a444f;
+  height:40px;
+  font-size:var(--label);
+  padding:0 13px;
+  color:#e1e9f1;
+  background:var(--control);
+  white-space:nowrap;
+}
+.actions button:enabled:hover {background:#313b46}
+.actions .primary {
+  flex:1;
+  border-color:transparent;
+  font-weight:bold;
+  color:#07392f;
+  background:var(--mint);
+  font-size:var(--base,14px);
+}
+.actions .primary:enabled:hover {background:#86f4d8}
+.message {padding:var(--edge);font-size:var(--label);line-height:1.7;margin:0}
+.note,.error,.warning,.callout {font-size:12px;line-height:1.65;margin:0;color:#a5b3c2}
+.warning {color:#f9c686}
+.error {color:#ffb1a2}
+.callout {color:#91efd8;padding:9px 12px;background:#203634;border:1px solid #2e5952;border-radius:6px}
+.panel input[aria-invalid=true] {border-color:#e8a567}
+.panel .thumb,.panel .drop {
+  border:1px solid #37414c;
+  padding:9px 10px;
+  background:#161c22;
+  gap:12px;
+  text-align:left;
+  color:inherit;
+  overflow:hidden;
+}
+.thumb canvas {
+  width:64px;
+  height:44px;
+  object-fit:contain;
+  flex:none;
+  image-rendering:pixelated;
+}
+.thumb span {overflow:hidden;flex:1}
+.thumb strong,.thumb small {
+  display:block;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.thumb svg {flex:none;color:var(--dim)}
+.thumb small {font-size:12px;margin-top:2px;color:var(--dim)}
+.panel .drop {
+  flex-direction:column;
+  padding:30px 12px;
+  text-align:center;
+  border-style:dashed;
+  border-color:#5d7484;
+  gap:8px;
+}
+.drop svg {margin-bottom:6px;color:var(--mint)}
+.drop span {white-space:normal;color:#b5c3d1;font-size:var(--label)}
+.panel .thumb:hover,.panel .drop:hover,.panel .drop[data-dragging=true] {border-color:var(--mint);background:#213634}
+.color {
+  background:#151a20;
+  border:1px solid #394451;
+  border-radius:6px;
+  padding:0 10px;
+  cursor:pointer;
+  font-size:var(--label);
+}
+.color input {width:20px;height:20px;cursor:pointer;padding:0;border:none;background:none}
+.color input::-webkit-color-swatch-wrapper {padding:0}
+.color input::-webkit-color-swatch {border:1px solid #ffffff38;border-radius:4px}
+.stats {font-size:var(--label);display:flex;flex-direction:column;gap:10px}
+.stats > div:not(.bar) {display:flex;align-items:center;gap:8px;color:#aab9c9}
+.stats i {height:10px;width:10px;border-radius:2px;background:#72dea9}
+.stats > div:nth-child(3) i {background:#3779bf}
+.stats b {margin-left:auto;color:#e7edf5;font-weight:500}
+.stats b:last-child {min-width:52px;text-align:right;margin:0}
+.bar {background:#3779bf;height:7px;overflow:hidden;border-radius:4px;margin-bottom:2px}
+.bar span {background:#72dea9;display:block;height:100%}
+@media (max-height:860px) {
+  .heading {min-height:45px;font-size:16px}
+  .actions {padding-block:10px}
+  .actions button {height:37px}
+}
+@media (max-width:400px) {
+  .actions {padding:10px 12px}
+  .actions button {padding:0 8px}
+  .color {padding-inline:7px;gap:6px}
+}
+.trial {
+  margin:var(--gap) var(--edge) 0;
+  padding:10px 12px;
+  color:var(--mint);
+  background:#203634;
+  border:1px solid #2e5952;
+  border-radius:6px;
+  font-size:var(--label);
+}
+.trial p {margin:5px 0 0;color:#cedfdc;font-size:12px;line-height:1.65}

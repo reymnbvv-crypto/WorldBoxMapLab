@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - 'WorldBox-Map-Lab/**'
+      - 'studio/**'
+      - 'tests/studio-*.cjs'
+      - 'tests/run-studio.cjs'
+      - 'package*.json'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -19,7 +23,7 @@ jobs:
   check:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,13 +33,17 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --prefix studio --ignore-scripts --no-audit --no-fund
       - run: npm test
       - run: npm run test:browser
         env:
           MAPLAB_BROWSER: chrome
+      - run: npm run test:studio
+        env:
+          MAPLAB_BROWSER: chrome
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: WorldBox-Map-Lab
+          path: studio/dist
 
   deploy:
     needs: check
@@ -56,3 +64,5 @@ jobs:
         run: |
           curl --fail --silent --show-error --location --retry 4 --retry-all-errors "$PAGE_URL" -o index.html
           grep -Fq 'WorldBox 地圖工坊' index.html
+          curl --fail --silent --show-error --location --retry 4 --retry-all-errors "${PAGE_URL%/}/studio/" -o studio.html
+          grep -Fq 'WorldBox 地圖工坊 · Studio 試用版' studio.html

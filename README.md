@@ -2,11 +2,26 @@
 
 在瀏覽器中生成世界、比較陸路與航道，再將選定的地圖匯出為 WorldBox 存檔。這是非官方工具，檔案只在瀏覽器內處理。
 
-**工坊 v0.16.0** · 地形演算法 v0.6.11 · 匯出格式 `saveVersion = 17`
+**正式版 v0.16.0** · 地形演算法 v0.6.11 · 匯出格式 `saveVersion = 17`
 
-[開啟線上工坊](https://reymnbvv-crypto.github.io/WorldBoxMapLab/) · [試用地圖調整](#workshop) · [連續漸層與混合圖例](./TECHNICAL.md#v0141) · [圖例擷取與高度分布](./TECHNICAL.md#v0140) · [山脊與高原判定](./TECHNICAL.md#v0131) · [高度約束與指定陸塊重抽](./TECHNICAL.md#v0130) · [自訂提示詞與水深來源](./TECHNICAL.md#v0121) · [圖片高度還原與測試](./TECHNICAL.md#v0120) · [半島試用設定](./docs/peninsula.json) · [山系對照測試](./TECHNICAL.md#v0110)
+[試用 4.5A 新工作區](https://reymnbvv-crypto.github.io/WorldBoxMapLab/studio/) · [開啟線上工坊](https://reymnbvv-crypto.github.io/WorldBoxMapLab/) · [試用地圖調整](#workshop) · [連續漸層與混合圖例](./TECHNICAL.md#v0141) · [圖例擷取與高度分布](./TECHNICAL.md#v0140) · [山脊與高原判定](./TECHNICAL.md#v0131) · [高度約束與指定陸塊重抽](./TECHNICAL.md#v0130) · [自訂提示詞與水深來源](./TECHNICAL.md#v0121) · [圖片高度還原與測試](./TECHNICAL.md#v0120) · [半島試用設定](./docs/peninsula.json) · [山系對照測試](./TECHNICAL.md#v0110)
 
 ![歐洲型「遠島 134」的遊戲地格，16 × 9 區塊](./docs/coast.png)
+
+<a id="studio"></a>
+## 試用 4.5A 新工作區 · v0.17.0
+
+[開啟 Studio](https://reymnbvv-crypto.github.io/WorldBoxMapLab/studio/) 進入「晨星 731」。桌機和橫向平板優先，窄螢幕可以收起設定面板。**任何倍率都能直接拖曳**，四角都可移到畫面中央。滾輪以游標為中心縮放，按 `0` 回到全圖、`G` 切換格線、`F` 切換專注模式。點格鎖定，方向鍵逐格移動，`Esc` 解除。
+
+| 想做的事 | 操作方式 |
+| --- | --- |
+| 生成與比較 | 到「世界生成」調整種子、尺寸、山川、環境或混合風格，按「套用並生成」。在右上「分析評分」切換原貌、陸橋、海峽，查看腹地和交通測線。 |
+| 從一批世界挑圖 | 套用隨機世界設定後，按「批量」生成 2～6 張。可按分數排序、保留喜歡的世界，再重抽其餘候選圖。 |
+| 依照圖片建立世界 | 在「圖片匯入」選取 PNG 或 JPEG，確認海陸及可信度，可拖曳分隔線比對原圖。選擇忠實海陸或依輪廓生成，按「套用並生成」。 |
+| 單獨調整海洋 | 在「地圖調整」選擇水深模式與參數，預覽新舊地圖，切換「水深差異」找出改變級別的地格。取消會保留原圖，套用後仍可復原、重做。 |
+| 保存與匯出 | 「儲存」下載可重建的 JSON。「檔案 → 載入設定檔」能讀取舊設定，例如[半島](./docs/peninsula.json)與[重塑世界](./docs/remodel.json)。「匯出世界」另建 WorldBox v17 五檔 ZIP。 |
+
+試用版需由網站開啟，計算和存檔都在瀏覽器內完成。離開前請下載設定，復原歷史與候選圖只保留在目前分頁。圖片中的高度與圖例、陸塊分區、島嶼、自然化、大陸重塑、保護區編輯、讀取與比對遊戲存檔等完整工具，請繼續使用[正式版](https://reymnbvv-crypto.github.io/WorldBoxMapLab/)。兩版範圍見[開發計畫](./PLAN.md#phase45)。
 
 ## 離線使用
 
@@ -213,6 +228,7 @@
 | [TECHNICAL.md](./TECHNICAL.md) | 存檔結構、地形演算法、測試紀錄和限制 |
 | [AGENTS.md](./AGENTS.md) | 協作方式、修改範圍與驗證原則 |
 | [WorldBox-Map-Lab/](./WorldBox-Map-Lab/) | 可獨立離線使用的網頁 |
+| [studio/](./studio/) | 新版工作區、引擎封裝與網站建置 |
 | [tests/](./tests/) 和 [fixtures/](./fixtures/) | 自動化檢查與跨版本測試資料 |
 | [docs/](./docs/) | 遊戲地格、加島與分區範例、重現設定及 v0.6.12 驗證紀錄 |
 
@@ -220,14 +236,17 @@
 
 ## 開發環境
 
-以下指令只供開發與測試。可放在雲端開發環境的初始設定，於儲存庫根目錄執行。使用 Node.js 22 以上和 npm，已在 Node.js 24 驗證。第一次取得套件與瀏覽器需要網路。
+以下指令只供開發與測試。可放在雲端開發環境的初始設定，於儲存庫根目錄執行。使用 Node.js 22.12 以上和 npm，已在 Node.js 24 驗證。第一次取得套件與瀏覽器需要網路。
 
 ```sh
 npm ci
+npm ci --prefix studio --ignore-scripts
 npx playwright install --with-deps chromium
 ```
 
 已有 Chromium 系統依賴的環境可用 `npx playwright install chromium`。瀏覽器測試預設使用 Playwright 的 Chromium。若使用環境已安裝的 Chrome 或 Edge，可將環境變數 `MAPLAB_BROWSER` 設為 `chrome` 或 `msedge`。
+
+執行 `npm run dev` 啟動新版開發伺服器。修改舊版演算法來源後，請重新啟動以更新引擎封裝。`npm run build` 會檢查 TypeScript、建置兩個入口並驗證網站檔案。執行 `npm run preview` 後從輸出的網址開啟正式站，加上 `/studio/` 可試用新版。Studio 瀏覽器測試另支援以 `CHROMIUM_PATH` 指定 Chromium 可執行檔。
 
 <a id="local-tests"></a>
 ### 本機如何選測
@@ -253,12 +272,13 @@ npx playwright install --with-deps chromium
 
 ### 整套檢查、專項測試與封裝
 
-GitHub Pages 發布流程會執行前兩項，本機不必為每次修改預跑整套。G40、G37、長時間地形測試及最大尺寸案例留給相關重大改動、已知風險或指定驗收。各版樣本數只代表該測試的輸入需求。測試資料來源與像素核對方式見[技術筆記](./TECHNICAL.md#github-import)。
+GitHub Pages 發布流程會執行前三項，本機不必為每次修改預跑整套。G40、G37、長時間地形測試及最大尺寸案例留給相關重大改動、已知風險或指定驗收。各版樣本數只代表該測試的輸入需求。測試資料來源與像素核對方式見[技術筆記](./TECHNICAL.md#github-import)。
 
 | 指令 | 檢查內容 |
 | --- | --- |
 | `npm test` | 程式語法、前端資源、文件連結、歷史設定、G35 島嶼與氣候、G41 局部重算與加島、G43 外部地形格式、G45 辨識與補洞、G46 地格化、G49 與 G49a 陸塊分區和骨架、G52 至 G55 輪廓地形、水系、生態、分層重算及設定重建、[G58 半島與獨立山系](./TECHNICAL.md#v0110)、[G60、G61 高度辨識與還原](./TECHNICAL.md#v0120)、[水深來源](./TECHNICAL.md#v0121)、[G65 高度約束及重抽](./TECHNICAL.md#v0130)、[G66 山脊、高原和山口](./TECHNICAL.md#v0131)、[G67～G69 圖例、色差和高度分布](./TECHNICAL.md#v0140)、[G71～G73 連續漸層](./TECHNICAL.md#v0141)、[G75～G77 地圖調整](./TECHNICAL.md#v0150) 與 [G79、G80、G82 自然海底與重塑](./TECHNICAL.md#v0160) |
 | `npm run test:browser` | G39 離線匯出與個人資料隔離、記憶體封裝、G42 加島與批量生成、G44 外部地形離線往返、G47 圖片匯入與匯出、G50 選取與分區、G56 兩種圖片生成方式、山系切換、重算與測點、[G59 預覽拖曳與縮放](./TECHNICAL.md#v0111)，含窄螢幕與網站子路徑，以及 [G62 提示詞與範本](./TECHNICAL.md#v0121)、[G63 高度圖操作、地格切換、重抽與匯出](./TECHNICAL.md#v0131)、[G70 圖例與裁切](./TECHNICAL.md#v0140)、[G74 雙漸層操作](./TECHNICAL.md#v0141)、[G75、G76、G78 調整及返回匯入](./TECHNICAL.md#v0150) 與 [G81、G83 海底、重塑和保護區](./TECHNICAL.md#v0160) |
+| `npm run test:studio` | 建置後檢查新舊版逐格一致、五檔匯出、視野、設定、圖片生成、水深與批量。單測可於建置後執行 `node tests/run-studio.cjs viewport`，另可選 `parity`、`settings`、`source`、`workspace` 或選跑的 `benchmark` |
 | `node tests/altimetry.cjs --large`、`node tests/elevation.cjs --large` | 大圖辨識、最大格網的生成與設定重載。另備三張灰階與三張分層設色圖可執行 [G64](./TECHNICAL.md#v0120) |
 | `node tests/spine.cjs --large`、`node tests/divisions.cjs --large` | 23 × 13 區塊的全陸、碎島、長蛇與雙岸各 16 區。另備九張測試圖可執行 [G48](./TECHNICAL.md#v080)、[G51](./TECHNICAL.md#v090) 和 [G57](./TECHNICAL.md#v0100) |
 | `node tests/contour-relief.cjs --large`、`node tests/contour-flow.cjs --large`、`node tests/contour-life.cjs --large`、`node tests/contour-browser.cjs --large` | 最大尺寸、跨區山系與河道、微型島群配額及大型雙岸地圖的離線匯出 |
@@ -267,10 +287,11 @@ GitHub Pages 發布流程會執行前兩項，本機不必為每次修改預跑�
 | `npm run test:coast` | G37 的 90 組海岸與大島面積回歸 |
 | `npm run test:terrain` | 較長的地形、排水、內海、島嶼比例和稀有巨型島測試 |
 | `npm run preview:coast` | 以遊戲地格重建六組海岸滑桿圖，輸出至 `驗證輸出/v0.6.11-驗證/遊戲地格對照.html` |
-| `npm run release:zip` | 驗證後在根目錄建立新版離線網站 ZIP，同名檔存在時停止 |
+| `npm run release:zip` | 建置並封裝雙入口的靜態網站 ZIP。Studio 需 HTTP(S)，同名檔存在時停止 |
+| `npm run release:offline` | 單獨檢查並封裝 v0.16.0 離線版，同名檔存在時停止 |
 
 ## GitHub Pages
 
 [開啟線上工坊](https://reymnbvv-crypto.github.io/WorldBoxMapLab/) · [查看部署紀錄](https://github.com/reymnbvv-crypto/WorldBoxMapLab/actions/workflows/pages.yml)
 
-當 `main` 的 `WorldBox-Map-Lab/` 或 [Pages 工作流程](./.github/workflows/pages.yml) 有變更時，GitHub Actions 會執行 `npm test` 和 `npm run test:browser`。兩項都通過後，只發布前端目錄的內容。可在 Actions 選擇「Run workflow」並指定 `main` 重新部署。網站在瀏覽器內處理地圖與存檔，離線版仍可直接開啟。
+當 `main` 的前端、Studio 測試、根目錄套件設定或 [Pages 工作流程](./.github/workflows/pages.yml) 變更時，GitHub Actions 會執行舊版與新版的檢查。全部通過後只發布 `studio/dist/`。正式版仍在網站根目錄，試用版位於 [studio/](https://reymnbvv-crypto.github.io/WorldBoxMapLab/studio/)。也可在 Actions 選擇「Run workflow」並指定 `main` 重新部署。

@@ -1,0 +1,73 @@
+import { engine, percent, selectedOf, type World, type Variant } from './engine'
+import type { BiomeZone } from './settings/types'
+
+const options = {
+  terrain:'遊戲地格',relief:'地勢著色',ocean:'海洋水深',
+  skeleton:'大陸骨架',outline:'半島與海灣',shore:'岸線細節',
+  land:'河湖前海陸',height:'連續高度',flow:'流量與河湖',
+  rain:'降雨分布',temperature:'溫度',humidity:'土壤濕度',biomes:'群系分布',plants:'植被與冰雪',
+  routes:'陸路與水路',regions:'腹地與隘口',diff:'與原貌差異',
+  evidence:'原始灰階／色帶',elevation:'海拔',gradient:'局部坡度',mountains:'山地分布',quality:'高度可信度',
+}
+
+export function layersFor(world:World) {
+  const {result} = world
+  const v = selectedOf(world)
+  const layers: (keyof typeof options)[] = ['terrain','relief','ocean']
+  if (result.b.skeleton) layers.push('skeleton','outline','shore')
+  layers.push('land','height','flow')
+  if (v.climate) layers.push('rain','temperature','humidity','biomes','plants')
+  if (v.points && v.t.road) layers.push('routes')
+  if (v.analysis) layers.push('regions')
+  if (result.list.length>1) layers.push('diff')
+  if (v.terrain?.alt) layers.push('evidence','elevation','gradient','mountains','quality')
+  return layers.map(id=>({id,label:options[id]}))
+}
+
+export function describe(world:World, layer:string, x:number,y:number) {
+  const v=selectedOf(world)
+  const i=y*v.data.w+x
+  const code=v.data.map[v.data.tiles[i]]
+  const tile=engine.palette.info(code).label
+  const name=tile+(v.data.ice.has(i) ? ' · 凍結' : '')
+  const {climate,terrain} = v
+  if (layer==='ocean') return engine.view.seaDetail(v,i)
+  if (layer==='height') return '高度 '+(v.z[i]/10000).toFixed(3)
+  if (layer==='flow') return '流量 '+v.q[i].toFixed(1)+(v.wet[i]?' · 河湖':'')
+  const {b,shore}=world.result
+  const mask=({skeleton:b.skeleton, outline:b.outline, shore,land:v.land} as Record<string, ArrayLike<number>>)[layer]
+  if (mask) return mask[i]?'陸地':'水域'
+  if (climate) {
+    if (layer==='rain') return v.land[i]?'相對降雨 '+v.rain[i].toFixed(2):'海面'
+    if (layer==='temperature') return '暖度 '+percent(climate.temperature[i])
+    if (layer==='humidity') return '濕度 '+percent(climate.humidity[i])+(climate.bank[i]?' · 河岸增濕':'')
+    if (layer==='plants' && v.data.plants?.[i]) return '植被 · '+engine.ecology.assets.get(code)
+    if (layer==='biomes' && v.area?.lock[i]) return '已鎖定 · '+name
+  }
+  if (layer==='routes' && v.t.port.ports[i]) return '通海候選岸格'
+  if (layer==='diff') return name+(v.types[i]!==world.result.list[0].types[i]?' · 與原貌相異':' · 未改變')
+  if (terrain?.alt) {
+    if (layer==='quality') return '可信度 '+terrain.alt.quality[i]+'%'
+    if (layer==='gradient') return '坡度指標 '+terrain.alt.slope[i]
+    if (layer==='elevation') return '高度值 '+terrain.alt.heights[i].toFixed(2)
+  }
+  if (!v.land[i] && terrain?.depth) return engine.view.seaDetail(v,i)
+  return name
+}
+
+export function drawOverlay(ctx: CanvasRenderingContext2D, world:World, v:Variant, layer:string,
+    zones:BiomeZone[],x:number,y:number,scale:number) {
+  if (layer==='routes') engine.view.overlay(ctx,v,x,y,scale)
+  if (layer==='regions') engine.view.network(ctx,v,x,y,scale)
+  if (layer==='skeleton') engine.view.labels(ctx,world.result,x,y,scale)
+  if (layer==='biomes' && zones.length) {
+    ctx.save()
+    for (const z of zones) {
+      ctx.beginPath()
+      ctx.arc(x+(z.x+.5)*scale,y+(v.data.h-.5-z.y)*scale,z.r*scale,0,Math.PI*2)
+      ctx.strokeStyle='#0c1924';ctx.lineWidth=4;ctx.stroke()
+      ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke()
+    }
+    ctx.restore()
+  }
+}

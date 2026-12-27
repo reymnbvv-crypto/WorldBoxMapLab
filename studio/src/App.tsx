@@ -1,0 +1,339 @@
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import {
+  Ban, ChartNoAxesCombined, Check, ChevronDown, CircleHelp, Dices, Download, Earth, ExternalLink,
+  FileBox, FolderOpen, GalleryHorizontalEnd, Hand, ImageUp, Image as Picture, Info, LoaderCircle, Maximize,
+  Menu, Minimize, MountainSnow, MousePointer2, PanelRight, Redo2, RotateCcw, Save, Scan, ScanSearch,
+  Settings2, SlidersHorizontal, Sparkles, Trees, Undo2, Waves, X, Blend, type LucideIcon,
+} from 'lucide-react'
+import { engine, randomSeed, selectedOf, type Snapshot } from './engine'
+import { randomSettings, useStudio } from './store'
+import { SettingsPanel } from './settings/SettingsPanel'
+import { ImportPanel, OceanPanel } from './sources'
+import type { BiomeZone, Settings } from './settings/types'
+import { MapArea, type ImagePreview, type Point } from './MapArea'
+import { ExportDialog, HelpDialog, saveSettings } from './Dialogs'
+import { Analysis } from './Analysis'
+import { BatchDialog } from './BatchDialog'
+import icon from './generated/island.svg'
+import css from './Shell.module.css'
+
+const modes=[
+  ['world','世界生成',Earth],['import','圖片匯入',ImageUp],['ocean','地圖調整',SlidersHorizontal],
+] as const
+const tools={
+  world:['世界','世界設定',Earth], geology:['山川','山川與水系',MountainSnow],
+  environment:['環境','氣候與生態',Trees],style:['風格','風格與評分',Blend],
+} as const
+type Tab=keyof typeof tools
+type Mode=typeof modes[number][0]
+type Modal='help'|'export'|'batch'|null
+type Zone=Pick<BiomeZone,'id'|'r'>
+type MenuItem=[string,LucideIcon,()=>void,string?,boolean?]
+const compact=()=>matchMedia('(max-width: 850px)').matches
+const emptyZones:BiomeZone[]=[]
+
+function Tool({id,Icon,title,label,active,disabled,onClick}:{
+  id?:string,Icon:LucideIcon,title:string,label?:string,active?:boolean,disabled?:boolean,onClick:()=>void
+}) {
+  return <button type="button" id={id} title={title} aria-label={title} aria-pressed={active}
+    disabled={disabled} onClick={onClick}><Icon/>{label&&<span>{label}</span>}</button>
+}
+
+function Flyout({id,label,menu,open,flip,children}:{
+  id:string,label:ReactNode,menu:MenuItem[],open:boolean,flip:(value:string)=>void,children?:ReactNode
+}) {
+  return <div className={css.flyout} data-menu={id}>
+    <button id={id} aria-expanded={open} onClick={()=>flip(open?'':id)}>{label}</button>
+    {open&&<div className={css.dropdown}>
+      {children}
+      {menu.map(([text,Icon,fn,key,disabled])=><button key={text} disabled={disabled}
+        onClick={()=>{flip('');fn()}}><Icon/>{text}{key&&<kbd>{key}</kbd>}</button>)}
+    </div>}
+  </div>
+}
+
+export function App() {
+  const state=useStudio()
+  const {current,preview,busy,notice,notify,draft,dirty,change,layer}=state
+  const [mode,setMode]=useState<Mode>('world')
+  const [tab,setTab]=useState<Tab>('world')
+  const [image,setImage]=useState<ImagePreview>(null)
+  const [menu,flip]=useState('')
+  const [modal,show]=useState<Modal>(null)
+  const [pan,setPan]=useState(false)
+  const [panel,setPanel]=useState(()=>!compact())
+  const [full,setFull]=useState(false)
+  const [side,setSide]=useState<number>()
+  const [analysis,analyse]=useState(false)
+  const [zone,setZone]=useState<Zone|null>(null)
+  const [focusCell,focus]=useState<Point>()
+  const [section,selectSection]=useState('')
+  const settingsBody=useRef<HTMLDivElement>(null)
+  useEffect(()=>{settingsBody.current?.scrollTo(0,0)},[tab])
+  const file=useRef<HTMLInputElement>(null)
+  const [,,Icon]=tools[tab]
+  const selected=current&&selectedOf(current)
+  const c=current?.result.c
+  const showingImage=mode==='import' ? image : null
+  const blocked=!!(busy||dirty||preview||showingImage||!current)
+  const noExport=blocked||!!selected?.reasons.length
+  const allowBatch=!blocked&&!c?.terrain
+  const togglePanel=()=>{setPanel(!panel||full);setFull(false)}
+  const open=(key:Modal)=>show(key)
+  const close=()=>show(null)
+  const history=(step:'undo'|'redo')=>{
+    if (!blocked) void state.history(step).then(ok=>{if(ok) {focus(undefined);setZone(null)}})
+  }
+  const save=()=>{
+    if (!blocked && current && selected) {
+      saveSettings(current.snapshot,selected.data.name)
+      notify('已下載設定檔，包含選定方案。')
+    } else notify('請先套用或取消預覽與設定。')
+  }
+  const load=async(value:File|Snapshot)=>{
+    if (busy||preview) return
+    if (dirty&&!confirm('載入會取代尚未套用的設定，確定繼續？')) return
+    if (await state.load(value)) {
+      const source=useStudio.getState().current?.result.c.terrain
+      setMode(source?'ocean':'world');setTab('world');analyse(false);focus(undefined);setZone(null)
+      if (compact()) setPanel(false)
+    }
+  }
+  function apply(settings:Settings) {
+    if (busy) return
+    const input=randomSettings(settings,c)
+    if (!c?.terrain && ((c?.workshop&&!input.workshop)||(c?.adjust?.islands.length&&!input.adjust)) &&
+      !confirm('變更種子、尺寸或版本會另建世界，不繼承局部調整。仍要生成嗎？')) return
+    void state.generate(input).then(ok=>{
+      if (ok) {setZone(null);focus(undefined);setMode('world');analyse(false);if(compact())setPanel(false)}
+    })
+  }
+  function switchMode(next:Mode) {
+    if (busy) return
+    if (next!==mode && preview) { notify('請先套用或取消水深預覽。');setPanel(true);return }
+    if (next!==mode && dirty) { notify('請先套用或重設世界設定。');setPanel(true);analyse(false);return }
+    setMode(next);analyse(false);setPanel(true);setFull(false);setZone(null);focus(undefined);selectSection('')
+    if (mode!==next) useStudio.setState({layer:'terrain'})
+  }
+  function selectTab(to:Tab) {
+    switchMode('world')
+    setTab(to)
+    if (to==='environment'&&selected?.climate) useStudio.setState({layer:'biomes'})
+  }
+  function toggleAnalysis() {
+    if (analysis&&panel) {analyse(false);return}
+    if (blocked) {notify('請先完成目前的設定或預覽。');return}
+    setPanel(true);analyse(true);setFull(false);setZone(null)
+  }
+  function jump(id:string) {
+    setPanel(true);analyse(false);selectSection(id)
+    requestAnimationFrame(()=>{
+      const element=document.getElementById(id)
+      if (element instanceof HTMLDetailsElement) element.open=true
+      element?.scrollIntoView({block:'start'})
+    })
+  }
+  function startZone(z:Zone|null) {
+    setZone(z)
+    if (z) {
+      setPan(false);useStudio.setState({layer:'biomes'})
+      if (compact()) setPanel(false)
+    }
+  }
+  function place(x:number,y:number) {
+    if (!selected||!zone) return
+    const environment=draft.environment
+    const index=y*selected.data.w+x
+    if (x>=draft.width*64||y>=draft.height*64||![4,5].includes(selected.types[index])) {
+      notify('請點選地圖範圍內的高土或低土。');return
+    }
+    change({...draft,environment:{...environment,zones:[...environment.zones,{x,y,...zone}]}})
+    setZone(null);notify('已放置核心，套用後會重新生成群系。')
+  }
+
+  useEffect(()=>{
+    const query=matchMedia('(max-width: 850px)')
+    const listener=()=>setPanel(!query.matches)
+    query.addEventListener('change',listener)
+    return ()=>query.removeEventListener('change',listener)
+  },[])
+  useEffect(()=>{
+    if (showingImage?.onPlace) {setPan(false);if(compact()) setPanel(false)}
+  },[showingImage?.onPlace])
+  useEffect(()=>{
+    if (!notice) return
+    const timer=setTimeout(()=>useStudio.setState({notice:null}),notice.error?9000:3500)
+    return ()=>clearTimeout(timer)
+  },[notice])
+  useEffect(()=>{
+    function outside(e:PointerEvent) {
+      if (!(e.target as HTMLElement).closest('[data-menu]')) flip('')
+    }
+    function key(e:KeyboardEvent) {
+      if (modal||e.defaultPrevented||e.isComposing||e.altKey) return
+      const k=e.key.toLowerCase()
+      if (k==='escape') {
+        if (menu) flip('')
+        else if(zone) setZone(null)
+        else if(full) setFull(false)
+        else if(compact()) setPanel(false)
+        return
+      }
+      if (busy) return
+      const mod=e.metaKey||e.ctrlKey
+      if (mod && (k==='s'||k==='o')) {
+        e.preventDefault()
+        if(k==='s')save()
+        else if(!preview)file.current?.click()
+        return
+      }
+      if ((e.target as HTMLElement).closest('input,select,textarea,[contenteditable]')) return
+      if(mod) {
+        if(k==='z'||k==='y') {e.preventDefault();history(k==='y'||e.shiftKey?'redo':'undo')}
+        return
+      }
+      if (k==='f') setFull(!full)
+      if (k==='h'||k==='v') setPan(k==='h')
+      if (/^[123]$/.test(k)) switchMode(modes[+k-1][0])
+    }
+    window.addEventListener('keydown',key)
+    window.addEventListener('pointerdown',outside)
+    return ()=>{window.removeEventListener('keydown',key);window.removeEventListener('pointerdown',outside)}
+  })
+
+  const undo=()=>history('undo'),redo=()=>history('redo')
+  const noUndo=blocked||!state.past.length, noRedo=blocked||!state.future.length
+  const fileMenu:MenuItem[]=[
+    ['載入設定檔',FolderOpen,()=>file.current?.click(),'Ctrl O',!!(busy||preview)],
+    ['儲存設定檔',Save,save,'Ctrl S',blocked],['匯出世界',Download,()=>open('export'),'',noExport],
+  ]
+  const editMenu:MenuItem[]=[
+    ['復原',Undo2,undo,'Ctrl Z',noUndo],['重做',Redo2,redo,'Ctrl Y',noRedo],
+    ['捨棄未套用設定',RotateCcw,()=>{state.revert();setZone(null)},'',!dirty],
+  ]
+  const viewMenu:MenuItem[]=[
+    ['適合視窗',Scan,()=>document.getElementById('fit')?.click(),'0'],
+    ['切換格線',Settings2,()=>document.getElementById('grid')?.click(),'G'],
+    ['收合／展開設定',PanelRight,togglePanel],['專注模式',Maximize,()=>setFull(!full),'F'],
+  ]
+  const helpMenu:MenuItem[]=[
+    ['操作說明與快速鍵',CircleHelp,()=>open('help')],
+    ['開啟 v0.16.0 正式版',ExternalLink,()=>window.open('../','_blank','noopener')],
+  ]
+  const fly=(id:string,label:ReactNode,items:MenuItem[],children?:ReactNode)=>
+    <Flyout id={id} label={label} menu={items} open={menu===id} flip={flip}>{children}</Flyout>
+  const active=panel&&!analysis
+  const showPanel=panel&&!full
+  const locked=!!busy
+  return <div className={css.app} data-full={full}
+    style={side?{'--side':side+'px'} as CSSProperties:undefined}>
+    <input type="file" hidden id="configFile" accept=".json,application/json" ref={file}
+      onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f) void load(f)}}/>
+    <header className={css.header}>
+      <div className={css.brand}><img src={icon} alt=""/><strong>WorldBox <span>地圖工坊</span></strong>
+        <button onClick={()=>open('help')}>4.5A 試用</button></div>
+      <nav className={css.menus} aria-label="主選單">
+        {fly('fileMenu','檔案',fileMenu)}{fly('editMenu','編輯',editMenu)}{fly('viewMenu','檢視',viewMenu)}{fly('helpMenu','說明',helpMenu)}
+      </nav>
+      <nav className={css.compactMenu}>
+        {fly('menu',<Menu aria-label="主選單"/>,[...fileMenu,...editMenu,...viewMenu,...helpMenu])}
+      </nav>
+      <div className={css.project}>
+        {fly('project',<><FileBox/><span>{c?.seed||'世界設定'}{dirty?' *':''}</span><ChevronDown/></>,
+          [...fileMenu.slice(0,2),['以新種子生成',Dices,()=>apply({...draft,seed:randomSeed()}),'',blocked||!!c?.terrain]],
+          c&&selected&&<div className={css.projectInfo}>{c.seed}<br/>{c.width*64} × {c.height*64} 格 · 地形 v{c.version}<br/>
+            {c.terrain?'匯入圖片':engine.generate.names[selected.id]}</div>)}
+      </div>
+      <div className={css.actions}>
+        <Tool title="操作說明與快速鍵" onClick={()=>open('help')} Icon={CircleHelp}/><i/>
+        <button id="saveConfig" className="secondary" title="儲存設定檔 (Ctrl+S)" disabled={blocked} onClick={save}>
+          <Save/><span>儲存</span></button>
+        <button className="primary" id="generatorExport" title={selected?.reasons.join('、')||'匯出 WorldBox 世界'}
+          disabled={noExport} onClick={()=>open('export')}><Download/><span>匯出世界</span></button>
+      </div>
+    </header>
+
+    <nav className={css.tabs} aria-label="工作區">
+      {modes.map(([key,label,Symbol],i)=><button key={key} id={'mode-'+key} aria-current={key===mode?'page':undefined}
+        disabled={locked} title={label+' ('+(i+1)+')'} onClick={()=>switchMode(key)}><Symbol/>{label}</button>)}
+      <div className={css.actions}>
+        <Tool title="復原 (Ctrl+Z)" id="undo" onClick={undo} disabled={noUndo} Icon={Undo2}/>
+        <Tool title="重做 (Ctrl+Y)" id="redo" onClick={redo} disabled={noRedo} Icon={Redo2}/><i/>
+        <Tool id="analysis" title="分析評分" label="分析評分" Icon={ChartNoAxesCombined} active={analysis&&panel}
+          disabled={blocked} onClick={toggleAnalysis}/><i/>
+        <Tool title="收合／展開設定" id="togglePanel" Icon={PanelRight} onClick={togglePanel}/>
+        <Tool title="專注模式 (F)" id="full" Icon={full?Minimize:Maximize} onClick={()=>setFull(!full)}/>
+      </div>
+    </nav>
+
+    <main className={css.content}>
+      <div className={css.rail} aria-label="地圖工具">
+        <Tool title="地格查詢 (V)" active={!pan} Icon={MousePointer2} onClick={()=>setPan(false)}/>
+        <Tool title="平移 (H)" active={pan} Icon={Hand} onClick={()=>{setPan(true);setZone(null)}}/>
+        <hr/>
+        {mode==='world'&&<>
+          {(Object.keys(tools) as Tab[]).map(id=><Tool key={id} id={'tool-'+id} Icon={tools[id][2]} title={tools[id][1]}
+            label={tools[id][0]} active={active&&tab===id} onClick={()=>selectTab(id)}/>)}
+          <Tool title="批量生成" label="批量" Icon={GalleryHorizontalEnd} onClick={()=>open('batch')} disabled={!allowBatch}/>
+        </>}
+        {mode==='import'&&<>
+          <Tool title="來源圖片" label="圖片" Icon={Picture} active={active&&(!section||section==='sourceImage')} onClick={()=>jump('sourceImage')}/>
+          {!!image&&<>
+            <Tool title="取景" label="取景" Icon={Scan} active={active&&section==='imageFraming'} onClick={()=>jump('imageFraming')}/>
+            <Tool title="海陸辨識" label="辨識" Icon={ScanSearch} active={active&&section==='imageRecognition'} onClick={()=>jump('imageRecognition')}/>
+            <Tool title="地形生成" label="生成" Icon={Sparkles} active={active&&section==='imageGeneration'} onClick={()=>jump('imageGeneration')}/>
+          </>}
+        </>}
+        {mode==='ocean'&&<Tool title="海洋水深" label="水深" Icon={Waves} active={active} onClick={()=>jump('seaSource')}/>}
+        <div className={css.spacer}/>
+        <Tool title="設定面板" Icon={Settings2} onClick={togglePanel}/>
+      </div>
+      {current&&<MapArea world={current} image={showingImage} pan={pan} focusCell={focusCell}
+        zones={mode==='world'&&tab==='environment'&&draft.environment?.mode!=='natural'?draft.environment?.zones??emptyZones:emptyZones}
+        onPlace={zone&&layer==='biomes'?place:undefined}/>}
+      {showPanel&&<button aria-label="收合面板" className={css.scrim} onClick={()=>setPanel(false)}/>}
+      <aside className={css.side} hidden={!showPanel} inert={locked}>
+        <div className={css.resize} title="拖曳調整面板寬度，雙擊重設" onDoubleClick={()=>setSide(undefined)}
+          onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
+          onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)) setSide(Math.min(525,Math.max(292,innerWidth-e.clientX)))}}/>
+        <button aria-label="關閉設定" className={css.dismiss} onClick={()=>setPanel(false)}><X/></button>
+        {analysis&&current&&<Analysis world={current} onClose={()=>analyse(false)} onLocate={(point,layer)=>{
+          focus(point);useStudio.setState({layer});if(compact())setPanel(false)
+        }}/>}
+        {mode==='world'&&!analysis&&<>
+          <div className={css.title}><Icon/>{tools[tab][1]}
+            <button id="reset" title="回到已套用的設定" onClick={()=>{state.revert();setZone(null)}}><RotateCcw/>重設</button></div>
+          <div className={css.scroll} ref={settingsBody}>
+            {!!c?.terrain&&<p className={css.note}>目前顯示匯入的世界。套用以下設定會另外生成隨機世界，可用復原回到原圖。</p>}
+            <SettingsPanel result={selected??undefined} tab={tab} value={draft} onChange={change} zone={zone}
+              onZone={!c?.terrain&&selected?.climate?startZone:undefined}
+              onWeights={!dirty&&selected?.analysis?state.weights:undefined}/>
+          </div>
+          <div className={css.controls}>
+            <button id="openBatch" className="secondary" disabled={!allowBatch} title="用已套用的隨機設定批量生成" onClick={()=>open('batch')}>
+              <GalleryHorizontalEnd/>批量</button>
+            <button id="generate" className="primary" disabled={locked||!draft.seed.trim()} onClick={()=>apply(draft)}>
+              <Sparkles/>{c?.terrain?'生成隨機世界':'套用並生成'}</button>
+          </div>
+        </>}
+        <div className={css.importer} hidden={mode!=='import'||analysis}>
+          <ImportPanel initial={draft} onPreview={setImage} onGenerate={async settings=>{
+            if (await state.generate(settings)) {
+              setMode('ocean');analyse(false);selectSection('');focus(undefined);useStudio.setState({layer:'terrain'})
+              if(compact())setPanel(false)
+            }
+          }}/>
+        </div>
+        {mode==='ocean'&&!analysis&&c&&<OceanPanel settings={c} current={selected??undefined} trial={preview ? selectedOf(preview) : undefined} previewing={!!preview}
+          onPreview={state.trySea} onCancel={state.cancelSea} onApply={state.applySea}/>}
+      </aside>
+    </main>
+    {busy&&<div id="busy" role="status" className={css.toast}><LoaderCircle className={css.spin}/>{busy.title}…
+      {current&&<button onClick={()=>busy.controller.abort()}><Ban/>停止</button>}</div>}
+    {notice&&!busy&&<div role={notice.error?'alert':'status'} className={css.toast}>
+      {notice.error?<Info/>:<Check/>}{notice.text}<button onClick={()=>useStudio.setState({notice:null})} aria-label="關閉訊息"><X/></button></div>}
+    {modal==='help'&&<HelpDialog close={close}/>}
+    {modal==='export'&&selected&&<ExportDialog target={selected.data} close={close}/>}
+    {modal==='batch'&&c&&<BatchDialog settings={c} close={close} onSelect={s=>{close();void load(s)}}/>}
+  </div>
+}

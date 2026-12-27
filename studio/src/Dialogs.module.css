@@ -1,0 +1,36 @@
+.dialog {
+  width: min(478px, 94vw);
+  max-width: 96vw;
+  max-height: 92dvh;
+  margin: auto;
+  background: var(--sheet);
+  border: 1px solid #424d59;
+  border-radius: 12px;
+  padding: 0;
+  color: var(--text);
+  box-shadow: 0 24px 88px #0007;
+  overflow: hidden;
+}
+.dialog[open] {display:flex;flex-direction:column}
+.dialog::backdrop { background: #03090eba }
+.dialog>header {
+  flex:none;display:flex;justify-content:space-between;align-items:center;
+  padding:12px var(--edge);border-bottom:1px solid var(--line)
+}
+.dialog>header button {width:32px;height:32px}
+.dialog h2 {font-size:17px;margin:0}
+.dialog h3 {display:flex;color:var(--mint);font-size:15px;margin:0;align-items:center;gap:8px}
+.dialog p {margin:0;color:#b2bfce;line-height:1.7;overflow-wrap:anywhere;font-size:13px}
+.dialog [role=alert] {color:#f9bd8b}
+.dialog label {font-size:13px;gap:7px;display:flex;flex-direction:column;min-width:0;flex:1}
+.dialog input,.dialog select {
+  background:#12171c;padding:8px 10px;border-radius:6px;border:1px solid #414b57;width:100%;
+  min-height:var(--h);color:#eef3f8
+}
+.wide {width:min(1040px,95vw)}
+.body {overflow:auto;min-height:0;padding:var(--edge)}
+.form {display:flex;flex-direction:column;gap:var(--gap)}
+.pair {display:flex;gap:14px}
+.keys {margin:0}
+.keys div {display:flex;justify-content:space-between;line-height:1.7;border-bottom:1px solid var(--line);padding:6px 0;font-size:13px}
+.keys dd {margin:0;color:#b8c8d8}
