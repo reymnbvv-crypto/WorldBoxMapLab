@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react'
 import {
   ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Copy, Earth, Eye, EyeOff,
   Folder, FolderOpen, FolderPlus, GripVertical, Layers2, LayersArrowDown, Lock,
-  LockOpen, Pencil, Plus, SquareDashed, Trash2, X, type LucideIcon,
+  LockOpen, Spline, Pencil, Plus, SquareDashed, Trash2, X, type LucideIcon,
 } from 'lucide-react'
 import type { Layer, Sheet } from './model'
 import {
@@ -115,7 +115,7 @@ export function Layers({sheet,onChange,onSelect,notify}:Props) {
     const expand=(closed?'展開':'收合')+name
     const editing=renaming===layer && active===layer && canEdit
     const state=inherited ? '群組已隱藏或鎖定' : locked ? '已鎖定' : !visible ? '已隱藏' : ''
-    return <div key={id} data-id={id} data-kind={layer.kind} data-parent={layer.parent}
+    return <div key={id} data-id={id} data-path={layer.path?.kind} data-kind={layer.kind} data-parent={layer.parent}
       className={css.row} aria-current={layer===active} data-muted={!visible || inherited}
       data-drop={drop?.id===id ? drop.edge : undefined}
       onDragOver={e=>preview(e,layer)} onDrop={e=>preview(e,layer)}>
@@ -137,7 +137,7 @@ export function Layers({sheet,onChange,onSelect,notify}:Props) {
           onClick={()=>toggle(layer)}>{closed?<ChevronRight size={15}/>:<ChevronDown size={15}/>}</button>}
         <button type="button" className={css.select} data-select="" title={state?name+' · '+state:name}
           onClick={()=>{if(layer!==active)onSelect(id)}} onDoubleClick={()=>{if (canEdit) rename(layer)}}>
-          {group ? closed ? <Folder size={16}/> : <FolderOpen size={16}/> : <SquareDashed size={16}/>}
+          {group ? closed ? <Folder size={16}/> : <FolderOpen size={16}/> : layer.path ? <Spline size={16}/> : <SquareDashed size={16}/>}
           <span>{name}</span>{group && <small>{children.length}</small>}
         </button>
         <button type="button" title={protect} aria-label={protect} data-lock="" aria-pressed={locked} disabled={inherited}
@@ -173,7 +173,11 @@ export function Layers({sheet,onChange,onSelect,notify}:Props) {
         <Action id="layerCopy" icon={Copy} label={groupSelected?'複製群組':'複製圖層'} disabled={!action.canCopy}
           run={()=>commit(copyLayer(sheet,active),groupSelected?'複製群組':'複製圖層')}/>
         <Action id="layerMerge" icon={LayersArrowDown} label={groupSelected?'合併群組':'向下合併'} disabled={!action.canMerge}
-          run={()=>commit(mergeLayer(sheet,active),groupSelected?'合併群組':'向下合併')}/>
+          run={()=>{
+            if((groupSelected?action.children:[active,action.below]).some(l=>l?.path)&&
+              !confirm('合併後將保留地格，路徑控制點會移除。要繼續合併嗎？'))return
+            commit(mergeLayer(sheet,active),groupSelected?'合併群組':'向下合併')
+          }}/>
         <i/>
         <Action id="layerRemove" icon={Trash2} label={groupSelected?'刪除群組和成員':'刪除圖層'} disabled={!action.canRemove}
           run={()=>{

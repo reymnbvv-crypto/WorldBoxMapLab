@@ -1,8 +1,8 @@
 import type { Layer, Tiles, Sheet } from './model'
 export interface Cell {
-  ink:number // 1~3 深海、近海、淺水，4沙，5、6土，7~9山，10+其他群系
-  z:number|null // 生成器陸地高程，手繪無此資料
-  wet:number|null // 0 無、1/2 河湖，手繪無此資料
+  ink:number // 1~3 深海、近海、淺水，4沙，5、6土，7~9山，10～53 其他群系，54～94 其他樣本
+  z:number|null // 生成或筆刷高程，單純地格可能沒有數值
+  wet:number|null // 0 無、1/2 河湖，直接繪製地格時無此資料
   plant:boolean
   ice:boolean
 }

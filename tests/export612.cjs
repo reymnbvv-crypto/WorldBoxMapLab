@@ -11,7 +11,7 @@ const read=files=>JSON.parse(inflateSync(files['map.wbox']));
 const marker='ZZ-private-test-field';
 (async()=>{
   if(stage)fs.mkdirSync(dir,{recursive:true});
-  const browser=await chromium.launch({channel:channel==='chromium'?undefined:channel,headless:true});
+  const browser=await chromium.launch({channel:channel==='chromium'?undefined:channel,executablePath:process.env.CHROMIUM_PATH,headless:true});
   try{
     const p=await browser.newPage({viewport:{width:1366,height:768},offline:true,acceptDownloads:true});
     p.setDefaultTimeout(30000);
@@ -39,7 +39,7 @@ const marker='ZZ-private-test-field';
       if(stage)await p.screenshot({path:path.join(dir,name+'.png')});
     };
     await p.goto(pathToFileURL(path.resolve('WorldBox-Map-Lab/index.html')).href);await wait();
-    assert.equal(await p.textContent('.brand small'),'v'+require('../package.json').version);
+    assert.equal(await p.textContent('.brand small'),'v0.16.0');
     assert.equal(await p.inputValue('#view'),'terrain');
     const snap=JSON.parse(await download('#saveConfig'));
     assert.equal(snap.settings.version,'0.6.11');

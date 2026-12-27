@@ -1,11 +1,10 @@
 'use strict';
-// Package only the static site. --pack creates a new ZIP without replacing an existing release.
+// The historical static site is tested in memory only.
 // An intercepted HTTPS subpath lets us check relative URLs without publishing or starting a server.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const JSZip=require('jszip'),{chromium}=require('playwright');
 const root='WorldBox-Map-Lab',terrainVersion=require('./terrain66.cjs').generate.defaults.version;
 const version=fs.readFileSync(root+'/index.html','utf8').match(/<small>v(\d+\.\d+\.\d+)<\/small>/)[1];
-const filename=root+'-v'+version+'.zip';
 function list(dir){
   return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>{
     const name=dir+'/'+e.name;
@@ -23,7 +22,7 @@ function list(dir){
   const keys=Object.keys(archive.files).filter(name=>!archive.files[name].dir);
   assert.deepEqual(keys.sort(),files.sort());
   for(const key of keys)assert(fs.readFileSync(key).equals(await archive.file(key).async('nodebuffer')),key);
-  const browser=await chromium.launch({channel:process.env.MAPLAB_BROWSER||undefined,headless:true});
+  const browser=await chromium.launch({channel:process.env.MAPLAB_BROWSER||undefined,executablePath:process.env.CHROMIUM_PATH,headless:true});
   try{
     const p=await browser.newPage({serviceWorkers:'block'}),errors=[],seen=new Set();
     p.on('pageerror',e=>errors.push(e.message));
@@ -53,8 +52,6 @@ function list(dir){
     assert.deepEqual(errors,[]);
     // The pre-generator example is retained for the historical viewer.
     assert.deepEqual(files.filter(name=>!seen.has(name)&&name!==root+'/js/example.js'),[]);
-    const saveZip=process.argv.includes('--pack');
-    if(saveZip)fs.writeFileSync(filename,bytes,{flag:'wx'});
-    console.log('Static ZIP PASS',saveZip?filename:'in memory',files.length,'files',seen.size,'loaded at startup',bytes.length,'bytes, local subpath routing');
+    console.log('Historical static site PASS in memory',files.length,'files',seen.size,'loaded at startup',bytes.length,'bytes, local subpath routing');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

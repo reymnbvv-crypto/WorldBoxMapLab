@@ -2,14 +2,14 @@
 
 在瀏覽器中生成世界、比較陸路與航道，再將選定的地圖匯出為 WorldBox 存檔。這是非官方工具，檔案只在瀏覽器內處理。
 
-**網頁版 v0.20.0 · Studio 5B** · 地形演算法 v0.6.11 · 匯出格式 `saveVersion = 17`
+**網頁版 v0.21.0 · Studio 5C** · 地形演算法 v0.6.11 · 匯出格式 `saveVersion = 17`
 
-[開啟線上工坊](https://reymnbvv-crypto.github.io/WorldBoxMapLab/) · [開始自由編輯](#editor) · [選區、保護與貼上](#areas) · [4.5B 功能核對表](./TECHNICAL.md#v0180) · [舊版 v0.16.0](https://reymnbvv-crypto.github.io/WorldBoxMapLab/classic/) · [試用地圖調整](#workshop) · [連續漸層與混合圖例](./TECHNICAL.md#v0141) · [圖例擷取與高度分布](./TECHNICAL.md#v0140) · [山脊與高原判定](./TECHNICAL.md#v0131) · [高度約束與指定陸塊重抽](./TECHNICAL.md#v0130) · [自訂提示詞與水深來源](./TECHNICAL.md#v0121) · [圖片高度還原與測試](./TECHNICAL.md#v0120) · [半島試用設定](./docs/peninsula.json) · [山系對照測試](./TECHNICAL.md#v0110)
+[開啟線上工坊](https://reymnbvv-crypto.github.io/WorldBoxMapLab/) · [精確筆刷與路徑](#brushes) · [開始自由編輯](#editor) · [選區、保護與貼上](#areas) · [4.5B 功能核對表](./TECHNICAL.md#v0180) · [試用地圖調整](#workshop) · [連續漸層與混合圖例](./TECHNICAL.md#v0141) · [圖例擷取與高度分布](./TECHNICAL.md#v0140) · [山脊與高原判定](./TECHNICAL.md#v0131) · [高度約束與指定陸塊重抽](./TECHNICAL.md#v0130) · [自訂提示詞與水深來源](./TECHNICAL.md#v0121) · [圖片高度還原與測試](./TECHNICAL.md#v0120) · [半島試用設定](./docs/peninsula.json) · [山系對照測試](./TECHNICAL.md#v0110)
 
 ![歐洲型「遠島 134」的遊戲地格，16 × 9 區塊](./docs/coast.png)
 
 <a id="studio"></a>
-## Studio 5B 操作導覽 · v0.20.0
+## Studio 5C 操作導覽 · v0.21.0
 
 [開啟 Studio](https://reymnbvv-crypto.github.io/WorldBoxMapLab/) 進入「晨星 731」。桌機和橫向平板優先，窄螢幕可以收起設定面板。**任何倍率都能拖曳**，自由編輯用右鍵，其他工作區用左鍵。四角都可移到畫面中央。滾輪以游標為中心縮放，按 `0` 回到全圖、`G` 切換格線、`F` 切換專注模式。查詢工具可點格鎖定，方向鍵逐格移動，`Esc` 解除。
 
@@ -33,19 +33,36 @@ Studio 透過網站開啟，地圖運算和存檔處理都在本機完成。關�
 ## 自由編輯
 
 1. 按「自由編輯」或數字鍵 `4`。可直接在生成或匯入的地圖上畫，也可按「空白世界」指定底色與尺寸。每個區塊有 64 × 64 格。「擴充」可以在四邊加上區塊，向西或向南擴充會平移原座標。
-2. 選左側「陸地」或「海洋」，右側色票可切換三種水深、沙地、高低土與山地。筆刷預設 1 × 1 格，可選圓形、方形或菱形。左鍵繪製，右鍵或中鍵平移，滾輪縮放。`Shift` 加滾輪或 `[`、`]` 調整尺寸。按住 `Shift` 連接上一筆，`Alt` 點選取色，`Esc` 取消當前一筆。單指畫、雙指平移縮放，可開啟觸控筆優先。
+2. 選左側「陸地」或「海洋」，右側色票可切換三種水深、沙地、高低土與山地。筆刷預設 1 × 1 格，可選圓形、方形、菱形或橢圓形。左鍵繪製，右鍵或中鍵平移，滾輪縮放。`Shift` 加滾輪或 `[`、`]` 調整尺寸。按住 `Shift` 連接上一筆，`Alt` 點選取色，`Esc` 取消當前一筆。單指畫、雙指平移縮放，可開啟觸控筆優先。
 3. 按「＋圖層」分開繪製。上層優先。拖曳把手排序或加入群組，也可用上下箭頭和「所在群組」。雙擊圖層名稱可改名。選取群組後可加入成員、整組隱藏、鎖定、複製或合併。「透視」調整預覽不透明度，匯出仍使用可見圖層的實際地格。
-4. 「擦除」只移除目前圖層的修改。「交回」移除範圍內所有可編輯圖層的修改，保留鎖定和隱藏內容。海洋筆刷會覆寫地格。可在畫布左上切換「未手繪的底圖」。每次落筆、編組或擴充可按 `Ctrl+Z` 復原，`Ctrl+Shift+Z` 重做。
+4. 「擦除」只移除目前圖層的修改。「交回」移除範圍內可編輯繪圖層的修改，保留鎖定、隱藏和路徑圖層。海洋筆刷會覆寫地格。可在畫布左上切換「未手繪的底圖」。每次落筆、編組或擴充可按 `Ctrl+Z` 復原，`Ctrl+Shift+Z` 重做。
 5. 地圖調整、分析及地勢等視圖顯示生成底圖。相同尺寸更新生成底圖會保留手繪。空白世界或生成尺寸不同時會先詢問是否另建。請在「自由編輯 → 遊戲地格」看合成及匯出結果。手繪後的山川水系連動與重新評分尚未實作。
 
 | 要保留的內容 | 使用方式 |
 | --- | --- |
 | 可繼續創作的完整工程 | 自由編輯中按 `Ctrl+S` 或「檔案 → 儲存工程檔」。將 `.wblab` 拖回畫布或用「開啟工程檔」。包含當前生成底圖、圖層、筆刷、視角與復原／重做歷史。工程會保存目前世界可取得的匯入原圖及歷史設定，分享前請留意。 |
-| 手繪結果及設定 | 「檔案 → 儲存設定檔」下載 JSON，不含歷史或原圖。本版儲存的編輯設定需用 5B 或更新版本。無手繪的舊設定沿用原格式。 |
+| 手繪結果及設定 | 「檔案 → 儲存設定檔」下載 JSON，不含歷史或原圖。本版儲存的編輯設定需用 5C 或更新版本。無手繪的舊設定沿用原格式。 |
 | 自動或命名備份 | 「檔案 → 工程備份」可保存命名版本、下載、還原或刪除。編輯有變更時每 3 分鐘自動保存，網站共保留最近 5 份自動備份，另保留手動版本。資料只存在這個瀏覽器，清除網站資料會刪除備份。 |
 | 遊戲世界 | 「匯出世界」下載含可見編輯圖層的 WorldBox v17 五檔 ZIP。地格被手動畫筆覆蓋時會一併清除該格原有的冰雪與植被。 |
 
 完整工程解壓後上限 192 MiB，設定檔上限 24 MiB。操作歷史接近預算時請先下載工程，再用「編輯 → 清除操作歷史」保留目前成果繼續工作。[5A 驗收與限制](./TECHNICAL.md#v0190)
+
+<a id="brushes"></a>
+### 精確筆刷與路徑 · 5C
+
+**先試一條河**　按 `4`，在左側選「河流」，從山腳向海邊依序點選幾格。點選上游控制點，將河寬改為 1 格，再把河口改為 7 格。沿線會逐漸變寬。拖曳控制點改道，雙擊或按 `Enter` 套用。按 `Ctrl+S` 下載工程，重開後選該圖層，按「編輯河流路徑」即可接著調整。
+
+| 想做的事 | 自由編輯中的操作 |
+| --- | --- |
+| 找到某一種地格 | 按「地格庫」，可按分類、名稱或遊戲代碼搜尋，按星號收藏。單擊查看說明，雙擊或按「使用地格」切換筆色。支援[六份 v17 樣本中的 94 種地格](./TECHNICAL.md#catalog)。 |
+| 精修山坡或海床 | 在「筆刷」選高程，可指定數值、抬升、降低、平坦化、平滑、拖出坡道或取樣。預設保留海陸。水域支援三級水深、加深、變淺、漸變及河湖。 |
+| 畫植被和冰雪 | 群系可保留土層或指定高低土。植被依地格可用物件、密度與最小間距散布。冰雪可凍結或解凍，特殊冰雪地格也可直接從地格庫選用。 |
+| 限制繪製範圍 | 設定「繪製條件」的地表、高程與限定來源，在選區內填充或替換。筆刷遵守選取和保護設定。「筆尖與強度」可啟用羽化、調整硬度、密度、間距、角度與筆壓。直徑為 1～257 格。 |
+| 建立常用筆刷 | 「混合」依權重與種子分配筆色。「筆刷預設」內建九支，可自訂、分類、收藏、指派 `Shift+1～9`。目前參數寫入工程，整個預設庫在本機跨世界共用，可下載單支或全部自訂 `.wbbrush` 另存。 |
+| 畫山脈與河流 | 選直線、折線、曲線或手繪。可插入或刪除控制點、拉出分支、設定山口、兩側斜坡、河岸、流向和河口。草稿內用 `Ctrl+Z` 復原、`Esc` 取消，套用後整條路徑算一步。 |
+| 保留控制點 | 以圖層工具複製、排序、鎖定或編組。上層優先，河流可選「開鑿河谷」。合併或轉為一般地格後可逐格擦除，控制點會移除。複製選區到剪貼簿會擷取該區地格。 |
+
+地圖上方的快速操作列依可用寬度顯示，窄畫面可從筆刷面板操作。地理合理性提示可關閉，繪製限制、圖層鎖及格式檢查仍有效。使用特殊地格時，匯出視窗提供數量及代碼。額外 41 種來自遊戲樣本，個別寫入後的遊戲表現仍待驗證。例如農田只會加入地表，不會同時建立城市和農夫。
 
 <a id="areas"></a>
 ### 選區、保護與剪貼簿 · 5B
@@ -68,15 +85,11 @@ Studio 透過網站開啟，地圖運算和存檔處理都在本機完成。關�
 
 **放置限制**　預覽標出保護衝突和越界格。貼上會略過受保護的衝突格。剪下或移動遇到衝突會整次中止。片段需完全放入地圖內。片段會保留所選範圍的來源地格，供貼上時比對相容性。分享前請留意圖層和保護區名稱。
 
-**資料範圍**　已生成的地格可帶入原始高程、河湖類別、植被及凍結。手繪不會憑空產生高程與河網。任意角度及縮放會重新取樣，細河或小島可能改變，精確複製可用 100% 和直角旋轉。跨區河道銜接及自然融合仍待後續階段。工程第 2 版可讀取 5A 工程並保留歷史。新版工程和含選區的 JSON 請用 v0.20.0 或更新版本開啟。[5B 驗收與限制](./TECHNICAL.md#v0200)
+**資料範圍**　高程、河湖類別、植被及凍結可隨地格複製。任意角度及縮放會重新取樣，細河或小島可能改變，精確複製可用 100% 和直角旋轉。跨區河道銜接及自然融合留待 5D～5E。新版可讀取 5A／5B 工程與 5B 地形片段。新儲存的工程、手繪設定和片段請用 v0.21.0 或更新版本開啟。[5B 驗收](./TECHNICAL.md#v0200) · [5C 資料格式與限制](./TECHNICAL.md#v0210)
 
-## 離線使用 v0.16.0
+## 網站與遊戲存檔
 
-1. 下載並解壓整份專案，保留 [WorldBox-Map-Lab](./WorldBox-Map-Lab/) 的內部結構。
-2. 使用新版 Chrome 或 Edge 雙擊開啟 `WorldBox-Map-Lab/index.html`。無須安裝套件或啟動伺服器。
-3. 選擇風格、尺寸、種子和環境，按「套用並生成」，在「遊戲地格」檢查地圖。也可按「載入設定」重現[上圖](./docs/coast.json)或[東亞型範例](./docs/east-asia.json)。
-4. 比較「原始地形」、「保留陸橋」與「開通海峽」。按「儲存設定」保留種子、演算法版本與選定方案。
-5. 按「匯出 ZIP」，輸入世界名稱和空槽號碼，使用內建空白範本下載。[查看匯出畫面](./docs/export.png)
+v0.16.0 網站已退役，`/classic/` 和 `/studio/` 的舊書籤會導向目前的首頁。Studio 需透過 HTTP(S) 開啟，離線版延後。仍可在「檔案 → 載入設定檔」重現[上圖](./docs/coast.json)或[東亞型範例](./docs/east-asia.json)。按「匯出世界」使用內建空白範本下載。
 
 例如槽號填 `52`，解壓後會有一個 `save52/` 資料夾，裡面含五個存檔檔案。請先備份，確認槽位未使用再複製。網頁無法查詢空槽，也不會自動寫入遊戲目錄。若要自行安排資料夾，可選「五個檔案平放」。
 
@@ -274,8 +287,8 @@ Studio 透過網站開啟，地圖運算和存檔處理都在本機完成。關�
 | [PLAN.md](./PLAN.md) | 開發進度、待辦、決策和版本索引 |
 | [TECHNICAL.md](./TECHNICAL.md) | 存檔結構、地形演算法、測試紀錄和限制 |
 | [AGENTS.md](./AGENTS.md) | 協作方式、修改範圍與驗證原則 |
-| [WorldBox-Map-Lab/](./WorldBox-Map-Lab/) | 可獨立離線使用的網頁 |
-| [studio/](./studio/) | 新版工作區、引擎封裝與網站建置 |
+| [WorldBox-Map-Lab/](./WorldBox-Map-Lab/) | 共用生成、匯出核心及歷史測試來源 |
+| [studio/](./studio/) | 網頁版工作區、引擎封裝與網站建置 |
 | [tests/](./tests/) 和 [fixtures/](./fixtures/) | 自動化檢查與跨版本測試資料 |
 | [docs/](./docs/) | 遊戲地格、加島與分區範例、重現設定及 v0.6.12 驗證紀錄 |
 
@@ -293,12 +306,12 @@ npx playwright install --with-deps chromium
 
 已有 Chromium 系統依賴的環境可用 `npx playwright install chromium`。瀏覽器測試預設使用 Playwright 的 Chromium。若使用環境已安裝的 Chrome 或 Edge，可將環境變數 `MAPLAB_BROWSER` 設為 `chrome` 或 `msedge`。
 
-執行 `npm run dev` 啟動新版開發伺服器。修改舊版演算法來源後，請重新啟動以更新引擎封裝。`npm run build` 會檢查 TypeScript、建置並驗證新舊版網站。執行 `npm run preview` 後從輸出的網址開啟 Studio，加上 `/classic/` 可開啟 v0.16.0。Studio 瀏覽器測試另支援以 `CHROMIUM_PATH` 指定 Chromium 可執行檔。
+執行 `npm run dev` 啟動開發伺服器。修改共用演算法或介面範本後，請重新啟動以更新引擎封裝。`npm run build` 會檢查 TypeScript、建置並驗證網站。執行 `npm run preview` 後從輸出的網址開啟 Studio。瀏覽器測試可用 `CHROMIUM_PATH` 指定 Chromium 可執行檔。
 
 <a id="local-tests"></a>
 ### 本機如何選測
 
-依[協作規範](./AGENTS.md)選擇能覆蓋改動的最小範圍，優先使用既有樣本。共用地形邏輯只驗證一次，離線開檔另看資源與匯出，網站另看子路徑與背景運算。修正失敗案例時先單獨重跑該項，已通過且未受影響的部分沿用結果。
+依[協作規範](./AGENTS.md)選擇能覆蓋改動的最小範圍，優先使用既有樣本。共用地形邏輯只驗證一次，網站另看子路徑、背景運算與匯出。下表直接開啟歷史前端的腳本僅供追查舊行為。修正失敗案例時先單獨重跑該項，已通過且未受影響的部分沿用結果。
 
 | 這次改了什麼 | 可單獨執行的檢查 |
 | --- | --- |
@@ -319,13 +332,13 @@ npx playwright install --with-deps chromium
 
 ### 整套檢查、專項測試與封裝
 
-GitHub Pages 發布流程會執行前三項，本機不必為每次修改預跑整套。G40、G37、長時間地形測試及最大尺寸案例留給相關重大改動、已知風險或指定驗收。各版樣本數只代表該測試的輸入需求。測試資料來源與像素核對方式見[技術筆記](./TECHNICAL.md#github-import)。
+GitHub Pages 發布流程會驗證引擎、正式網站及書籤，本機不必為每次修改預跑整套。G40、G37、長時間地形測試及最大尺寸案例留給相關重大改動、已知風險或指定驗收。各版樣本數只代表該測試的輸入需求。測試資料來源與像素核對方式見[技術筆記](./TECHNICAL.md#github-import)。
 
 | 指令 | 檢查內容 |
 | --- | --- |
 | `npm test` | 程式語法、前端資源、文件連結、歷史設定、G35 島嶼與氣候、G41 局部重算與加島、G43 外部地形格式、G45 辨識與補洞、G46 地格化、G49 與 G49a 陸塊分區和骨架、G52 至 G55 輪廓地形、水系、生態、分層重算及設定重建、[G58 半島與獨立山系](./TECHNICAL.md#v0110)、[G60、G61 高度辨識與還原](./TECHNICAL.md#v0120)、[水深來源](./TECHNICAL.md#v0121)、[G65 高度約束及重抽](./TECHNICAL.md#v0130)、[G66 山脊、高原和山口](./TECHNICAL.md#v0131)、[G67～G69 圖例、色差和高度分布](./TECHNICAL.md#v0140)、[G71～G73 連續漸層](./TECHNICAL.md#v0141)、[G75～G77 地圖調整](./TECHNICAL.md#v0150) 與 [G79、G80、G82 自然海底與重塑](./TECHNICAL.md#v0160) |
-| `npm run test:browser` | G39 離線匯出與個人資料隔離、記憶體封裝、G42 加島與批量生成、G44 外部地形離線往返、G47 圖片匯入與匯出、G50 選取與分區、G56 兩種圖片生成方式、山系切換、重算與測點、[G59 預覽拖曳與縮放](./TECHNICAL.md#v0111)，含窄螢幕與網站子路徑，以及 [G62 提示詞與範本](./TECHNICAL.md#v0121)、[G63 高度圖操作、地格切換、重抽與匯出](./TECHNICAL.md#v0131)、[G70 圖例與裁切](./TECHNICAL.md#v0140)、[G74 雙漸層操作](./TECHNICAL.md#v0141)、[G75、G76、G78 調整及返回匯入](./TECHNICAL.md#v0150) 與 [G81、G83 海底、重塑和保護區](./TECHNICAL.md#v0160) |
-| `npm run test:studio` | 建置後檢查新舊版逐格一致、五檔匯出、視野、設定、圖片生成、水深、批量、自由編輯、工程檔、選區、保護與剪貼簿。單測可於建置後執行 `node tests/run-studio.cjs viewport`，另可選 `parity`、`settings`、`source`、`workspace`、`analysis`、`importer`、`terrain`、`workshop`、`saves`、`versions`、`brush`、`layers`、`project`、`backup`、`selection`、`protection`、`clip`、`crop` 或選跑的 `benchmark` |
+| `npm run test:legacy`（選跑） | G39 離線匯出與個人資料隔離、記憶體封裝、G42 加島與批量生成、G44 外部地形離線往返、G47 圖片匯入與匯出、G50 選取與分區、G56 兩種圖片生成方式、山系切換、重算與測點、[G59 預覽拖曳與縮放](./TECHNICAL.md#v0111)，含窄螢幕與網站子路徑，以及 [G62 提示詞與範本](./TECHNICAL.md#v0121)、[G63 高度圖操作、地格切換、重抽與匯出](./TECHNICAL.md#v0131)、[G70 圖例與裁切](./TECHNICAL.md#v0140)、[G74 雙漸層操作](./TECHNICAL.md#v0141)、[G75、G76、G78 調整及返回匯入](./TECHNICAL.md#v0150) 與 [G81、G83 海底、重塑和保護區](./TECHNICAL.md#v0160) |
+| `npm run test:studio` | 建置後執行 `npm run test:browser`，涵蓋四工作區、歷史版本、五檔匯出、視野、工程、路徑、94 種地格、精確筆刷及舊書籤。單測可在建置後執行 `node tests/run-studio.cjs precision palette paths`，分組用 `--group world`、`--group import`、`--group editing` 或 `--group saves`。 |
 | `node tests/altimetry.cjs --large`、`node tests/elevation.cjs --large` | 大圖辨識、最大格網的生成與設定重載。另備三張灰階與三張分層設色圖可執行 [G64](./TECHNICAL.md#v0120) |
 | `node tests/spine.cjs --large`、`node tests/divisions.cjs --large` | 23 × 13 區塊的全陸、碎島、長蛇與雙岸各 16 區。另備九張測試圖可執行 [G48](./TECHNICAL.md#v080)、[G51](./TECHNICAL.md#v090) 和 [G57](./TECHNICAL.md#v0100) |
 | `node tests/contour-relief.cjs --large`、`node tests/contour-flow.cjs --large`、`node tests/contour-life.cjs --large`、`node tests/contour-browser.cjs --large` | 最大尺寸、跨區山系與河道、微型島群配額及大型雙岸地圖的離線匯出 |
@@ -334,11 +347,10 @@ GitHub Pages 發布流程會執行前三項，本機不必為每次修改預跑�
 | `npm run test:coast` | G37 的 90 組海岸與大島面積回歸 |
 | `npm run test:terrain` | 較長的地形、排水、內海、島嶼比例和稀有巨型島測試 |
 | `npm run preview:coast` | 以遊戲地格重建六組海岸滑桿圖，輸出至 `驗證輸出/v0.6.11-驗證/遊戲地格對照.html` |
-| `npm run release:zip` | 建置並封裝包含 Studio、舊書籤入口和 v0.16.0 的靜態網站 ZIP。Studio 需 HTTP(S)，同名檔存在時停止 |
-| `npm run release:offline` | 單獨檢查並封裝 v0.16.0 離線版，同名檔存在時停止 |
+| `npm run release:zip` | 建置並封裝含 Studio 及兩個舊書籤導向頁的網站 ZIP。需 HTTP(S)，同名檔存在時停止。 |
 
 ## GitHub Pages
 
 [開啟線上工坊](https://reymnbvv-crypto.github.io/WorldBoxMapLab/) · [查看部署紀錄](https://github.com/reymnbvv-crypto/WorldBoxMapLab/actions/workflows/pages.yml)
 
-當 `main` 的前端、Studio 測試、根目錄套件設定或 [Pages 工作流程](./.github/workflows/pages.yml) 變更時，GitHub Actions 會執行舊版與新版的檢查，另以 Firefox 平行比對十個版本。主要檢查通過後只發布 `studio/dist/`。網站首頁和 [studio/](https://reymnbvv-crypto.github.io/WorldBoxMapLab/studio/) 都提供相同的 Studio，舊版保留在 [classic/](https://reymnbvv-crypto.github.io/WorldBoxMapLab/classic/)。也可在 Actions 選擇「Run workflow」並指定 `main` 重新部署。
+當 `main` 的網站、測試、基準、套件或 [Pages 工作流程](./.github/workflows/pages.yml) 變更時，GitHub Actions 平行執行引擎檢查與網站建置。四組 Chrome 及一組 Firefox 下載同一份 `studio/dist/` 產物。全部通過後才部署，接著比對首頁和兩個舊書籤的 SHA-256。也可在 Actions 選「Run workflow」並指定 `main` 重新部署。

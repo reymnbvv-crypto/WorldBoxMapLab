@@ -1,14 +1,12 @@
 import { type Detail, type Zone, type Cell, block, getMask, plain, readLayer } from './area'
-import { engine, type GameMap, type Variant } from '../engine'
+import type { GameMap, Variant } from '../engine'
 import { measure, type Measured } from '../saves/codec'
 
-// 0 表示透明，1 起為工程格式 v1 的筆色。使用遊戲的地格字串，不能用各張地圖自己的索引。
-export const inks = ['', 'deep_ocean','close_ocean','shallow_waters','sand','soil_low:grass_low',
-  'soil_high:grass_high','hills','mountains','summit']
-for (const code of engine.biomes.codes.flat()) {
-  if (engine.ecology.assets.has(code) && !inks.includes(code)) inks.push(code)
-}
-export const inkInfo = inks.map(code => engine.palette.info(code))
+import { inks } from './catalog'
+import { defaultPrecision, type Precision } from './brushTypes'
+import { shiftPath, type TerrainPath } from './path'
+export { inks, inkInfo } from './catalog'
+
 export const land = 5, sea = 1
 export type Tiles = Record<number, Uint8Array>
 export interface Layer {
@@ -20,6 +18,7 @@ export interface Layer {
   parent:string|null
   tiles:Tiles
   detail?:Detail
+  path?:TerrainPath
 }
 export interface Rect {x:number,y:number,w:number,h:number}
 export interface Sheet {
@@ -43,10 +42,11 @@ export interface Brush {
   tool:'paint'|'erase'|'release'|'sample'
   ink:number
   size:number
-  shape:'circle'|'square'|'diamond'
+  shape:'circle'|'square'|'diamond'|'ellipse'
+  precision:Precision
   penOnly:boolean
 }
-export const defaultBrush:Brush={tool:'paint',ink:land,size:1,shape:'circle',penOnly:false}
+export const defaultBrush:Brush={tool:'paint',ink:land,size:1,shape:'circle',penOnly:false,precision:defaultPrecision}
 export const initialView = (w:number,h:number) => ({cx:w/2,cy:h/2,zoom:1,grid:false})
 export type View = ReturnType<typeof initialView>
 export function dimensions(w:number,h:number) {
@@ -63,7 +63,7 @@ export function visible(s:Sheet,l:Layer) {
   return l.visible && (!l.parent || !!s.layers.find(p=>p.id===l.parent)?.visible)
 }
 export function writable(s:Sheet,l:Layer) {
-  return l.kind==='layer' && visible(s,l) && !l.locked && (!l.parent || !s.layers.find(p=>p.id===l.parent)?.locked)
+  return l.kind==='layer' && !l.path && visible(s,l) && !l.locked && (!l.parent || !s.layers.find(p=>p.id===l.parent)?.locked)
 }
 
 // 歷史共用未改動區塊。每次落筆只複製命中的區塊，不複製整張地圖。
@@ -119,7 +119,8 @@ export function extend(s:Sheet,n:number,e:number,south:number,west:number,ink:nu
     for(const k in pages) moved[to(+k)]=pages[k]
     return moved
   }
-  const relocate=(l:Layer)=>({...l,tiles:shift(l.tiles),detail:l.detail&&shift(l.detail)})
+  const relocate=(l:Layer)=>({...l,tiles:shift(l.tiles),detail:l.detail&&shift(l.detail),
+    path:l.path&&shiftPath(l.path,west*64,south*64)})
   return {...s,w:w*64,h:h*64,ox:s.ox+west*64,oy:s.oy+south*64,fill,layers:s.layers.map(relocate),
     selection:s.selection&&shift(s.selection),
     named:s.named?.map(n=>({...n,mask:shift(n.mask)})),

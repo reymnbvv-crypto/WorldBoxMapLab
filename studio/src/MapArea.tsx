@@ -4,6 +4,7 @@ import { engine, percent, selectedOf, type World } from './engine'
 import { layersFor, describe, drawOverlay } from './map'
 import { useStudio } from './store'
 import type { Editor } from './editor/useEditor'
+import { QuickBrush } from './editor/QuickBrush'
 import { composite } from './editor/model'
 import { codec, measure } from './saves/codec'
 import { Viewport } from './viewport/Viewport'
@@ -81,16 +82,17 @@ export function MapArea({world,image,pan,focusCell,zones,onPlace,tools,editor,sh
   },[displayed,image,v,key,zones,tools])
   const [cell,inspect]=useState<{x:number|null,y:number|null,detail:string}>({x:null,y:null,detail:''})
   return <>
-    <Viewport brush={editing?editor.input:undefined}
+    <Viewport topTools={editing?<QuickBrush editor={editor}/>:undefined} brush={editing?editor.input:undefined}
       savedView={final?savedView:undefined} onView={view=>{if (!image&&(final||!editor.composed)) editor.view.current=view}}
       source={source} before={before} layer={key} layers={layers} resetKey={resetKey}
       comparisonLabels={image ? ['原始圖片',image.label] : ['套用前','調整預覽']}
       describe={projectMap?(x,y)=>{
         const i=y*projectMap.w+x
-        const z=editing?(base?editor.readBase:editor.read)(i).z:null
+        const cell=editing?(base?editor.readBase:editor.read)(i):null
         return engine.palette.info(projectMap.map[projectMap.tiles[i]]).label+
           (projectMap.ice.has(i)?' · 凍結':projectMap.plants?.[i]?' · 植被':'')+
-          (z!=null?' · 高程 '+z:'')
+          (cell?.wet===1?' · 河流':cell?.wet===2?' · 湖泊':'')+
+          (cell?.z!=null?' · 高程 '+cell.z:'')
       }:image ? image.describe ?? (()=>image.label) : (x,y)=>difference ?
         preview ? describe(world,'ocean',x,y)+' → '+describe(displayed,'ocean',x,y)
           : describe(world,'ocean',x,y)+(seaChange?.[y*v.data.w+x]?' · 水深級別改變':' · 級別未改變')

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { CheckCircle2, Download, ExternalLink, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { CheckCircle2, Download, X } from 'lucide-react'
 import { engine, format, type ExportInfo, type GameMap, type Snapshot } from './engine'
+import { specialTiles } from './editor/catalog'
 import css from './Dialogs.module.css'
 import guide from './generated/guide.json'
 
@@ -9,7 +10,6 @@ const install=<div className={css.install}><p>Windows 存檔目錄</p>
   <p>先備份，解壓至空的存檔槽資料夾。確認 map.wbox 直接位於該資料夾，請勿合併或覆寫其他世界。</p>
 </div>
 
-export const classicUrl=new URL(/\/studio\/(index\.html)?$/.test(location.pathname)?'../classic/':'./classic/',location.href).href
 
 export function download(file:Blob,filename:string) {
   const href=URL.createObjectURL(file)
@@ -54,9 +54,11 @@ export function ExportDialog({target,close,edited}: {target:GameMap,close:()=>vo
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [done,setDone]=useState<{zip:Blob,filename:string}>()
+  const extras=useMemo(()=>specialTiles(target.map,target.tiles),[target])
   let info:ExportInfo|undefined, warning=''
   try {
-    if (folder&&!slot) warning='請輸入要使用的存檔槽號碼。'
+    if ((target.plantCount??0)>180000) warning='植被超過 180,000 筆，請先移除部分植被或隱藏圖層。'
+    else if (folder&&!slot) warning='請輸入要使用的存檔槽號碼。'
     else info=engine.world.exportInfo(target,name,folder?slot:null)
   } catch(e) {warning=String((e as Error).message)}
   async function submit(options:ExportInfo) {
@@ -82,6 +84,11 @@ export function ExportDialog({target,close,edited}: {target:GameMap,close:()=>vo
     </div> : <form className={css.form} onSubmit={e=>{e.preventDefault();if(info&&!busy)void submit(info)}}>
       {edited&&<p>匯出自由編輯的底圖與所有可見圖層。隱藏的圖層與操作歷史只保留在工程檔。</p>}
       <p>WorldBox v17 · {target.w} × {target.h} 格 · {format(target.plantCount??0)} 筆植被</p>
+      {extras.length>0&&<details id="specialTiles" className={css.extras}>
+        <summary>含 {extras.length} 種樣本地格，共 {format(extras.reduce((n,t)=>n+t.count,0))} 格 · 檢視明細</summary>
+        <p>這些地格出現在 v17 存檔樣本中，遊戲載入後的效果仍待確認。只寫入地格，不會額外建立城市、農夫或建築。</p>
+        {extras.map(t=><p key={t.code}>{t.label}（{t.code}）× {format(t.count)}</p>)}
+      </details>}
       <label>世界名稱<input id="worldName" required maxLength={64} value={name} onChange={e=>setName(e.target.value)}/></label>
       <div className={css.pair}>
         <label>ZIP 內容<select id="saveLayout" value={folder?'folder':'flat'} onChange={e=>setFolder(e.target.value==='folder')}>
@@ -107,16 +114,18 @@ export function ExportDialog({target,close,edited}: {target:GameMap,close:()=>vo
 export function HelpDialog({close,prompts}:{close:()=>void,prompts?:(()=>void)}) {
   return <Dialog title={'WorldBox 地圖工坊　v'+__STUDIO_VERSION__} close={close}>
     <div className={css.form}>
-      <h3>5B · 網頁版</h3>
+      <h3>5C · 網頁版</h3>
       <p>自由編輯時用左鍵繪製、右鍵移動視角。手繪疊在生成底圖上，最小 1 × 1 格。儲存工程會包含編輯歷史與可用的匯入原圖，分享前可改用「儲存設定檔」。本機備份可從「檔案 → 工程備份」還原。</p>
       <p>使用「選取」框選後，筆刷只影響範圍內的地格。Shift 增加、Alt 扣除、兩者並按取交集。保護區可分開限制手繪與生成。剪貼簿可以跨世界貼上或另存 .wbclip 素材。</p>
+      <p>「筆刷」可選地格、設定高程、水深、群系、植被、冰雪與混合權重，支援 1 至 257 格。地格庫可搜尋遊戲代碼，筆刷預設可另存 .wbbrush。</p>
+      <p>從左側選山脈或河流，在地圖上依序落點。拖動控制點調整路線，雙擊或按 Enter 套用。回到筆刷面板選取路徑圖層，即可再次編輯。可關閉地理合理性提示，保護設定仍有效。</p>
       <dl className={css.keys}>{[
         ['任意倍率平移','直接拖曳'],['以游標為中心縮放','滾輪'],['適合視窗','0'],['格線','G'],
         ['鎖定地格／解除','點按／Esc'],['查詢／平移工具','V／H'],['專注模式','F'],['工作區','1／2／3／4'],
         ['矩形／套索／多邊形／魔術棒','M／L／P／W'],['全選／解除／反選','Ctrl + A／D／Shift + I'],
         ['複製／剪下／貼上','Ctrl + C／X／V'],['複製至新層／移動變形','Ctrl + J／T'],
         ['微調／每次移動十格','方向鍵／Shift + 方向鍵'],['確認放置／取消','Enter／Esc'],
-        ['筆刷／擦除／吸管','B／E／I'],['筆刷大小','[ ／ ] 或 Shift ＋ 滾輪'],['取消一筆','Esc'],['儲存／開啟','Ctrl + S／O'],['復原／重做','Ctrl + Z／Shift + Z'],
+        ['快捷筆刷','Shift + 1～9'],['刪除控制點','Delete'],['筆刷／擦除／吸管','B／E／I'],['筆刷大小','[ ／ ] 或 Shift ＋ 滾輪'],['取消一筆','Esc'],['儲存／開啟','Ctrl + S／O'],['復原／重做','Ctrl + Z／Shift + Z'],
       ].map(([name,key])=><div key={key}><dt>{name}</dt><dd>{key}</dd></div>)}</dl>
       <p>在「檔案」讀取與比較存檔、查看統計或製作範例。「圖片匯入」的進階匯入支援高度和圖例。生成後在「地圖調整」選取分區、重算地形或保護已完成的區域。</p>
       {prompts&&<button className="secondary" id="guidePrompts" onClick={prompts}>開啟 AI 圖片提示詞</button>}
@@ -127,7 +136,6 @@ export function HelpDialog({close,prompts}:{close:()=>void,prompts?:(()=>void)})
           {title.includes('Windows')&&install}
         </details>)}
       </div>
-      <a className="secondary" target="_blank" rel="noopener" href={classicUrl}>開啟 v0.16.0 舊版<ExternalLink size={15}/></a>
     </div>
   </Dialog>
 }

@@ -1,0 +1,17 @@
+.bar,.bar label,.bar button,.path {display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}
+.bar {border:0;padding:0;margin:0;min-width:0}
+.bar label,.bar button,.path button {height:32px;font-size:12px;padding:0 8px;color:var(--text);background:var(--control);border-radius:5px}
+.bar button:hover,.path button:hover,.slots:hover {background:#354550}
+.bar i {width:12px;height:12px;border-radius:3px;border:1px solid #ffffff36}
+.bar button span {max-width:7em;overflow:hidden;text-overflow:ellipsis}
+.bar input[type=number] {background:transparent;color:inherit;border:0;padding:0;width:43px;font-size:13px;text-align:center}
+.bar input[type=range] {width:56px;accent-color:var(--mint)}
+.bar .strength {width:148px;font-variant-numeric:tabular-nums}
+.bar .slots {position:relative;margin-left:-5px;padding:0 4px}
+.slots select {position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.slots:focus-within {outline:2px solid var(--mint)}
+.path {color:var(--dim);gap:9px}
+.path button:last-child {color:var(--mint)}
+@container (width<970px){.bar .strength {display:none}}
+@container (width<828px){.bar button span,.bar button i {display:none}}
+@container (width<715px){.bar,.path {display:none}}

@@ -1,3 +1,4 @@
+import { isSea } from './catalog'
 import { activeLayer, count, visible, writable, paint, type Layer, type Sheet, type Tiles } from './model'
 import { block, getMask, limits, pack, plain, readLayer, setCell, setMask, type Cell, type Zone } from './area'
 import { combinePaste, conflicts } from './protection'
@@ -178,7 +179,7 @@ export function project(c:Fragment,t:Transform) {
     for(const l of pages[block(src,width)]??[]) {
       const cell=readLayer(l,src,width)
       if(!cell)continue
-      if(t.mode==='all'||(t.mode==='water')===(cell.ink<=3)) {
+      if(t.mode==='all'||(t.mode==='water')===(isSea(cell.ink)||!!cell.wet)) {
         slots[j*w+i]=src+1
         if(cell.z===null||cell.wet===null) missing++
         total++

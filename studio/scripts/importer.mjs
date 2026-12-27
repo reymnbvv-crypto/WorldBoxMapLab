@@ -1,14 +1,12 @@
-// 將 v0.16.0 的完整取景、圖例和提示詞表單接到 Studio，產物只供瀏覽器載入。
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+// 將完整取景、圖例和提示詞表單接到 Studio，產物只供瀏覽器載入。
+import { js, read, template } from './core.mjs'
+import { writeFileSync, mkdirSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ArrowRight, Image, Pipette, Scan, X } from 'lucide-react'
 
-const source = new URL('../../WorldBox-Map-Lab/', import.meta.url)
 const output = new URL('../src/generated/', import.meta.url)
-const read = path => readFileSync(new URL(path, source), 'utf8')
 const write = (file, data) => writeFileSync(new URL(file, output), data)
-const js = name => read('js/' + name + '.js')
 mkdirSync(output, {recursive: true})
 function replace(text, pattern, value) {
   const positions = [...text.matchAll(new RegExp(pattern.source, 'g'))]
@@ -26,11 +24,7 @@ const shared = [
 const names = new Set(shared)
 const id = key => names.has(key) ? 'advanced-' + key : key
 const icons = {image: Image, sample: Pipette, fit: Scan, right: ArrowRight, close: X}
-const dialogs = ['imageDialog', 'legendPicker'].map(name => {
-  const match = read('index.html').match(new RegExp('<dialog id="' + name + '"[\\s\\S]*?</dialog>', 'g'))
-  if (match?.length !== 1) throw Error('找不到完整表單 ' + name)
-  return match[0]
-}).join('\n')
+const dialogs = template('importer.html')
 for (const key of shared) {
   if (!dialogs.includes('id="' + key + '"')) throw Error('請核對完整表單欄位 ' + key)
 }

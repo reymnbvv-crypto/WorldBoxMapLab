@@ -1,3 +1,4 @@
+import { samePalette } from './catalog'
 import { engine } from '../engine'
 import { inks, type Layer, type Tiles } from './model'
 import { type Detail, type Zone } from './area'
@@ -26,7 +27,7 @@ function pages(data:Tiles|Detail) {
   })
 }
 function encoded(c:Fragment) {
-  return {...c,format,version:1,inks,mask:pages(c.mask),
+  return {...c,format,version:2,inks,mask:pages(c.mask),
     zones:c.zones.map(z=>({...z,mask:pages(z.mask)})),
     layers:c.layers.map(l=>({...l,tiles:pages(l.tiles),detail:pages(l.detail??{})}))}
 }
@@ -37,7 +38,7 @@ export async function clipFile(c:Fragment) {
 export async function readFragment(file:Blob):Promise<Fragment> {
   if(file.size>96*1024*1024) throw Error('地形片段超過 96 MiB。')
   const p=await unpackProject(file) as ReturnType<typeof encoded>
-  check(p?.format===format&&p.version===1&&Array.isArray(p.inks)&&p.inks.length===inks.length&&p.inks.every((s,i)=>s===inks[i]))
+  check(p?.format===format&&(p.version===1||p.version===2)&&samePalette(p.inks,p.version===1))
   const {x,y,w,h,name,fields}=p
   check(validName(name)&&integer(fields,1,255)&&integer(w,1,8192)&&integer(h,1,8192)&&
     w*h<=8388608&&integer(x,0,8192-w)&&integer(y,0,8192-h))
@@ -66,7 +67,7 @@ export async function readFragment(file:Blob):Promise<Fragment> {
     decode(list,4096,(k,bytes)=>{
       const dx=(k%cols)*64,dy=Math.floor(k/cols)*64
       for(let i=0;i<4096;i++) if(bytes[i]) {
-        check(dx+(i&63)<w&&dy+(i>>6)<h&&(!within||within[k]?.[i])&&(!ink||bytes[i]<inks.length))
+        check(dx+(i&63)<w&&dy+(i>>6)<h&&(!within||within[k]?.[i])&&(!ink||bytes[i]<p.inks.length))
       }
       check(bytes.some(Boolean))
       result[k]=bytes
@@ -96,7 +97,7 @@ export async function readFragment(file:Blob):Promise<Fragment> {
         const d=view.getUint32(i*4,true)
         if(!d)continue
         const ink=tiles[k][i]
-        check(ink&&(d>>>4)<=65536&&(!(d&1)||(!(d&2)&&engine.ecology.assets.has(inks[ink]))))
+        check(ink&&(d>>>4)<=65536&&(!(d&1)||(!(d&2)&&!!engine.ecology.assets.get(inks[ink]))))
         a[i]=d
       }
       detail[k]=a

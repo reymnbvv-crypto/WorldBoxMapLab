@@ -41,3 +41,7 @@
 .guide p {margin:0 0 12px}
 .install {line-height:1.65;overflow-wrap:anywhere}
 .install code {color:var(--mint);font-size:13px}
+
+.extras {padding:10px 12px;border:1px solid #71573c;border-radius:6px;color:#efc18c;font-size:13px}
+.extras summary {cursor:pointer}
+.extras p {margin-top:6px}

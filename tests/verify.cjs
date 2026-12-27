@@ -7,7 +7,14 @@ const read=file=>fs.readFileSync(file,'utf8');
 const root='WorldBox-Map-Lab';
 const index=read(root+'/index.html');
 const pkg=require('../package.json'),lock=require('../package-lock.json');
-assert(index.includes('<small>v'+pkg.version+'</small>'),'package and frontend version mismatch');
+const studio=require('../studio/package.json'),studioLock=require('../studio/package-lock.json');
+assert(index.includes('<small>v0.16.0</small>'),'歷史測試用網站版本應固定在 v0.16.0');
+assert.equal(pkg.version,studio.version);
+assert.equal(studio.version,studioLock.packages[''].version);
+assert.equal(studio.version,studioLock.version);
+assert.equal(pkg.version,lock.version);
+assert.deepEqual(studio.dependencies,studioLock.packages[''].dependencies);
+assert.deepEqual(studio.devDependencies,studioLock.packages[''].devDependencies);
 assert.equal(pkg.version,lock.packages[''].version);
 assert.deepEqual(pkg.devDependencies,lock.packages[''].devDependencies);
 for(const folder of [root+'/js','tests']){

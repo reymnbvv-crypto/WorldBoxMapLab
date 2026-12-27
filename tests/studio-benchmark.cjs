@@ -4,7 +4,7 @@ const {chromium}=require('playwright')
 const {readFileSync}=require('node:fs')
 const {resolve}=require('node:path')
 const assert=require('node:assert/strict')
-const url=process.env.STUDIO_URL||'http://127.0.0.1:4173/studio/'
+const url=process.env.STUDIO_URL||'http://127.0.0.1:4173/'
 const coast=require('../docs/coast.json')
 const {PNG}=require('pngjs')
 async function sample(studio) {
@@ -21,7 +21,8 @@ async function sample(studio) {
         return draw.call(this,image,...args)
       }
     })
-    await page.goto(studio?url:new URL('../classic/',url).href)
+    if(!studio&&!process.env.STUDIO_CONTROL_URL) throw Error('請用 node tests/run-studio.cjs benchmark 啟用歷史測試頁。')
+    await page.goto(studio?url:process.env.STUDIO_CONTROL_URL)
     await page.locator('#map').waitFor()
     await page.locator('#busy').waitFor({state:'hidden'})
     const session=await browser.newBrowserCDPSession()

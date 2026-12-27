@@ -1,3 +1,4 @@
+import { depthInk, isSea, catalog } from './catalog'
 import { getMask, setMask, type Cell } from './area'
 import { activeLayer, count, inks, type Sheet, type Tiles } from './model'
 import type { Point } from '../viewport/camera'
@@ -130,8 +131,8 @@ export function byIndex(w:number,indices:Uint32Array) {
   for(const i of indices) setMask(mask,i,w)
   return mask
 }
-const biome=inks.map(s=>s.split(':')[1]?.replace(/_(high|low)$/,''))
-const isLand=(c:Cell)=>c.ink>3&&!c.wet
+const biome=inks.map((s,i)=>catalog[i].standardBiome?s.split(':')[1]?.replace(/_(high|low)$/,''):undefined)
+const isLand=(c:Cell)=>!isSea(c.ink)&&!c.wet
 export function connected(s:Sheet,p:Point,read:(i:number)=>Cell,kind:Wand,range:Interval) {
   const start=p.y*s.w+p.x, seed=read(start)
   const [lo,hi]=range
@@ -146,7 +147,7 @@ export function connected(s:Sheet,p:Point,read:(i:number)=>Cell,kind:Wand,range:
       case 'water': return !isLand(cell)
       case 'surface': return isLand(cell)===isLand(seed)
       case 'height': return isLand(cell)&&cell.z!=null&&cell.z>=lo&&cell.z<=hi
-      case 'depth': return cell.ink<=3&&4-cell.ink>=lo&&4-cell.ink<=hi
+      case 'depth': return isSea(cell.ink)&&4-depthInk(cell.ink)>=lo&&4-depthInk(cell.ink)<=hi
     }
   }
   if (!match(start)) throw Error('目前地格不符合條件，請調整範圍或點選符合條件的地格。')

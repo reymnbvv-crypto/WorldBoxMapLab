@@ -127,7 +127,7 @@ export function mergeLayer(sheet:Sheet, layer:Layer) {
   const {canMerge,children,below}=options(layers,layer)
   if (!canMerge) return sheet
   const target=layer.kind==='group' ? children : [layer,below]
-  const merged:Layer={...layer,kind:'layer',...flatten(target)}
+  const merged:Layer={...layer,kind:'layer',path:undefined,...flatten(target)}
   const list=layers.filter(l=>l===layer || !target.includes(l))
   list[list.indexOf(layer)]=merged
   return update(sheet,list,merged.id)

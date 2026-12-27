@@ -1,18 +1,21 @@
+import { baseInk, isHigh, isSea, isSoil, mountainGrade, iceSurface, depthInk } from './catalog'
 import { engine } from '../engine'
 import { inks } from './model'
 import type { Cell } from './area'
 
 // 位元順序與 area.fields 一致。生成保護從上一份世界取值，貼上從剪貼簿取值。
 const COAST=1, HEIGHT=2, DEPTH=4, RANGE=8, WATER=16, BIOME=32, PLANT=64, ICE=128
-const ocean=(c:Cell)=>c.ink<=3 && !c.wet
-const mountain=(c:Cell)=>c.ink>=7 && c.ink<=9 ? c.ink : 0
-const soil=(c:Cell)=>c.ink===5 || c.ink===6 || c.ink>=10
-const high=(c:Cell)=>inks[c.ink].startsWith('soil_high:')
-const grade=(c:Cell)=>soil(c)?(high(c)?6:5):c.ink
+const ocean=(c:Cell)=>isSea(c.ink) && !c.wet
+const mountain=(c:Cell)=>mountainGrade(c.ink)
+const soil=(c:Cell)=>isSoil(c.ink)
+const high=(c:Cell)=>isHigh(c.ink)
+const grade=(c:Cell)=>baseInk(c.ink)
 const asset=(c:Cell)=>engine.ecology.assets.get(inks[c.ink])
 // 同一群系有高土和低土兩種字串，不能直接把圖層的色票編號當成群系編號。
 function matchGrade(biome:Cell,height:Cell) {
   if (high(biome)===high(height)) return biome.ink
+  if (inks[biome.ink]==='soil_low'||inks[biome.ink]==='soil_high')
+    return inks.indexOf(high(height)?'soil_high':'soil_low')
   const pair=engine.biomes.codes.find(row=>row.includes(inks[biome.ink]))
   if (!pair) return biome.ink
   const ink=inks.indexOf(pair[Number(high(height))])
@@ -26,12 +29,12 @@ export function conflicts(old:Cell,next:Cell,fields:number):boolean {
   // 河湖雖然顯示成淺水，仍位於陸地上。改變河道不應連帶改變海岸。
   if ((fields&COAST) && ocean(old)!==ocean(next)) return true
   if ((fields&HEIGHT) && !ocean(old) && (grade(old)!==grade(next) || (old.z!==null && old.z!==next.z))) return true
-  if ((fields&DEPTH) && ocean(old) && (old.ink!==next.ink || !ocean(next))) return true
+  if ((fields&DEPTH) && ocean(old) && (depthInk(old.ink)!==depthInk(next.ink) || !ocean(next))) return true
   if ((fields&RANGE) && mountain(old)!==mountain(next)) return true
   if ((fields&WATER) && (old.wet??0)!==(next.wet??0)) return true
   if ((fields&BIOME) && soil(old) && (!soil(next) || matchGrade(old,next)!==next.ink)) return true
   if ((fields&PLANT) && (old.plant!==next.plant || (old.plant && asset(old)!==asset(next)))) return true
-  return !!(fields&ICE) && old.ice!==next.ice
+  return !!(fields&ICE) && (old.ice!==next.ice || (iceSurface(old.ink)||iceSurface(next.ink))&&old.ink!==next.ink)
 }
 
 function copyTerrain(old:Cell,next:Cell,fields:number) {
@@ -48,11 +51,11 @@ export function combine(old:Cell,next:Cell,fields:number):Cell {
   if (!fields || old===next) return old
   if (fields===255) return next
   // 地格只能表示一種地貌。海陸相異、山地級別或河湖改變時，連同相依資料取回。
-  const shape=copyTerrain(old,next,fields)
+  const shape=copyTerrain(old,next,fields)||!!((fields&ICE)&&(iceSurface(old.ink)||iceSurface(next.ink)))
   const type=(fields&BIOME) && soil(next)
   const structure=shape || (type && !soil(old)) ? next : old
   let {ink,z,wet}=structure
-  if (soil(old) && soil(next)) ink=matchGrade(type?next:old,structure)
+  if (soil(old) && soil(next)&&!((fields&ICE)&&(iceSurface(old.ink)||iceSurface(next.ink)))) ink=matchGrade(type?next:old,structure)
   // 植被由地格決定實際物種，其地格須可供植被使用且不能同時凍結。
   let plant=(fields&PLANT)?next.plant:old.plant
   let ice=(fields&ICE)?next.ice:old.ice

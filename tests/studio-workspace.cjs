@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const {chromium}=require('playwright')
-const url=process.env.STUDIO_URL||'http://127.0.0.1:4173/studio/'
+const url=process.env.STUDIO_URL||'http://127.0.0.1:4173/'
 const expected=require('../docs/east-asia.json')
 async function run() {
   const browser=await chromium.launch(process.env.CHROMIUM_PATH
@@ -126,7 +126,8 @@ async function run() {
     assert.deepEqual(await snapshot(),picked)
     await p.click('[title="操作說明與快速鍵"]')
     assert.equal(await p.locator('dialog[open] details').count(),23)
-    assert(new URL(await p.locator('dialog[open] a').getAttribute('href')).pathname.endsWith('/WorldBoxMapLab/classic/'))
+    assert.equal(await p.locator('a[href*="/classic/"]').count(),0)
+    assert.equal(await p.getByText('開啟 v0.16.0 舊版',{exact:true}).count(),0)
     await p.click('#guidePrompts')
     await p.locator('#promptText').waitFor()
     await p.click('#closePrompts')

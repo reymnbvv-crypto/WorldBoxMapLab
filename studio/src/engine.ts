@@ -173,7 +173,7 @@ interface Engine {
   core: {regions:(c: Settings) => number}
   climate: {latitude:(c: Settings) => {name:string}}
   atlas: {sides: string[], supports: (v:string)=>boolean, hasIslands: (v:string)=>boolean}
-  ecology: {assets: Map<string,string>}
+  ecology: {assets: Map<string,string>, sampled: string[]}
   archive: {read: (files: File[]) => Promise<unknown>}
   terrain: {fileLimit: number}
   world: {

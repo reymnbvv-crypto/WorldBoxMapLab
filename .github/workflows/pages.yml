@@ -6,8 +6,8 @@ on:
     paths:
       - 'WorldBox-Map-Lab/**'
       - 'studio/**'
-      - 'tests/studio-*.cjs'
-      - 'tests/run-studio.cjs'
+      - 'tests/**'
+      - 'fixtures/**'
       - 'package*.json'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
@@ -20,36 +20,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  check:
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    outputs:
-      entry_hash: ${{ steps.entry.outputs.hash }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm ci --prefix studio --ignore-scripts --no-audit --no-fund
-      - run: npm test
-      - run: npm run test:browser
-        env:
-          MAPLAB_BROWSER: chrome
-      - run: npm run test:studio
-        env:
-          MAPLAB_BROWSER: chrome
-      - id: entry
-        run: echo "hash=$(sha256sum studio/dist/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        with:
-          path: studio/dist
-
-  firefox:
+  engine:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -62,15 +33,73 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+
+  # 僅建置一次。每組瀏覽器測的都是稍後交給 Pages 的同一份網站。
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      entry_hash: ${{ steps.entry.outputs.entry_hash }}
+      bookmark_hash: ${{ steps.entry.outputs.bookmark_hash }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm ci --prefix studio --ignore-scripts --no-audit --no-fund
-      - run: ./node_modules/.bin/playwright install firefox
       - run: npm run build
-      - run: node tests/run-studio.cjs versions
+      - id: entry
+        run: |
+          echo "entry_hash=$(sha256sum studio/dist/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "bookmark_hash=$(sha256sum studio/dist/classic/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: studio/dist
+
+  browser:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [world, import, editing, saves, firefox]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/site
+      - run: |
+          mkdir -p studio/dist
+          tar -xf "$RUNNER_TEMP/site/artifact.tar" -C studio/dist
+      - if: matrix.suite != 'firefox'
+        env:
+          MAPLAB_BROWSER: chrome
+          SUITE: ${{ matrix.suite }}
+        run: node tests/run-studio.cjs --group "$SUITE"
+      - if: matrix.suite == 'firefox'
         env:
           MAPLAB_BROWSER: firefox
+        run: |
+          ./node_modules/.bin/playwright install firefox
+          node tests/run-studio.cjs versions
 
   deploy:
-    needs: check
+    needs: [engine, build, browser]
     permissions:
       pages: write
       id-token: write
@@ -85,15 +114,23 @@ jobs:
       - name: Verify published site
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
-          ENTRY_HASH: ${{ needs.check.outputs.entry_hash }}
+          ENTRY_HASH: ${{ needs.build.outputs.entry_hash }}
+          BOOKMARK_HASH: ${{ needs.build.outputs.bookmark_hash }}
         run: |
-          fetch_page() {
-            curl --fail --silent --show-error --location --retry 4 --retry-all-errors "${PAGE_URL%/}/$1?revision=${GITHUB_SHA}" -o "$2"
+          # Pages 剛完成部署時，節點可能回傳狀態 200 的舊頁。只在實際內容符合本次建置時通過。
+          verify_page() {
+            for attempt in 1 2 3 4 5; do
+              if curl --fail --silent --show-error --location --max-time 20 \
+                "${PAGE_URL%/}/$1?revision=${GITHUB_SHA}&probe=$attempt" -o "$2" &&
+                echo "$3  $2" | sha256sum --check; then
+                return 0
+              fi
+              if [ "$attempt" -lt 5 ]; then sleep 3; fi
+            done
+            return 1
           }
-          fetch_page "" index.html
-          fetch_page studio/ studio.html
-          fetch_page classic/ classic.html
-          echo "$ENTRY_HASH  index.html" | sha256sum --check
-          cmp index.html studio.html
-          grep -Fq 'WorldBox 地圖工坊 · Studio 5B' index.html
-          grep -Fq 'v0.16.0' classic.html
+          verify_page "" index.html "$ENTRY_HASH"
+          verify_page studio/ studio.html "$BOOKMARK_HASH"
+          verify_page classic/ classic.html "$BOOKMARK_HASH"
+          grep -Fq 'WorldBox 地圖工坊 · Studio 5C' index.html
+          grep -Fq "location.replace('../' + location.search + location.hash)" classic.html

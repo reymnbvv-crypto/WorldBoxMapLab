@@ -1,0 +1,29 @@
+<div id="environment" hidden>
+        <div class="row"><h2>群系配置</h2><button id="areaReport" class="link">面積與比例</button></div>
+        <div id="ecoStats"></div>
+        <label class="tick"><input id="classic" type="checkbox">沿用 v0.3 降雨與草原地格</label>
+        <div id="ecoOptions">
+          <div class="row">
+            <label>分布模式<select id="ecoMode"><option value="natural">自然分布</option><option value="ratio">指定比例</option><option value="custom">自由配置</option></select></label>
+            <button id="editWeights">選擇群系</button>
+          </div>
+          <p id="ecoModeHint" class="muted"></p>
+          <div id="zoneControls" hidden>
+            <label>指定核心<select id="zoneId"></select></label>
+            <label class="slider"><span>核心半徑<output id="radiusValue"></output></span><input type="range" min="1" max="128" id="zoneRadius" value="16"></label>
+            <button id="addZone" class="wide" aria-pressed="false">在地圖上指定中心</button>
+            <div id="biomeZoneList"></div>
+          </div>
+          <div id="coverInputs"></div>
+          <div class="row"><h2>風向與氣候</h2><button class="link" id="windView">查看降雨</button></div>
+          <label>盛行風<select id="wind"><option value="W">西風　西 → 東</option><option value="E">東風　東 → 西</option><option value="N">北風　北 → 南</option><option value="S">南風　南 → 北</option></select></label>
+          <div id="climateInputs"></div>
+          <label id="latitudeField" hidden>緯度範圍<select id="latitude">
+            <option value="auto">自動 · 依種子與陸地率</option><option value="world">完整世界</option>
+            <option value="tropic">熱帶</option><option value="north">北半球溫帶</option>
+            <option value="south">南半球溫帶</option><option value="polar">北方寒帶</option>
+          </select><span id="latitudeNote" class="muted"></span></label>
+          <div class="row" id="ecoSeeds"></div>
+          <p class="muted">冰雪只套用於山地與山峰。植被使用有樣本記錄的土壤與物件搭配，結果可在面積報告中查看。</p>
+        </div>
+      </div>

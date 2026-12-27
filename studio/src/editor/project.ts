@@ -1,3 +1,6 @@
+import { samePalette } from './catalog'
+import { parsePath } from './path'
+import { parseBrush } from './presets'
 import { engine, type Snapshot, type GameMap } from '../engine'
 import { original } from '../importer/original'
 import { api } from '../sources/sourceEngine'
@@ -86,7 +89,7 @@ export async function writeProject(t:Timeline,source:GameMap,compact=false) {
   const record=(f:Frame)=>({snapshot:snapshots.ref(f.snapshot),sheet:f.sheet?frames.ref(f.sheet):null,label:f.label})
   const present=record(t.present),past=compact?[]:t.past.map(record),future=compact?[]:t.future.map(record)
   const picture=compact?undefined:imageFor(t.present.snapshot)
-  return {format,version:2,base:compact?undefined:capture(source),inks,present,past,future,brush:t.brush,view:t.view,
+  return {format,version:3,base:compact?undefined:capture(source),inks,present,past,future,brush:t.brush,view:t.view,
     attributes:attributes.table,masks:masks.table,maskPages:maskPages.table,
     snapshots:snapshots.table,sheets:frames.table,layers:layers.table,fills:fills.table,pages:pages.table,
     picture:picture?encode(new Uint8Array(await picture.blob.arrayBuffer())):undefined}
@@ -118,9 +121,9 @@ function validSnapshot(s:Snapshot) {
 }
 export async function readProject(raw:unknown) {
   const p=raw as Awaited<ReturnType<typeof writeProject>>
-  check(p?.format===format&&(p.version===1||p.version===2),'格式或版本')
+  check(p?.format===format&&(p.version===1||p.version===2||p.version===3),'格式或版本')
   if(p.version===1){p.maskPages=[];p.attributes=[];p.masks=[]}
-  check(Array.isArray(p.inks)&&p.inks.length===inks.length&&p.inks.every((code,i)=>code===inks[i]),'筆色表')
+  check(samePalette(p.inks,p.version<3),'筆色表')
   for (const list of [p.sheets,p.layers,p.fills,p.pages,p.past,p.future,p.snapshots,p.maskPages,p.attributes,p.masks])
     check(Array.isArray(list)&&list.length<=100000,'資料表')
   check(p.pages.length+p.maskPages.length+4*p.attributes.length<=24576&&p.past.length+p.future.length<=30000,'歷史容量')
@@ -132,7 +135,7 @@ export async function readProject(raw:unknown) {
   const pages=p.pages.map(code=>{
     check(typeof code==='string'&&code.length===5464,'圖塊')
     const a=decode(code)
-    check(a.length===4096&&a.every(v=>v<inks.length),'圖塊地格')
+    check(a.length===4096&&a.every(v=>v<p.inks.length),'圖塊地格')
     return a
   })
   const attributes=p.attributes.map(code=>{
@@ -178,9 +181,11 @@ export async function readProject(raw:unknown) {
         detail[entry[0]]=page
       }
     }
-    return {id:l.id,kind:l.kind,parent:l.parent,locked:l.locked,visible:l.visible,name:l.name,tiles,detail:l.detail?detail:undefined}
+    check(l.path===undefined||p.version===3&&l.kind==='layer','路徑格式')
+    const path=l.path===undefined?undefined:parsePath(l.path)
+    return {path,id:l.id,kind:l.kind,parent:l.parent,locked:l.locked,visible:l.visible,name:l.name,tiles,detail:l.detail?detail:undefined}
   })
-  for(const f of p.fills) check(Array.isArray(f)&&f.length<=2048&&f.every(v=>integer(v,0,inks.length-1)),'邊界填色')
+  for(const f of p.fills) check(Array.isArray(f)&&f.length<=2048&&f.every(v=>integer(v,0,p.inks.length-1)),'邊界填色')
   const maxKeys=layers.map(l=>Math.max(-1,...Object.keys(l.tiles).map(Number)))
   const sheets=p.sheets.map((s):Sheet=>{
     check(s&&title(s.name,64)&&(s.cut?integer(s.ox,-8192,8192)&&integer(s.oy,-8192,8192):integer(s.ox/64,0,127)&&integer(s.oy/64,0,127)),'世界名稱或位置')
@@ -214,7 +219,7 @@ export async function readProject(raw:unknown) {
     })
     const selection=s.selection===undefined?undefined:mask(s.selection)
     const padding=s.padding===undefined?undefined:mask(s.padding)
-    if(padding)check(Object.values(padding).every(page=>page.every(v=>v<inks.length)),'裁切填色')
+    if(padding)check(Object.values(padding).every(page=>page.every(v=>v<p.inks.length)),'裁切填色')
     const retained=s.retained===undefined?undefined:ref(layers,s.retained)
     if(s.retained!==undefined)check(retained?.kind==='layer'&&maxKeys[s.retained]<fill.length,'保護底圖')
     return {w:s.w,h:s.h,ox:s.ox,oy:s.oy,name:s.name,active:s.active,layers:list,fill,
@@ -229,8 +234,7 @@ export async function readProject(raw:unknown) {
   }
   const present=frame(p.present),past=p.past.map(frame),future=p.future.map(frame)
   const {view:v,brush:b}=p
-  check(b&&['paint','erase','release','sample'].includes(b.tool)&&integer(b.ink,1,inks.length-1)&&
-    integer(b.size,1,129)&&typeof b.penOnly==='boolean'&&['square','diamond','circle'].includes(b.shape),'筆刷')
+  const brush=parseBrush(b,p.version<3)
   check(v&&Number.isFinite(v.cx)&&Number.isFinite(v.cy)&&Number.isFinite(v.zoom)&&
     v.zoom>=.5&&v.zoom<=8192&&typeof v.grid==='boolean','視角')
   let picture:Picture|undefined
@@ -243,6 +247,5 @@ export async function readProject(raw:unknown) {
     check(sameSource(present.snapshot,picture),'原圖校驗')
   }
   const view={cx:v.cx,cy:v.cy,zoom:v.zoom,grid:v.grid}
-  const brush={ink:b.ink,tool:b.tool,size:b.size,shape:b.shape,penOnly:b.penOnly}
   return {present,past,future,view,brush,picture,base:p.base}
 }

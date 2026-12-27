@@ -1,3 +1,4 @@
+import { shiftPath } from './path'
 import { readLayer, setCell, setMask } from './area'
 import { visit } from './constraints'
 import { contains, groundInk, type Layer, type Rect, type Sheet, type Tiles } from './model'
@@ -29,7 +30,7 @@ export function crop(s:Sheet,rect:Rect,ink:number) {
     return out
   }
   function shift(l:Layer) {
-    const out:Layer={...l,tiles:{},detail:undefined}
+    const out:Layer={...l,tiles:{},detail:undefined,path:l.path&&shiftPath(l.path,-x,-y)}
     visit(l.tiles,s.w,i=>{
       const dest=move(i)
       if(dest>=0)setCell(out,dest,w,readLayer(l,i,s.w)!)

@@ -1,24 +1,24 @@
 {
   "name": "worldbox-map-lab",
-  "version": "0.16.0",
+  "version": "0.21.0",
   "private": true,
-  "description": "Offline WorldBox map generator and developer regression tests",
+  "description": "WorldBox 地圖工坊與遊戲地格回歸測試",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "test": "node tests/verify.cjs && node tests/check610.cjs --v611 && node tests/adjust70.cjs && node tests/source.cjs && node tests/segment.cjs && node tests/raster.cjs && node tests/spine.cjs && node tests/divisions.cjs && node tests/contour-relief.cjs --classic && node tests/contour-relief.cjs && node tests/contour-flow.cjs && node tests/contour-life.cjs && node tests/contour.cjs --classic && node tests/contour.cjs && node tests/contour-ranges.cjs && node tests/altimetry.cjs && node tests/elevation.cjs && node tests/water-depth.cjs && node tests/height-plan.cjs && node tests/height-landform.cjs && node tests/legend.cjs && node tests/legend-colors.cjs && node tests/height-distribution.cjs && node tests/ramp-colors.cjs && node tests/ramp-height.cjs && node tests/ramp-legend.cjs && node tests/workshop.cjs && node tests/islands.cjs && node tests/naturalize.cjs && node tests/ocean.cjs && node tests/reshape-coast.cjs && node tests/remodel.cjs",
-    "test:browser": "node tests/export612.cjs && node tests/release66.cjs && node tests/workshop70.cjs && node tests/source-browser.cjs && node tests/image-browser.cjs && node tests/division-browser.cjs && node tests/contour-browser.cjs && node tests/preview-browser.cjs && node tests/prompts-browser.cjs && node tests/height-browser.cjs && node tests/legend-browser.cjs && node tests/ramp-browser.cjs && node tests/workshop-browser.cjs && node tests/islands-browser.cjs && node tests/reimport-browser.cjs && node tests/ocean-browser.cjs && node tests/remodel-browser.cjs",
+    "test:browser": "node tests/run-studio.cjs",
     "test:replay": "node tests/phase66.cjs --v612",
     "test:coast": "node tests/coast611.cjs",
     "test:terrain": "node tests/terrain66.cjs --v611 && node tests/terrain610.cjs --v611",
     "preview:coast": "node tests/review611.cjs",
     "release:zip": "npm --prefix studio run build && node tests/studio-release.cjs --pack",
-    "release:offline": "node tests/release66.cjs --pack",
     "dev": "npm --prefix studio run dev",
     "build": "npm --prefix studio run build && node tests/studio-release.cjs",
     "preview": "npm --prefix studio run preview",
-    "test:studio": "npm run build && node tests/run-studio.cjs"
+    "test:studio": "npm run build && npm run test:browser",
+    "test:legacy": "node tests/export612.cjs && node tests/release66.cjs && node tests/workshop70.cjs && node tests/source-browser.cjs && node tests/image-browser.cjs && node tests/division-browser.cjs && node tests/contour-browser.cjs && node tests/preview-browser.cjs && node tests/prompts-browser.cjs && node tests/height-browser.cjs && node tests/legend-browser.cjs && node tests/ramp-browser.cjs && node tests/workshop-browser.cjs && node tests/islands-browser.cjs && node tests/reimport-browser.cjs && node tests/ocean-browser.cjs && node tests/remodel-browser.cjs"
   },
   "devDependencies": {
     "@napi-rs/canvas": "0.1.100",

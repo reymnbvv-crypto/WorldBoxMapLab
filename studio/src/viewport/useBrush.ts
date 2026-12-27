@@ -5,6 +5,11 @@ import { clamp, type Camera, type Point } from './camera'
 type Event = PointerEvent<HTMLCanvasElement>
 type Pointer = Point & { type: string }
 
+// 滑鼠及手指沒有可用的筆壓。抬筆時壓力為零，保留最後一次接觸的取樣。
+function pressure(e:{pointerType:string,pressure:number}) {
+  return e.pointerType==='pen'&&e.pressure>0?e.pressure:1
+}
+
 function local(e: Event): Pointer {
   const box = e.currentTarget.getBoundingClientRect()
   return { x: e.clientX - box.left, y: e.clientY - box.top, type: e.pointerType }
@@ -47,7 +52,7 @@ export function useBrush(
   useLayoutEffect(() => {
     anchor.current = null
     return () => { if (pointers.size) reset() }
-  }, [brush?.interaction?.key, brush?.tool, brush?.color, brush?.size, brush?.shape, brush?.penOnly, brush?.enabled, brush?.layerId, pointers, reset])
+  }, [brush?.interaction?.key, brush?.tool, brush?.color, brush?.size, brush?.shape, brush?.precision, brush?.penOnly, brush?.enabled, brush?.layerId, pointers, reset])
   useLayoutEffect(() => {
     if (pan && (stroke.current||gesture.current)) reset()
   }, [pan, reset])
@@ -109,8 +114,8 @@ export function useBrush(
     }
     if (!brush.enabled) { brush.onBlocked(); return }
     const next = new Stroke(brush, camera.width, camera.height)
-    if (e.shiftKey && anchor.current) next.add(anchor.current)
-    next.add(cell)
+    if (e.shiftKey && anchor.current) next.add(anchor.current,pressure(e))
+    next.add(cell,pressure(e))
     stroke.current = next
     brush.onDrawing?.(true)
     setCursor(point)
@@ -133,9 +138,9 @@ export function useBrush(
     }
     if (stroke.current) {
       for (const sample of e.nativeEvent.getCoalescedEvents?.() ?? []) {
-        stroke.current.extend(camera, { x: point.x + sample.clientX - e.clientX, y: point.y + sample.clientY - e.clientY })
+        stroke.current.extend(camera, { x: point.x + sample.clientX - e.clientX, y: point.y + sample.clientY - e.clientY }, pressure(sample))
       }
-      stroke.current.extend(camera, point)
+      stroke.current.extend(camera, point, pressure(e))
       setCursor(point)
       return
     }
@@ -169,7 +174,7 @@ export function useBrush(
     if (sample && e.type === 'pointerup') brush?.onSample(sample.y * camera.width + sample.x)
     if (active && e.type === 'pointerup') {
       anchor.current = active.extend(camera, point)
-      active.brush.onStroke(active.indices())
+      active.brush.onStroke(active.indices(),active)
     }
   }
 

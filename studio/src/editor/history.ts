@@ -29,6 +29,7 @@ function difference(before:Sheet|null,sheet:Sheet|null) {
     const old=l===sheet.retained?before?.retained:before?.layers.find(o=>o.id===l.id)
     if (old===l) continue
     bytes+=256
+    if(l.path)bytes+=new Blob([JSON.stringify(l.path)]).size
     if (l.detail&&old?.detail!==l.detail)for (const k in l.detail) {
       if(l.detail[k]!==old?.detail?.[k]) bytes+=21900
     }

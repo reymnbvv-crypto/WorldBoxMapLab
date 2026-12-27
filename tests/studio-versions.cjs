@@ -1,24 +1,26 @@
 'use strict'
-// 直接載入封存的 v0.16.0 和正式建置的 Studio。在相同瀏覽器裡，舊版產生答案，
-// 新版透過上傳 JSON、切換方案和下載設定操作。控制組與測試組不共用 JS 執行環境。
+// 凍結 v0.16.0（2c4d55f）原有的十版本、三方案對照，避免兩邊共用的引擎變動掩蓋差異。
+// 使用未修改的 WorldBox-Map-Lab/（481a73e 與 2c4d55f 同一棵目錄樹）。在 Chromium 156 開啟首頁，
+// 由 MapLab 取出 generate、palette，執行 r=generate.run({...generate.defaults,version,width:2,height:2,seed:'工坊 '+version})。
+// r.list 的每案 v 各保存 generate.snapshot(r,v) 的共同設定與階段，及 palette.render(v.data) 的
+// 128×128 原始 RGBA 的 SHA-256，按 variant 編入 fixtures/studio-v016.json。不要用待測版本更新基準。
+const {createHash}=require('node:crypto')
+const samples=require('../fixtures/studio-v016.json')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const {chromium,firefox}=require('playwright')
 const {PNG}=require('pngjs')
-const url=process.env.STUDIO_URL||'http://127.0.0.1:4173/studio/'
+const url=process.env.STUDIO_URL||'http://127.0.0.1:4173/'
 const versions=['0.3.0','0.5.0','0.6.0','0.6.5','0.6.6','0.6.7','0.6.8','0.6.9','0.6.10','0.6.11']
 async function main() {
   const browser=process.env.MAPLAB_BROWSER==='firefox'?await firefox.launch():await chromium.launch(process.env.CHROMIUM_PATH?
     {executablePath:process.env.CHROMIUM_PATH}:{channel:process.env.MAPLAB_BROWSER||undefined})
   const errors=[]
   try {
-    const old=await browser.newPage()
     const p=await browser.newPage({acceptDownloads:true})
-    for(const page of [old,p]) {
-      page.on('pageerror',error=>errors.push(error.message))
-      page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
-      page.setDefaultTimeout(60000)
-    }
+    p.on('pageerror',error=>errors.push(error.message))
+    p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+    p.setDefaultTimeout(60000)
     await p.addInitScript(()=>{
       const prototype=CanvasRenderingContext2D.prototype,draw=prototype.drawImage
       prototype.drawImage=function(source,...args) {
@@ -26,29 +28,28 @@ async function main() {
         return draw.call(this,source,...args)
       }
     })
-    await old.goto(new URL('../classic/',url).href)
-    await old.locator('#busy').waitFor({state:'hidden'})
+    assert.deepEqual(Object.keys(samples),versions)
     await p.goto(url)
     await p.locator('#map').waitFor()
     for (const version of versions) {
-      const expected=await old.evaluate(version=>{
-        const {generate,palette}=window.MapLab
-        const result=generate.run({...generate.defaults,version,width:2,height:2,seed:'工坊 '+version})
-        return result.list.map(v=>({snapshot:generate.snapshot(result,v),png:palette.render(v.data).toDataURL().split(',')[1]}))
-      },version)
-      assert.equal(expected.length,3)
-      await p.setInputFiles('#configFile',{name:version+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(expected[1].snapshot))})
+      const {settings,stages,rgba}=samples[version]
+      assert.deepEqual([settings.version,settings.seed,settings.width,settings.height],[version,'工坊 '+version,2,2])
+      assert.deepEqual(Object.keys(rgba),['natural','bridge','channel'])
+      const expected=Object.keys(rgba).map(variant=>({settings,stages,variant}))
+      await p.setInputFiles('#configFile',{name:version+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(expected[1]))})
       await p.locator('#busy').waitFor({state:'hidden'})
       await p.click('#analysis')
       assert.equal(await p.getAttribute('[data-variant=bridge]','aria-pressed'),'true')
       await p.selectOption('#view','terrain')
-      for (const {snapshot,png} of expected) {
+      for (const snapshot of expected) {
         await p.click('[data-variant='+snapshot.variant+']')
         const [file]=await Promise.all([p.waitForEvent('download'),p.click('#saveConfig')])
         assert.deepEqual(JSON.parse(fs.readFileSync(await file.path(),'utf8')),snapshot)
         const actual=await p.evaluate(()=>window.gameLayer.toDataURL().split(',')[1])
-        const pixels=data=>PNG.sync.read(Buffer.from(data,'base64')).data
-        assert(pixels(actual).equals(pixels(png)),version+' '+snapshot.variant+' 與 v0.16.0 成圖不同')
+        const {width,height,data}=PNG.sync.read(Buffer.from(actual,'base64'))
+        assert.deepEqual([width,height],[128,128])
+        assert.equal(createHash('sha256').update(data).digest('hex'),rgba[snapshot.variant],
+          version+' '+snapshot.variant+' 與 v0.16.0 成圖不同')
         assert.deepEqual(errors,[])
       }
     }

@@ -65,3 +65,11 @@ button.hint {color:var(--mint)}
 .range button {padding:2px 6px;border:1px solid #527170;line-height:1.4}
 .range button:last-child {margin-left:auto}
 .range button[id=restoreZones] {color:#ffe0ac;background:#4c3525;border-color:#856244}
+
+.row button {min-width:0;white-space:nowrap;padding:0 3px}
+.row button[id="brush-ellipse"] svg {transform:scaleY(.6)}
+.shelf {width:100%;justify-content:space-between;color:var(--dim);font-size:12px;padding:4px 0;gap:6px}
+.shelf span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shelf[aria-expanded=true] {margin-bottom:8px}
+.shelf[aria-expanded=true] svg {transform:rotate(180deg)}
+.body .geography {font-size:12px;margin:0;padding:10px var(--edge);color:var(--dim);border-bottom:1px solid var(--line)}

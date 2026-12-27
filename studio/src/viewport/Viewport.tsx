@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent } from 'react'
+import type { ReactNode, PointerEvent as ReactPointerEvent } from 'react'
 import { ChevronDown, ChevronsLeftRight, Grid3X3, Layers, Map as MapIcon, Minus, Plus, Scan } from 'lucide-react'
 import { Camera, clamp, type Point } from './camera'
 import { gridStep, paint, thumbnail, type Overlay } from './paint'
@@ -12,6 +12,7 @@ export type { BrushInput } from './brush'
 export type SavedView = { cx: number; cy: number; zoom: number; grid: boolean }
 
 export interface ViewportProps {
+  topTools?: ReactNode
   idPrefix?: string
   source: HTMLCanvasElement
   before?: HTMLCanvasElement
@@ -143,7 +144,7 @@ function MapView(props: ViewportProps) {
         return
       }
       if (pen && !pen.interaction && e.shiftKey) {
-        pen.onSize(clamp(pen.size + (e.deltaY < 0 ? 1 : -1), 1, 129))
+        pen.onSize(clamp(pen.size + (e.deltaY < 0 ? 1 : -1), 1, 257))
         return
       }
       move(c => c.magnify(e.deltaY < 0 ? 1.2 : 1 / 1.2, point))
@@ -293,6 +294,7 @@ function MapView(props: ViewportProps) {
         <button type="button" id={id('grid')} title={gridHint} aria-label="格線" aria-pressed={grid} onClick={() => setGrid(!grid)}><Grid3X3 /></button>
         <button type="button" className={css.miniButton} title="縮放或平移時顯示小地圖" aria-label="小地圖" aria-pressed={overview} onClick={() => setOverview(!overview)}><MapIcon /></button>
       </div>
+      {props.topTools}
       {before && <div className={css.compare} role="group" aria-label="切換比對顯示">
         <button type="button" aria-pressed={mode === 'before'} onClick={() => setComparison('before')}>{leftLabel}</button>
         <button type="button" aria-pressed={mode === 'split'} onClick={() => { setComparison('split'); setDivider(.5) }}>左右比對</button>

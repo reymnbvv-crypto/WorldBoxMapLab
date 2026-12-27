@@ -1,0 +1,42 @@
+.library {display:flex;flex-direction:column;gap:12px;min-width:0;font-size:13px}
+.head,.tabs,.item,.icons,.head button,.icons button,.grid button,.item>button {display:flex;align-items:center;gap:8px}
+.head,.tabs,.item {flex-wrap:wrap}
+.head>span {margin-left:auto;color:var(--dim)}
+.library .head .mint {color:var(--mint)}
+.library .amber,.library .head .amber {color:#f2bd7d}
+.library button:not(:global(.primary)) {background:var(--control);border:1px solid #3b4753;min-height:32px;padding:5px 10px}
+.library button:hover:enabled {border-color:#75928e}
+.library button[aria-pressed=true] {color:var(--mint);border-color:#4ba790;background:#203e38}
+.library svg {width:16px;height:16px;flex:none}
+.star,.icons [aria-pressed=true] svg,.info [aria-pressed=true] svg {fill:#ffca75;color:#ffca75}
+.library .search {position:relative;flex:1 1 170px}
+.search svg {position:absolute;top:50%;transform:translateY(-50%);left:10px;color:var(--dim)}
+.library .search input {padding-left:36px}
+.library .head select {width:auto;max-width:170px;flex:1}
+.library .head>input {flex:1 1 130px;width:auto}
+.library .info {border-top:1px solid var(--line);display:grid;gap:6px;padding-top:12px}
+.info>button {justify-self:end;min-width:135px}
+.library i {display:block;flex:0 0 29px;width:29px;height:29px;border:1px solid #ffffff29;border-radius:5px}
+.grid,.list {overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain;min-height:83px;height:min(45dvh,420px);padding:2px 4px 3px 2px}
+.grid {display:grid;align-content:start;grid-template-columns:repeat(auto-fill,minmax(min(100%,225px),1fr));gap:7px}
+.grid button,.item>button {text-align:left;justify-content:start}
+.library .grid button {padding:9px;min-height:54px}
+.grid button span,.item>button span {flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.grid small,.item small {display:block;color:var(--dim);font-size:11px;line-height:1.4;margin-top:3px}
+.library .item {padding:6px 0;gap:5px;border-bottom:1px solid var(--line)}
+.library .item>button {flex:1 1 220px;min-height:44px}
+.icons {gap:4px;flex-wrap:wrap}
+.library .icons button {min-width:32px;padding:5px}
+.library .icons select {width:94px;min-height:32px;padding:5px}
+@media (max-width:600px){
+  .library {gap:7px}
+  .tabs {gap:4px}
+  .tabs button:not(:global(.primary)) {padding:4px 7px}
+  .grid,.list {height:34dvh}
+  .library .head input,.library .head select {max-width:100%}
+  .icons {width:100%}
+  .library .icons button {padding:4px;min-width:28px}
+  .library .icons select {width:80px;padding:3px}
+  .library .info {padding-top:8px}
+  .info>button {width:100%}
+}

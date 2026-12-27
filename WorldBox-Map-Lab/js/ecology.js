@@ -95,8 +95,25 @@ MapLab.ecology=(()=>{
     if(objects.length!==target.plantCount)throw Error('植被摘要數量與實際物件不符。');
     return objects;
   }
+  // 來自六份 v17 樣本的其他完整字串。手動繪製及輸出可使用，生成器與植被配置仍沿用原有清單。
+  const sampled=[
+    'lava3','pit_close_ocean','pit_deep_ocean',
+    'pit_shallow_waters','sand:field','soil_high',
+    'soil_high:field','soil_low','soil_low:field',
+    'close_ocean:ice','close_ocean:snow_block','close_ocean:snow_sand',
+    'deep_ocean:ice','deep_ocean:snow_block','hills:snow_block',
+    'hills:snow_hills','lava0','lava1',
+    'lava2','mountains:snow_block','mountains:snow_hills',
+    'pit_close_ocean:ice','sand:snow_block','sand:snow_sand',
+    'shallow_waters:ice','shallow_waters:snow_block','shallow_waters:snow_hills',
+    'shallow_waters:snow_sand','soil_high:frozen_low','soil_high:ice',
+    'soil_high:mushroom_low','soil_high:permafrost_low','soil_high:snow_block',
+    'soil_high:snow_hills','soil_low:frozen_high','soil_low:grass_high',
+    'soil_low:ice','soil_low:permafrost_high','soil_low:snow_block',
+    'soil_low:snow_hills','soil_low:snow_sand',
+  ];
   function validateTiles(target,baseCodes){
-    const unknown=new Set(target.map.filter(key=>!assets.has(key)&&!baseCodes.includes(key)));
+    const unknown=new Set(target.map.filter(key=>!assets.has(key)&&!baseCodes.includes(key)&&!sampled.includes(key)));
     if(!unknown.size)return;
     const samples=[];let count=0;
     for(let i=0;i<target.tiles.length;i++)if(unknown.has(target.map[target.tiles[i]])){
@@ -127,5 +144,5 @@ MapLab.ecology=(()=>{
     for(const i of right.keys())if(!left.has(i))changed++;
     return {before:left.size,after:right.size,changed};
   }
-  return {assets,populate,build,buildings,validateTiles,positions,compare};
+  return {assets,sampled,populate,build,buildings,validateTiles,positions,compare};
 })();
