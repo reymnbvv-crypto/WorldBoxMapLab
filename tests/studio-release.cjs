@@ -29,7 +29,7 @@ async function release() {
     zip.file(dirname+'/'+name,bytes)
   }
   const html=fs.readFileSync(path.join(dist,'studio/index.html'),'utf8')
-  assert(html.includes('WorldBox 地圖工坊 · Studio 5A'))
+  assert(html.includes('WorldBox 地圖工坊 · Studio 5B'))
   const references=[...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m=>m[1])
   assert(references.length && references.every(r=>r.startsWith('./')&&files.includes('studio/'+r.slice(2))))
   for(const worker of ['generation.worker-','image-worker-'])

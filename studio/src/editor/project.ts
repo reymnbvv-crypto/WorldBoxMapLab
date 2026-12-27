@@ -2,6 +2,7 @@ import { engine, type Snapshot, type GameMap } from '../engine'
 import { original } from '../importer/original'
 import { api } from '../sources/sourceEngine'
 import { dimensions, inks, type Brush, type Layer, type Sheet, type Tiles, type View } from './model'
+import type { Detail, Zone } from './area'
 import { layerLimit, nameLimit } from './layerOps'
 
 export interface Frame {
@@ -67,13 +68,26 @@ export function verifyBase(data:GameMap,stored:ReturnType<typeof capture>|undefi
 }
 export async function writeProject(t:Timeline,source:GameMap,compact=false) {
   const snapshots=pool((s:Snapshot)=>s), pages=pool(encode)
-  const layers=pool((l:Layer)=>({...l,tiles:Object.entries(l.tiles).map(([k,a])=>[+k,pages.ref(a)])}))
+  const attributes=pool((page:Uint32Array)=>{
+    const bytes=new Uint8Array(16384),view=new DataView(bytes.buffer)
+    for(let i=0;i<4096;i++)view.setUint32(i*4,page[i],true)
+    return encode(bytes)
+  })
+  const maskPages=pool(encode)
+  const masks=pool((m:Tiles)=>Object.entries(m).map(([k,a])=>[+k,maskPages.ref(a)]))
+  const mask=(m?:Tiles)=>m?masks.ref(m):undefined
+  const layers=pool((l:Layer)=>({...l,tiles:Object.entries(l.tiles).map(([k,a])=>[+k,pages.ref(a)]),
+    detail:l.detail&&Object.entries(l.detail).map(([k,a])=>[+k,attributes.ref(a)])}))
   const fills=pool((f:number[])=>f)
-  const frames=pool((s:Sheet)=>({...s,fill:fills.ref(s.fill),layers:s.layers.map(layers.ref)}))
+  const frames=pool((s:Sheet)=>({...s,fill:fills.ref(s.fill),layers:s.layers.map(layers.ref),
+    retained:s.retained&&layers.ref(s.retained),padding:mask(s.padding),selection:mask(s.selection),
+    named:s.named?.map(n=>({name:n.name,mask:masks.ref(n.mask)})),
+    zones:s.zones?.map(z=>({...z,mask:masks.ref(z.mask)}))}))
   const record=(f:Frame)=>({snapshot:snapshots.ref(f.snapshot),sheet:f.sheet?frames.ref(f.sheet):null,label:f.label})
   const present=record(t.present),past=compact?[]:t.past.map(record),future=compact?[]:t.future.map(record)
   const picture=compact?undefined:imageFor(t.present.snapshot)
-  return {format,version:1,base:compact?undefined:capture(source),inks,present,past,future,brush:t.brush,view:t.view,
+  return {format,version:2,base:compact?undefined:capture(source),inks,present,past,future,brush:t.brush,view:t.view,
+    attributes:attributes.table,masks:masks.table,maskPages:maskPages.table,
     snapshots:snapshots.table,sheets:frames.table,layers:layers.table,fills:fills.table,pages:pages.table,
     picture:picture?encode(new Uint8Array(await picture.blob.arrayBuffer())):undefined}
 }
@@ -84,8 +98,14 @@ function check(value:unknown,part:string):asserts value {
 function integer(n:number,min:number,max:number) {return Number.isInteger(n)&&n>=min&&n<=max}
 function title(s:string,n:number) {return typeof s==='string'&&s.trim()&&s.length<=n&&!/[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069]/.test(s)}
 export function matchSheet(s:Sheet,shot:Snapshot) {
-  if (!s.fill.includes(0)) return
   const {width,height}=shot.settings
+  if(s.cut) {
+    const {x,y,w,h}=s.cut
+    check(integer(x,0,s.w-1)&&integer(y,0,s.h-1)&&integer(w,1,s.w-x)&&integer(h,1,s.h-y)&&
+      !s.fill.includes(0)&&s.ox<=x&&s.oy<=y&&x+w-s.ox<=64*width&&y+h-s.oy<=64*height,'裁切底圖範圍')
+    return
+  }
+  if (!s.fill.includes(0)) return
   check(s.ox+64*width<=s.w&&s.oy+64*height<=s.h&&
     s.fill.every((ink,k)=>{
       const x=k%(s.w/64)-s.ox/64,y=Math.floor(k/(s.w/64))-s.oy/64
@@ -98,11 +118,12 @@ function validSnapshot(s:Snapshot) {
 }
 export async function readProject(raw:unknown) {
   const p=raw as Awaited<ReturnType<typeof writeProject>>
-  check(p?.format===format&&p.version===1,'格式或版本')
+  check(p?.format===format&&(p.version===1||p.version===2),'格式或版本')
+  if(p.version===1){p.maskPages=[];p.attributes=[];p.masks=[]}
   check(Array.isArray(p.inks)&&p.inks.length===inks.length&&p.inks.every((code,i)=>code===inks[i]),'筆色表')
-  for (const list of [p.sheets,p.layers,p.fills,p.pages,p.past,p.future,p.snapshots])
+  for (const list of [p.sheets,p.layers,p.fills,p.pages,p.past,p.future,p.snapshots,p.maskPages,p.attributes,p.masks])
     check(Array.isArray(list)&&list.length<=100000,'資料表')
-  check(p.pages.length<=24576&&p.past.length+p.future.length<=30000,'歷史容量')
+  check(p.pages.length+p.maskPages.length+4*p.attributes.length<=24576&&p.past.length+p.future.length<=30000,'歷史容量')
   const ref=<T,>(table:T[],index:number)=>{
     check(integer(index,0,table.length-1),'資料索引')
     return table[index]
@@ -114,6 +135,29 @@ export async function readProject(raw:unknown) {
     check(a.length===4096&&a.every(v=>v<inks.length),'圖塊地格')
     return a
   })
+  const attributes=p.attributes.map(code=>{
+    check(typeof code==='string'&&code.length===21848,'地格屬性')
+    const bytes=decode(code)
+    check(bytes.length===16384,'地格屬性長度')
+    const view=new DataView(bytes.buffer)
+    return Uint32Array.from({length:4096},(_,i)=>view.getUint32(i*4,true))
+  })
+  const maskPages=p.maskPages.map(text=>{
+    check(typeof text==='string'&&text.length===5464,'範圍資料')
+    const a=decode(text)
+    check(a.length===4096,'範圍長度')
+    return a
+  })
+  const masks=p.masks.map(record=>{
+    check(Array.isArray(record)&&record.length<=2048,'遮罩')
+    const m:Tiles={}
+    for(const row of record) {
+      check(Array.isArray(row)&&row.length===2&&integer(row[0],0,2047)&&!m[row[0]],'遮罩位置')
+      m[row[0]]=ref(maskPages,row[1])
+    }
+    return m
+  })
+  const ends=masks.map(m=>Math.max(-1,...Object.keys(m).map(Number)))
   const layers=p.layers.map(l=>{
     check(typeof l?.id==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(l.id)&&title(l.name,nameLimit),'圖層名稱')
     check(['layer','group'].includes(l.kind)&&typeof l.locked==='boolean'&&typeof l.visible==='boolean'&&
@@ -123,12 +167,23 @@ export async function readProject(raw:unknown) {
       check(Array.isArray(item)&&item.length===2&&integer(item[0],0,2047)&&!tiles[item[0]],'圖塊位置')
       tiles[item[0]]=ref(pages,item[1])
     }
-    return {id:l.id,kind:l.kind,parent:l.parent,locked:l.locked,visible:l.visible,name:l.name,tiles}
+    const detail:Detail={}
+    if(l.detail!==undefined) {
+      check(Array.isArray(l.detail)&&l.detail.length<=2048,'地格屬性表')
+      for(const entry of l.detail) {
+        check(Array.isArray(entry)&&entry.length===2&&integer(entry[0],0,2047)&&!detail[entry[0]]&&tiles[entry[0]],'地格屬性位置')
+        const page=ref(attributes,entry[1]), colors=tiles[entry[0]]
+        check(page.every((d,i)=>!d||(d<=1048591&&colors[i]>0&&
+          (!(d&1)||(!(d&2)&&!!engine.ecology.assets.get(inks[colors[i]]))))),'地格屬性內容')
+        detail[entry[0]]=page
+      }
+    }
+    return {id:l.id,kind:l.kind,parent:l.parent,locked:l.locked,visible:l.visible,name:l.name,tiles,detail:l.detail?detail:undefined}
   })
   for(const f of p.fills) check(Array.isArray(f)&&f.length<=2048&&f.every(v=>integer(v,0,inks.length-1)),'邊界填色')
   const maxKeys=layers.map(l=>Math.max(-1,...Object.keys(l.tiles).map(Number)))
   const sheets=p.sheets.map((s):Sheet=>{
-    check(s&&title(s.name,64)&&integer(s.ox/64,0,127)&&integer(s.oy/64,0,127),'世界名稱或位置')
+    check(s&&title(s.name,64)&&(s.cut?integer(s.ox,-8192,8192)&&integer(s.oy,-8192,8192):integer(s.ox/64,0,127)&&integer(s.oy/64,0,127)),'世界名稱或位置')
     dimensions(s.w/64,s.h/64)
     const fill=ref(p.fills,s.fill)
     check(fill.length===s.w*s.h/4096&&Array.isArray(s.layers)&&s.layers.length<=layerLimit,'世界尺寸')
@@ -143,7 +198,27 @@ export async function readProject(raw:unknown) {
       return l
     })
     check(ids.has(s.active)&&list.some(l=>l.kind==='layer'),'目前圖層')
-    return {w:s.w,h:s.h,ox:s.ox,oy:s.oy,name:s.name,active:s.active,layers:list,fill}
+    const mask=(id:number)=>{
+      const m=ref(masks,id)
+      check(ends[id]<fill.length,'遮罩邊界')
+      return m
+    }
+    const named=s.named?.map(n=>{
+      check(title(n.name,96),'選區名稱')
+      return {name:n.name,mask:mask(n.mask)}
+    })
+    const zones:Zone[]|undefined=s.zones?.map(z=>{
+      check(title(z.name,96)&&integer(z.fields,1,255)&&typeof z.enabled==='boolean'&&
+        typeof z.manual==='boolean'&&typeof z.generation==='boolean'&&(z.manual||z.generation),'保護區設定')
+      return {name:z.name,mask:mask(z.mask),fields:z.fields,enabled:z.enabled,manual:z.manual,generation:z.generation}
+    })
+    const selection=s.selection===undefined?undefined:mask(s.selection)
+    const padding=s.padding===undefined?undefined:mask(s.padding)
+    if(padding)check(Object.values(padding).every(page=>page.every(v=>v<inks.length)),'裁切填色')
+    const retained=s.retained===undefined?undefined:ref(layers,s.retained)
+    if(s.retained!==undefined)check(retained?.kind==='layer'&&maxKeys[s.retained]<fill.length,'保護底圖')
+    return {w:s.w,h:s.h,ox:s.ox,oy:s.oy,name:s.name,active:s.active,layers:list,fill,
+      cut:s.cut,retained,padding,selection,named,zones}
   })
   const frame=(item:typeof p.present):Frame=>{
     check(item&&title(item.label,96),'操作記錄')

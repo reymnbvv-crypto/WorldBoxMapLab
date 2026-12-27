@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
-  Brush, Archive, FilePlus2, Scaling, Eraser, Pipette, LandPlot, Layers, Palmtree, Shell, Mountain, ShieldCheck, History, MapPin, Split, SwatchBook, ChartPie, Files, FileSearch, MessageSquareText,
+  SquareDashed, Clipboard, Crop, Brush, Archive, FilePlus2, Scaling, Eraser, Pipette, LandPlot, Layers, Palmtree, Shell, Mountain, ShieldCheck, History, MapPin, Split, SwatchBook, ChartPie, Files, FileSearch, MessageSquareText,
   Ban, ChartNoAxesCombined, Check, ChevronDown, CircleHelp, Dices, Download, Earth, ExternalLink,
   FileBox, FolderOpen, GalleryHorizontalEnd, Hand, ImageUp, Image as Picture, Info, LoaderCircle, Maximize,
   Menu, Minimize, MountainSnow, MousePointer2, PanelRight, Redo2, RotateCcw, Save, Scan, ScanSearch,
@@ -18,11 +18,13 @@ import { WorkshopPanel, type Tab as WorkshopTab } from './workshop'
 import { TerrainPanel } from './terrain'
 import type { ToolMap } from './toolMap'
 import { classicUrl, ExportDialog, HelpDialog, saveSettings } from './Dialogs'
+import { readFragment } from './editor/clipStorage'
 import { EditorPanel } from './editor/EditorPanel'
 import { useEditor } from './editor/useEditor'
 import { Backup } from './editor/Backup'
+import { CropDialog } from './editor/CropDialog'
 import { CanvasDialog } from './editor/CanvasDialog'
-import { land, sea } from './editor/model'
+import { land, sea, usesSource } from './editor/model'
 import { Analysis } from './Analysis'
 import { BatchDialog } from './BatchDialog'
 import icon from './generated/island.svg'
@@ -31,13 +33,14 @@ import css from './Shell.module.css'
 const modes=[
   ['world','世界生成',Earth],['import','圖片匯入',ImageUp],['ocean','地圖調整',SlidersHorizontal],['edit','自由編輯',Brush],
 ] as const
+const selectionKeys={m:'rect',l:'lasso',p:'polygon',w:'wand'} as const
 const tools={
   world:['世界','世界設定',Earth], geology:['山川','山川與水系',MountainSnow],
   environment:['環境','氣候與生態',Trees],style:['風格','風格與評分',Blend],
 } as const
 type Tab=keyof typeof tools
 type Mode=typeof modes[number][0]
-type Modal='help'|'export'|'batch'|'backups'|'blank'|'expand'|null
+type Modal='help'|'export'|'batch'|'backups'|'blank'|'expand'|'crop'|null
 type Zone=Pick<BiomeZone,'id'|'r'>
 type MenuItem=[string,LucideIcon,()=>void,string?,boolean?,string?]
 type SaveRequest={kind:'open'|'compare'|'stats'|'example'}
@@ -87,9 +90,13 @@ export function App() {
   const [modal,show]=useState<Modal>(null)
   const [pan,setPan]=useState(false)
   const editing=mode==='edit'
-  const editor=useEditor(editing,pan,setPan)
   const [panel,setPanel]=useState(()=>!compact())
   const [full,setFull]=useState(false)
+  const editor=useEditor(editing,pan,setPan,()=>{setFull(false);setPanel(true)})
+  const {clip,selection}=editor
+  function area(page:typeof editor.section) {
+    editor.go(page);setFull(false);setPanel(true)
+  }
   const [side,setSide]=useState<number>()
   const [analysis,analyse]=useState(false)
   const [zone,setZone]=useState<Zone|null>(null)
@@ -105,8 +112,8 @@ export function App() {
   const sourceActive=mode==='ocean'&&!analysis&&adjust==='divisions'&&!!c?.terrain
   const workshopTab=mode==='ocean'&&!analysis&&adjust!=='water'&&adjust!=='divisions'?adjust:null
   const tool=sourceActive?terrainMap:workshopTab?workMap:null
-  const blocked=!!(editor.saving||editor.drawing||busy||dirty||preview||showingImage||!current||tool?.locked||tool?.busy)
-  const locked=!!(editor.drawing||editor.saving||busy||tool?.busy)
+  const blocked=!!(clip.active||editor.saving||editor.drawing||busy||dirty||preview||showingImage||!current||tool?.locked||tool?.busy)
+  const locked=!!(clip.active||editor.drawing||editor.saving||busy||tool?.busy)
   const returnImage=()=>importing({kind:'reopen',recipe:c?.imageImport})
   useEffect(()=>{
     if (tool?.placing) {setPan(false);if(compact())setPanel(false)}
@@ -117,9 +124,10 @@ export function App() {
   useEffect(()=>{
     if ((!c?.terrain && adjust==='divisions')||(c?.terrain&&adjust==='adjust')) selectAdjust('water')
   },[c,adjust])
-  const noExport=blocked||!!(selected?.reasons.length&&(!state.sheet||state.sheet.fill.includes(0)))
+  const noExport=blocked||!!(selected?.reasons.length&&(!state.sheet||usesSource(state.sheet)))
   const hasProject=!!state.sheet||editing
   const enterEditor=()=>{
+    editor.resetTools()
     setMode('edit');setPan(false);analyse(false);focus(undefined);setZone(null);setFull(false)
     setPanel(!compact());useStudio.setState({layer:'terrain'})
   }
@@ -252,6 +260,17 @@ export function App() {
       if (modal||document.querySelector('dialog[open]')||!e.dataTransfer||e.defaultPrevented) return
       if (mode==='import'&&(e.target as HTMLElement).closest('#sourceImage')) return
       const files=[...e.dataTransfer.files]
+      if(files.length===1&&/\.wbclip$/i.test(files[0].name)) {
+        e.preventDefault()
+        if(blocked){notify('請先完成目前的設定或預覽。',true);return}
+        if(!editing)enterEditor()
+        area('clip')
+        void readFragment(files[0]).then(item=>{
+          clip.store(item)
+          notify('已載入「'+item.name+'」，按貼上預覽放置。')
+        }).catch(err=>notify(err.message,true))
+        return
+      }
       if(files.length===1&&/\.wblab$/i.test(files[0].name)) {
         e.preventDefault();void load(files[0]);return
       }
@@ -266,6 +285,35 @@ export function App() {
     function key(e:KeyboardEvent) {
       if (modal||document.querySelector('dialog[open]')||e.defaultPrevented||e.isComposing||e.altKey) return
       const k=e.key.toLowerCase()
+      const typing=(e.target as HTMLElement).closest('input,select,textarea,[contenteditable]')
+      const mod=e.metaKey||e.ctrlKey
+      if(editing&&!menu) {
+        if(k==='escape'&&(clip.active||editor.section!=='draw')) {
+          if(clip.active){e.preventDefault();clip.cancel();return}
+          if(selection.escape()){e.preventDefault();return}
+        }
+        if(!typing&&!mod&&(clip.active||editor.section!=='draw')) {
+          const step=e.shiftKey?10:1
+          const x=k==='arrowleft'?-step:k==='arrowright'?step:0
+          const y=k==='arrowdown'?-step:k==='arrowup'?step:0
+          if(x||y){
+            if(clip.active) clip.shift(x,y)
+            else selection.nudge(x,y)
+            e.preventDefault()
+            return
+          }
+          if(k==='enter'&&(clip.active||(e.target as HTMLElement).tagName!=='BUTTON')){
+            if(clip.active)clip.confirm()
+            else selection.enter()
+            e.preventDefault()
+            return
+          }
+        }
+        if(clip.active&&mod&&!typing&&['x','v','c','s','o','t','j','d','a','y','z'].includes(k)){
+          e.preventDefault()
+          return
+        }
+      }
       if (k==='escape') {
         if (menu) flip('')
         else if(zone) setZone(null)
@@ -275,24 +323,37 @@ export function App() {
         return
       }
       if (locked) return
-      const mod=e.metaKey||e.ctrlKey
       if (mod && (k==='s'||k==='o')) {
         e.preventDefault()
         if(k==='s')save()
         else if(!preview&&!tool?.locked)file.current?.click()
         return
       }
-      if ((e.target as HTMLElement).closest('input,select,textarea,[contenteditable]')) return
+      if (typing) return
       if(mod) {
+        if(editing) {
+          const actions:Record<string,()=>void>={a:selection.selectAll,d:selection.clear,c:clip.copy,x:clip.cut,
+            v:clip.paste,j:clip.duplicate,t:clip.move}
+          if(e.shiftKey&&k==='i') {e.preventDefault();selection.invert();return}
+          if(Object.hasOwn(actions,k)) {e.preventDefault();actions[k]();return}
+        }
         if(k==='z'||k==='y') {e.preventDefault();history(k==='y'||e.shiftKey?'redo':'undo')}
         return
       }
       if(editing) {
+        if(Object.hasOwn(selectionKeys,k)) {
+          area('select');selection.setTool(selectionKeys[k as keyof typeof selectionKeys])
+          if(compact())setPanel(false)
+          return
+        }
         if(k==='b'||k==='v') editor.pick('paint')
         if(k==='e') editor.pick('erase')
         if(k==='i') editor.pick('sample')
         if(k==='['||k===']'){
-          editor.setBrush({size:Math.max(1,Math.min(129,state.brush.size+(k==='['?-1:1)))})
+          const select=editor.section!=='draw'
+          const size=Math.max(1,Math.min(129,(select?selection.size:state.brush.size)+(k==='['?-1:1)))
+          if(select)selection.setSize(size)
+          else editor.setBrush({size})
           e.preventDefault()
         }
       }
@@ -326,6 +387,15 @@ export function App() {
   ]
   const editMenu:MenuItem[]=[
     ['復原',Undo2,undo,'Ctrl Z',noUndo],['重做',Redo2,redo,'Ctrl Y',noRedo],
+    ...(editing?([
+      ['選取範圍',SquareDashed,()=>area('select'),'M',locked],
+      ['管理保護區',ShieldCheck,()=>area('protect'),'',locked],
+      ['複製',Clipboard,clip.copy,'Ctrl C',blocked||!editor.sheet?.selection],
+      ['剪下',Eraser,clip.cut,'Ctrl X',blocked||!editor.sheet?.selection],
+      ['貼上',Clipboard,clip.paste,'Ctrl V',blocked||!clip.hasClip],
+      ['移動與變形',Scaling,clip.move,'Ctrl T',blocked||!editor.sheet?.selection],
+      ['裁切世界',Crop,()=>open('crop'),'',blocked],
+    ] as MenuItem[]):[]),
     ['還原生成預設值',RotateCcw,()=>{switchMode('world');change(engine.generate.defaults)},'',!!(locked||preview||tool?.locked),'resetConfig'],
     ['捨棄未套用設定',RotateCcw,()=>{state.revert();setZone(null)},'',!dirty],
     ['清除操作歷史',History,()=>{
@@ -353,7 +423,7 @@ export function App() {
       onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f) void load(f)}}/>
     <header className={css.header}>
       <div className={css.brand}><img src={icon} alt=""/><strong>WorldBox <span>地圖工坊</span></strong>
-        <button onClick={()=>open('help')} title={'Studio v'+__STUDIO_VERSION__}>5A</button></div>
+        <button onClick={()=>open('help')} title={'Studio v'+__STUDIO_VERSION__}>5B</button></div>
       <nav className={css.menus} aria-label="主選單">
         {fly('fileMenu','檔案',fileMenu)}{fly('editMenu','編輯',editMenu)}{fly('viewMenu','檢視',viewMenu)}{fly('helpMenu','說明',helpMenu)}
       </nav>
@@ -392,19 +462,28 @@ export function App() {
       <div className={css.rail} data-mode={mode} onClick={ev=>{
         if(editing&&compact()&&(ev.target as Element).closest('[id^="paint-"]')) setPanel(false)
       }} aria-label="地圖工具">
-        {editing?<><Tool id="paint-land" title="陸地筆刷 (B)" label="陸地" Icon={LandPlot}
-          active={!pan&&state.brush.tool==='paint'&&state.brush.ink>=4} onClick={()=>editor.pick('paint',land)}/>
+        {editing?<><Tool id="area-select" title="選取工具 (M)" label="選取" Icon={SquareDashed}
+          active={!pan&&editor.section==='select'} disabled={locked} onClick={()=>area('select')}/>
+          <Tool id="area-protect" title="區域保護" label="保護" Icon={ShieldCheck}
+            active={!pan&&editor.section==='protect'} disabled={locked} onClick={()=>area('protect')}/>
+          <Tool id="area-clip" title="剪貼簿、移動與變形" label="剪貼" Icon={Clipboard}
+            active={!pan&&editor.section==='clip'} onClick={()=>area('clip')}/>
+          <Tool id="area-crop" title="依選區裁切世界" label="裁切" Icon={Crop} disabled={blocked}
+            onClick={()=>open('crop')}/>
+          <hr/>
+          <Tool id="paint-land"  title="陸地筆刷 (B)" label="陸地" Icon={LandPlot}
+          disabled={locked} active={!pan&&editor.section==='draw'&&state.brush.tool==='paint'&&state.brush.ink>=4} onClick={()=>editor.pick('paint',land)}/>
           <Tool id="paint-sea" title="海洋筆刷" label="海洋" Icon={Waves}
-            active={!pan&&state.brush.tool==='paint'&&state.brush.ink<=3} onClick={()=>editor.pick('paint',sea)}/>
+            disabled={locked} active={!pan&&editor.section==='draw'&&state.brush.tool==='paint'&&state.brush.ink<=3} onClick={()=>editor.pick('paint',sea)}/>
           <Tool id="paint-erase" title="橡皮擦 (E)" label="擦除" Icon={Eraser}
-            active={!pan&&state.brush.tool==='erase'} onClick={()=>editor.pick('erase')}/>
+            disabled={locked} active={!pan&&editor.section==='draw'&&state.brush.tool==='erase'} onClick={()=>editor.pick('erase')}/>
           <Tool id="paint-release" title="交回生成，清除範圍內可編輯層的覆寫" label="交回" Icon={RotateCcw}
-            active={!pan&&state.brush.tool==='release'} onClick={()=>editor.pick('release')}/>
+            disabled={locked} active={!pan&&editor.section==='draw'&&state.brush.tool==='release'} onClick={()=>editor.pick('release')}/>
           <Tool id="paint-sample" title="吸管 (I)" label="取樣" Icon={Pipette}
-            active={!pan&&state.brush.tool==='sample'} onClick={()=>editor.pick('sample')}/>
+            disabled={locked} active={!pan&&editor.section==='draw'&&state.brush.tool==='sample'} onClick={()=>editor.pick('sample')}/>
           <hr/>
           <Tool title="平移 (H)" active={pan} Icon={Hand} onClick={()=>setPan(!pan)}/>
-          <Tool title="筆刷與圖層面板" Icon={Layers} onClick={togglePanel}/>
+          <Tool title="筆刷與圖層面板" Icon={Layers} disabled={locked} onClick={()=>area('draw')}/>
           <Tool title="擴充世界" Icon={Scaling} onClick={()=>open('expand')} disabled={blocked}/>
         </>:<><Tool title="地格查詢 (V)" active={!pan} Icon={MousePointer2} onClick={()=>setPan(false)}/>
         <Tool title="平移 (H)" active={pan} Icon={Hand} onClick={()=>{setPan(true);setZone(null)}}/>
@@ -434,7 +513,7 @@ export function App() {
         zones={mode==='world'&&tab==='environment'&&draft.environment?.mode!=='natural'?draft.environment?.zones??emptyZones:emptyZones}
         onPlace={zone&&layer==='biomes'?place:undefined}/>}
       {showPanel&&<button aria-label="收合面板" className={css.scrim} onClick={()=>setPanel(false)}/>}
-      <aside className={css.side} hidden={!showPanel} inert={locked}>
+      <aside className={css.side} hidden={!showPanel} inert={locked&&!clip.active}>
         <div className={css.resize} title="拖曳調整面板寬度，雙擊重設" onDoubleClick={()=>setSide(undefined)}
           onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
           onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)) setSide(Math.min(525,Math.max(292,innerWidth-e.clientX)))}}/>
@@ -483,12 +562,14 @@ export function App() {
     {tool?.busy&&<div id="toolBusy" role="status" className={css.toast}><LoaderCircle className={css.spin}/>{tool.busy}</div>}
     {busy&&<div id="busy"  role="status" className={css.toast}><LoaderCircle className={css.spin}/>{busy.title}…
       {current&&<button onClick={()=>busy.controller.abort()}><Ban/>停止</button>}</div>}
-    {notice&&!locked&&<div role={notice.error?'alert':'status'} className={css.toast}>
+    {notice&&(!locked||clip.active)&&<div role={notice.error?'alert':'status'} className={css.toast}>
       {notice.error?<Info/>:<Check/>}{notice.text}<button onClick={()=>useStudio.setState({notice:null})} aria-label="關閉訊息"><X/></button></div>}
     <Backup visible={modal==='backups'} name={editor.title} revision={state.revision}
       create={editor.create} enabled={!blocked&&(!!state.revision||editing||modal==='backups')} restore={restore} onClose={close} notify={notify}/>
     {(modal==='blank'||modal==='expand')&&editor.sheet&&<CanvasDialog kind={modal} sheet={editor.sheet}
       close={changed=>{close();if(changed){enterEditor();useStudio.setState({resetKey:state.resetKey+1})}}}/>}
+    {modal==='crop'&&editor.sheet&&editor.target&&<CropDialog sheet={editor.sheet} image={editor.target}
+      ignore={editor.ignore} close={changed=>{close();if(changed){enterEditor();useStudio.setState({resetKey:state.resetKey+1})}}}/>}
     {modal==='help'&&<HelpDialog close={close} prompts={current?()=>{close();importing({kind:'prompts'})}:undefined}/>}
     {modal==='export'&&editor.target&&<ExportDialog edited={!!state.sheet} target={editor.target} close={close}/>}
     {modal==='batch'&&c&&<BatchDialog settings={c} close={close} onSelect={s=>{close();void load(s)}}/>}

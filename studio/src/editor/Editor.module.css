@@ -58,3 +58,10 @@ button.hint {color:var(--mint)}
 
 .count button {margin-left:4px;padding:2px 7px;border:1px solid var(--line);border-radius:4px}
 .count button[aria-pressed=true] {background:#223d39;color:var(--mint)}
+.sections {display:flex;flex:none;border-bottom:1px solid var(--line);padding:0 8px;background:var(--bg)}
+.sections button {flex:1;font-size:13px;min-height:38px;color:var(--dim);border-radius:0;border-bottom:2px solid transparent;white-space:nowrap}
+.sections button[aria-pressed=true] {border-color:var(--mint);color:var(--mint);background:#1d302f}
+.range {display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:6px var(--edge);font-size:12px;border-bottom:1px solid #31504e;color:var(--mint);background:#1e3332}
+.range button {padding:2px 6px;border:1px solid #527170;line-height:1.4}
+.range button:last-child {margin-left:auto}
+.range button[id=restoreZones] {color:#ffe0ac;background:#4c3525;border-color:#856244}

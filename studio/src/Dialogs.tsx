@@ -107,11 +107,15 @@ export function ExportDialog({target,close,edited}: {target:GameMap,close:()=>vo
 export function HelpDialog({close,prompts}:{close:()=>void,prompts?:(()=>void)}) {
   return <Dialog title={'WorldBox 地圖工坊　v'+__STUDIO_VERSION__} close={close}>
     <div className={css.form}>
-      <h3>5A · 網頁版</h3>
+      <h3>5B · 網頁版</h3>
       <p>自由編輯時用左鍵繪製、右鍵移動視角。手繪疊在生成底圖上，最小 1 × 1 格。儲存工程會包含編輯歷史與可用的匯入原圖，分享前可改用「儲存設定檔」。本機備份可從「檔案 → 工程備份」還原。</p>
+      <p>使用「選取」框選後，筆刷只影響範圍內的地格。Shift 增加、Alt 扣除、兩者並按取交集。保護區可分開限制手繪與生成。剪貼簿可以跨世界貼上或另存 .wbclip 素材。</p>
       <dl className={css.keys}>{[
         ['任意倍率平移','直接拖曳'],['以游標為中心縮放','滾輪'],['適合視窗','0'],['格線','G'],
         ['鎖定地格／解除','點按／Esc'],['查詢／平移工具','V／H'],['專注模式','F'],['工作區','1／2／3／4'],
+        ['矩形／套索／多邊形／魔術棒','M／L／P／W'],['全選／解除／反選','Ctrl + A／D／Shift + I'],
+        ['複製／剪下／貼上','Ctrl + C／X／V'],['複製至新層／移動變形','Ctrl + J／T'],
+        ['微調／每次移動十格','方向鍵／Shift + 方向鍵'],['確認放置／取消','Enter／Esc'],
         ['筆刷／擦除／吸管','B／E／I'],['筆刷大小','[ ／ ] 或 Shift ＋ 滾輪'],['取消一筆','Esc'],['儲存／開啟','Ctrl + S／O'],['復原／重做','Ctrl + Z／Shift + Z'],
       ].map(([name,key])=><div key={key}><dt>{name}</dt><dd>{key}</dd></div>)}</dl>
       <p>在「檔案」讀取與比較存檔、查看統計或製作範例。「圖片匯入」的進階匯入支援高度和圖例。生成後在「地圖調整」選取分區、重算地形或保護已完成的區域。</p>

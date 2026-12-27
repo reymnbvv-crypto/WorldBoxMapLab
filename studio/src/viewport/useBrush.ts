@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, type PointerEvent } from 'react'
-import { drawBrush, Stroke, type BrushInput } from './brush'
-import type { Camera, Point } from './camera'
+import { drawBrush, Stroke, type BrushInput, type Interaction } from './brush'
+import { clamp, type Camera, type Point } from './camera'
 
 type Event = PointerEvent<HTMLCanvasElement>
 type Pointer = Point & { type: string }
@@ -10,6 +10,14 @@ function local(e: Event): Pointer {
   return { x: e.clientX - box.left, y: e.clientY - box.top, type: e.pointerType }
 }
 
+// 拖過世界邊界時，仍能選到最外一格。
+function bounded(c: Camera, p: Point) {
+  return {
+    x: clamp(Math.floor((p.x-c.left)/c.scale),0,c.width-1),
+    y: clamp(c.height-1-Math.floor((p.y-c.top)/c.scale),0,c.height-1),
+  }
+}
+
 export function useBrush(
   brush: BrushInput | undefined, camera: Camera, pan: boolean, cursor: Point | null,
   setCursor: (point: Point | null) => void, setDragging: (value: boolean) => void,
@@ -17,11 +25,14 @@ export function useBrush(
 ) {
   const preview = useRef<HTMLCanvasElement>(null)
   const stroke = useRef<Stroke | null>(null)
+  const gesture = useRef<Interaction | null>(null)
   const sampling = useRef(false)
   const anchor = useRef<Point | null>(null)
   const pointers = useRef(new Map<number, Pointer>()).current
   const cancel = useCallback(() => {
     const active = stroke.current
+    gesture.current?.cancel()
+    gesture.current=null
     stroke.current = null
     sampling.current = false
     active?.brush.onDrawing?.(false)
@@ -36,15 +47,15 @@ export function useBrush(
   useLayoutEffect(() => {
     anchor.current = null
     return () => { if (pointers.size) reset() }
-  }, [brush?.tool, brush?.color, brush?.size, brush?.shape, brush?.penOnly, brush?.enabled, brush?.layerId, pointers, reset])
+  }, [brush?.interaction?.key, brush?.tool, brush?.color, brush?.size, brush?.shape, brush?.penOnly, brush?.enabled, brush?.layerId, pointers, reset])
   useLayoutEffect(() => {
-    if (pan && stroke.current) reset()
+    if (pan && (stroke.current||gesture.current)) reset()
   }, [pan, reset])
 
   useLayoutEffect(() => {
     if (!brush) return
     function escape(e: KeyboardEvent) {
-      if (!stroke.current || e.key !== 'Escape') return
+      if ((!stroke.current&&!gesture.current) || e.key !== 'Escape') return
       e.preventDefault()
       reset()
     }
@@ -58,7 +69,7 @@ export function useBrush(
 
   useLayoutEffect(() => {
     if (preview.current && brush) {
-      const hover = !pan && cursor && (!pointers.size || stroke.current) ? camera.cellAt(cursor) : null
+      const hover = !pan && cursor && (!pointers.size || stroke.current || gesture.current) ? camera.cellAt(cursor) : null
       drawBrush(preview.current, camera, brush, stroke.current, hover)
     }
   }, [brush, camera, pan, cursor, pointers])
@@ -84,6 +95,12 @@ export function useBrush(
     }
     const cell = camera.cellAt(point)
     if (!cell) { setDragging(true); setCursor(null); return }
+    if (brush.interaction) {
+      gesture.current=brush.interaction
+      brush.interaction.start(cell,{shift:e.shiftKey,alt:e.altKey})
+      setCursor(point)
+      return
+    }
     if (brush.tool === 'sample' || e.altKey) {
       // 先等手指離開再吸色，否則雙指縮放的第一指會把第二指切到畫筆。
       sampling.current = true
@@ -108,7 +125,12 @@ export function useBrush(
     }
     pointers.set(e.pointerId, point)
     if (sampling.current) { setCursor(point); return }
-    if (stroke.current && (e.buttons & 6)) { cancel(); setDragging(true) }
+    if ((stroke.current||gesture.current) && (e.buttons & 6)) { cancel(); setDragging(true) }
+    if (gesture.current) {
+      gesture.current.move?.(bounded(camera, point))
+      setCursor(point)
+      return
+    }
     if (stroke.current) {
       for (const sample of e.nativeEvent.getCoalescedEvents?.() ?? []) {
         stroke.current.extend(camera, { x: point.x + sample.clientX - e.clientX, y: point.y + sample.clientY - e.clientY })
@@ -136,6 +158,11 @@ export function useBrush(
     const point = local(e)
     const active = stroke.current
     const sample = sampling.current && camera.cellAt(point)
+    if (gesture.current && e.type==='pointerup') {
+      const action=gesture.current
+      gesture.current=null
+      action.end(bounded(camera, point))
+    }
     cancel()
     if (!pointers.size) setDragging(false)
     setCursor(e.pointerType === 'touch' || e.type !== 'pointerup' ? null : point)

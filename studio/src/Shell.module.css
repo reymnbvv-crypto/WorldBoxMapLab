@@ -187,3 +187,6 @@
   .tabs>button {padding:0 1px}
   .tabs .actions>button:not(:global(.primary),:global(.secondary)) {min-width:25px;padding:0 3px}
 }
+.rail[data-mode=edit] {gap:2px;scrollbar-width:thin;padding:8px 5px;scrollbar-color:#394552 transparent}
+.rail[data-mode=edit] button:has(span) {height:clamp(43px,calc((100dvh - var(--header) - var(--nav) - 175px)/9),61px);gap:3px}
+.rail[data-mode=edit] hr {margin:4px auto}

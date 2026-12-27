@@ -95,21 +95,31 @@ export function moveLayer(sheet:Sheet, source:Layer, target:Layer|null, edge:Dro
 }
 
 function flatten(layers:Layer[]) {
-  const tiles:Tiles={}
+  const tiles:Tiles={}, detail:Record<number,Uint32Array>={}
   const owned=new Set<number>()
   for (let i=layers.length-1;i>=0;i--) {
     for (const [key,block] of Object.entries(layers[i].tiles)) {
       const index=Number(key)
-      if (!tiles[index]) {tiles[index]=block;continue}
+      const info=layers[i].detail?.[index]
+      if (!tiles[index]) {
+        tiles[index]=block
+        if(info)detail[index]=info
+        continue
+      }
       if (!owned.has(index)) {
         tiles[index]=tiles[index].slice()
+        if(detail[index])detail[index]=detail[index].slice()
         owned.add(index)
       }
       const out=tiles[index]
-      for (let k=0;k<block.length;k++) if (block[k]) out[k]=block[k]
+      if(info&&!detail[index])detail[index]=new Uint32Array(4096)
+      for (let k=0;k<block.length;k++) if (block[k]) {
+        out[k]=block[k]
+        if(detail[index])detail[index][k]=info?.[k]??0
+      }
     }
   }
-  return tiles
+  return {tiles,detail}
 }
 
 export function mergeLayer(sheet:Sheet, layer:Layer) {
@@ -117,7 +127,7 @@ export function mergeLayer(sheet:Sheet, layer:Layer) {
   const {canMerge,children,below}=options(layers,layer)
   if (!canMerge) return sheet
   const target=layer.kind==='group' ? children : [layer,below]
-  const merged:Layer={...layer,kind:'layer',tiles:flatten(target)}
+  const merged:Layer={...layer,kind:'layer',...flatten(target)}
   const list=layers.filter(l=>l===layer || !target.includes(l))
   list[list.indexOf(layer)]=merged
   return update(sheet,list,merged.id)

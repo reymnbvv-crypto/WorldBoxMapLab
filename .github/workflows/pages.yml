@@ -95,5 +95,5 @@ jobs:
           fetch_page classic/ classic.html
           echo "$ENTRY_HASH  index.html" | sha256sum --check
           cmp index.html studio.html
-          grep -Fq 'WorldBox 地圖工坊 · Studio 5A' index.html
+          grep -Fq 'WorldBox 地圖工坊 · Studio 5B' index.html
           grep -Fq 'v0.16.0' classic.html

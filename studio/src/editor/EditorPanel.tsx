@@ -3,6 +3,9 @@ import { Brush as BrushIcon, SwatchBook, Circle, Diamond, Square, ChevronDown, P
   Archive, FolderOpen, Lock, Undo2, Redo2 } from 'lucide-react'
 import { useStudio } from '../store'
 import { activeLayer, count, inkInfo, land } from './model'
+import { SelectionPanel } from './SelectionPanel'
+import { ProtectionPanel } from './ProtectionPanel'
+import { ClipPanel } from './ClipPanel'
 import { Layers } from './Layers'
 import type { Editor } from './useEditor'
 import css from './Editor.module.css'
@@ -27,9 +30,23 @@ export function EditorPanel({editor:e,action}:{editor:Editor,action:(v:ProjectAc
   const colors=b.ink<=9?[1,2,3,4,5,6,7,8,9]:[1,2,3,4,5,6,7,8,9,b.ink]
   return <div className={css.editor}>
     <header className={css.title}><BrushIcon/>自由編輯
-      <button id="newBlank" onClick={()=>action('blank')}><FilePlus2/>空白世界</button>
+      <button id="newBlank" disabled={e.clip.active} onClick={()=>action('blank')}><FilePlus2/>空白世界</button>
     </header>
-    <div className={css.body}>
+    <nav className={css.sections} aria-label="編輯面板">
+      {([['draw','圖層'],['select','選區'],['protect','保護'],['clip','剪貼簿']] as const).map(([key,name])=>
+        <button key={key} id={'tab-'+key} aria-pressed={e.section===key} disabled={e.clip.active&&key!=='clip'}
+          onClick={()=>e.go(key)}>{name}</button>)}
+    </nav>
+    {((s.selection&&e.section!=='select')||e.ignore)&&<div className={css.range}>
+      {s.selection&&<><span>已選 {count(s.selection).toLocaleString()} 格</span>
+        <button id="clearRange" disabled={e.clip.active} onClick={e.selection.clear} title="解除選取 (Ctrl+D)">解除</button></>}
+      {e.ignore&&<button id="restoreZones" disabled={e.clip.active} onClick={()=>e.setIgnore(false)}>已忽略保護 · 恢復</button>}
+    </div>}
+    <div className={css.body} key={e.section}>
+      {e.section==='select'?<SelectionPanel selection={e.selection}/>:
+        e.section==='protect'?<ProtectionPanel sheet={s} commit={edit} notify={notify} show={e.show} setShow={e.setShow}
+          opacity={e.strength} setOpacity={e.setStrength} ignore={e.ignore} setIgnore={e.setIgnore}/>:
+        e.section==='clip'?<div className={css.part}><ClipPanel clip={e.clip}/></div>:<>
       <section className={css.part}>
         <div className={css.heading}><SwatchBook size={16}/><strong>{e.pan?'移動畫布':tool}</strong>
           <span className={css.detail}>{inkInfo[b.ink].label}</span>
@@ -55,7 +72,7 @@ export function EditorPanel({editor:e,action}:{editor:Editor,action:(v:ProjectAc
             b.tool==='sample'?'點選地格吸取筆色，或按住 Alt 點選。':'左鍵繪製 · 右鍵平移 · Shift ＋ 滾輪調大小'}</div>}
       </section>
       <div className={css.part}>
-        <Layers sheet={s} onChange={edit} notify={notify} onSelect={id=>useStudio.setState({sheet:{...s,active:id}})}/>
+        <Layers sheet={s} onChange={e.changeLayers} notify={notify} onSelect={id=>useStudio.setState({sheet:{...s,active:id}})}/>
         <div className={css.count}>
           <span>{l.name}</span><strong id="brushCount">{l.kind==='group'?s.layers.filter(child=>child.parent===l.id).reduce((n,child)=>n+count(child.tiles),0):count(l.tiles)}</strong> 格
           <button id="previewLayer" title="只改變選中圖層的預覽不透明度" aria-pressed={layer==='editorFade'}
@@ -65,25 +82,26 @@ export function EditorPanel({editor:e,action}:{editor:Editor,action:(v:ProjectAc
           <input type="range" id="layerOpacity" aria-label="預覽不透明度" min="0" max="100" value={e.opacity} onChange={ev=>e.setOpacity(+ev.target.value)}/>
           <span>{e.opacity}%</span></div>}
       </div>
-      <div className={css.part}>
+      </>}
+      {!e.clip.active&&<div className={css.part}>
         <div className={css.history}>
           <button title="復原" disabled={!past.length} onClick={()=>history('undo')}><Undo2 size={15}/></button>
           <button title="重做" disabled={!future.length} onClick={()=>history('redo')}><Redo2 size={15}/></button>
           <span>{lastAction}</span><small>第 {past.length} 步</small>
         </div>
-        <details>
+        {e.section==='draw'&&<details>
           <summary><PenTool size={14}/> 操作與觸控<ChevronDown size={14}/></summary>
           <label><input type="checkbox" checked={b.penOnly} id="penOnly" onChange={ev=>e.setBrush({penOnly:ev.target.checked})}/>觸控筆優先，手指只平移縮放</label>
           <p>單指繪製，雙指平移與縮放。按 Shift 點下一格畫直線。按 [ 或 ] 調整大小，Esc 取消當前一筆。</p>
           <p>筆刷替換地格時會移除該格的植被與冰雪。隱藏圖層不會匯出。可在畫布左上切換底圖查看差異。</p>
           <button onClick={()=>e.pick('paint',land)}>回到陸地筆刷</button>
-        </details>
-      </div>
+        </details>}
+      </div>}
     </div>
-    <div className={css.bottom}>
+    {!e.clip.active&&<div className={css.bottom}>
       <button id="expandWorld" onClick={()=>action('expand')}><Scaling/>擴充</button>
       <button id="openEditor" onClick={()=>action('open')}><FolderOpen/>開啟工程</button>
       <button id="editBackups" onClick={()=>action('backups')}><Archive/>備份</button>
-    </div>
+    </div>}
   </div>
 }

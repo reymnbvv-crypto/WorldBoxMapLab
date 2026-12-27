@@ -1,4 +1,5 @@
-import { engine, type GameMap } from '../engine'
+import { type Detail, type Zone, type Cell, block, getMask, plain, readLayer } from './area'
+import { engine, type GameMap, type Variant } from '../engine'
 import { measure, type Measured } from '../saves/codec'
 
 // 0 表示透明，1 起為工程格式 v1 的筆色。使用遊戲的地格字串，不能用各張地圖自己的索引。
@@ -18,7 +19,9 @@ export interface Layer {
   kind:'layer'|'group'
   parent:string|null
   tiles:Tiles
+  detail?:Detail
 }
+export interface Rect {x:number,y:number,w:number,h:number}
 export interface Sheet {
   name:string
   w:number
@@ -28,6 +31,13 @@ export interface Sheet {
   fill:number[] // 每 64×64 區塊的底色，0 使用底圖
   layers:Layer[]
   active:string
+  selection?:Tiles
+  named?:{name:string,mask:Tiles}[]
+  zones?:Zone[]
+  // 裁切後，生成底圖可只剩下不對齊區塊的長方形，其餘是固定填色。
+  cut?:Rect
+  padding?:Tiles
+  retained?:Layer
 }
 export interface Brush {
   tool:'paint'|'erase'|'release'|'sample'
@@ -63,11 +73,16 @@ export function paint(s:Sheet,indices:Uint32Array,value:number,release=false) {
     if ((!release && l.id!==s.active)||!writable(s,l)) return l
     const old=l.tiles
     const edits:Tiles={}
+    const detail:Detail={}
     const cols=s.w/64
     for (const i of indices) {
       const x=i%s.w, y=Math.floor(i/s.w)
       const k=(y>>6)*cols+(x>>6), j=(y&63)*64+(x&63)
-      if ((old[k]?.[j]??0)===value) continue
+      if ((old[k]?.[j]??0)===value&&!l.detail?.[k]?.[j]) continue
+      if(l.detail?.[k]?.[j]) {
+        const info=detail[k]??(detail[k]=l.detail[k].slice())
+        info[j]=0
+      }
       const page=edits[k]??(edits[k]=old[k]?.slice()??new Uint8Array(4096))
       page[j]=value
     }
@@ -75,7 +90,10 @@ export function paint(s:Sheet,indices:Uint32Array,value:number,release=false) {
     const tiles={...old,...edits}
     if (!value) for (const k in edits) if (!edits[k].some(Boolean)) delete tiles[k]
     changed=true
-    return {...l,tiles}
+    if(!Object.keys(detail).length) return {...l,tiles}
+    const rest={...l.detail,...detail}
+    for(const k in detail) if(!detail[k].some(Boolean))delete rest[k]
+    return {...l,tiles,detail:rest}
   })
   return changed?{...s,layers}:s
 }
@@ -96,17 +114,51 @@ export function extend(s:Sheet,n:number,e:number,south:number,west:number,ink:nu
   const to=(k:number)=>(Math.floor(k/cols)+south)*w+west+k%cols
   const fill=Array<number>(w*h).fill(ink)
   s.fill.forEach((x,k)=>{fill[to(k)]=x})
-  return {...s,w:w*64,h:h*64,ox:s.ox+west*64,oy:s.oy+south*64,fill,layers:s.layers.map(l=>{
-    const tiles:Tiles={}
-    for (const key in l.tiles) tiles[to(+key)]=l.tiles[key]
-    return {...l,tiles}
-  })}
+  function shift<T>(pages:Record<number,T>) {
+    const moved:Record<number,T>={}
+    for(const k in pages) moved[to(+k)]=pages[k]
+    return moved
+  }
+  const relocate=(l:Layer)=>({...l,tiles:shift(l.tiles),detail:l.detail&&shift(l.detail)})
+  return {...s,w:w*64,h:h*64,ox:s.ox+west*64,oy:s.oy+south*64,fill,layers:s.layers.map(relocate),
+    selection:s.selection&&shift(s.selection),
+    named:s.named?.map(n=>({...n,mask:shift(n.mask)})),
+    zones:s.zones?.map(z=>({...z,mask:shift(z.mask)})),
+    retained:s.retained&&relocate(s.retained),padding:s.padding&&shift(s.padding),
+    cut:s.cut&&{...s.cut,x:s.cut.x+west*64,y:s.cut.y+south*64}}
+}
+
+export const usesSource=(s:Sheet)=>!!s.cut||s.fill.includes(0)
+export function contains(r:Rect,x:number,y:number) {
+  return x>=r.x&&y>=r.y&&x<r.x+r.w&&y<r.y+r.h
+}
+export function groundInk(s:Sheet,i:number) {
+  if(s.cut&&contains(s.cut,i%s.w,Math.floor(i/s.w))) return 0
+  return (s.padding&&getMask(s.padding,i,s.w))||s.fill[block(i,s.w)]
+}
+
+// 讀取保留的高程與河湖類型。普通手繪只有地格，不能由顏色反推原始高程。
+export function reader(s:Sheet,v:Variant,baseOnly=false) {
+  const data=v.data,colors=data.map.map(code=>inks.indexOf(code))
+  const layers=baseOnly?[]:s.layers.filter(l=>l.kind==='layer'&&visible(s,l))
+  if(s.retained) layers.push(s.retained)
+  return (i:number):Cell=>{
+    for(const l of layers){
+      const c=readLayer(l,i,s.w)
+      if(c)return c
+    }
+    const fill=groundInk(s,i)
+    if(fill)return plain(fill)
+    const j=(Math.floor(i/s.w)-s.oy)*data.w+i%s.w-s.ox
+    return {ink:colors[data.tiles[j]],z:v.land[j]?v.z[j]:null,wet:v.wet[j],
+      plant:!!data.plants?.[j],ice:data.ice.has(j)}
+  }
 }
 
 // 工坊、預覽、統計、匯出共用相同的合成規則。底圖保持唯讀，擦除時連同冰雪和植被復原。
 export function composite(s:Sheet,source:GameMap,baseOnly=false):Measured {
-  const {w,h,ox,oy,fill}=s
-  const useBase=fill.includes(0)
+  const {w,h,ox,oy,fill,cut}=s
+  const useBase=usesSource(s)
   const map=useBase?source.map.slice():[], ids=inks.map(code=>map.indexOf(code))
   function id(ink:number) {
     if (ids[ink]<0) ids[ink]=map.push(inks[ink])-1
@@ -116,25 +168,33 @@ export function composite(s:Sheet,source:GameMap,baseOnly=false):Measured {
   const start=(k:number)=>Math.floor(k/(w/64))*64*w+k%(w/64)*64
   for (let k=0;k<fill.length;k++) {
     const offset=start(k), ink=fill[k]
-    for(let y=offset;y<offset+w*64;y+=w) {
-      if (ink) tiles.fill(id(ink),y,y+64)
-      else {
-        const i=(Math.floor(y/w)-oy)*source.w+y%w-ox
-        tiles.set(source.tiles.subarray(i,i+64),y)
-        if (source.plants) plants.set(source.plants.subarray(i,i+64),y)
-      }
+    if (ink) for(let y=offset;y<offset+w*64;y+=w) tiles.fill(id(ink),y,y+64)
+    const pad=s.padding?.[k]
+    if(pad)for(let j=0;j<4096;j++) if(pad[j])tiles[offset+(j>>6)*w+(j&63)]=id(pad[j])
+  }
+  if (useBase) {
+    const r=cut??{x:ox,y:oy,w:source.w,h:source.h}
+    for(let y=r.y;y<r.y+r.h;y++) {
+      const i=(y-oy)*source.w+r.x-ox,dest=y*w+r.x
+      tiles.set(source.tiles.subarray(i,i+r.w),dest)
+      if(source.plants)plants.set(source.plants.subarray(i,i+r.w),dest)
+    }
+    for(const i of source.ice) {
+      const x=i%source.w+ox,y=Math.floor(i/source.w)+oy
+      if(contains(r,x,y))ice.add(y*w+x)
     }
   }
-  if (useBase) for (const i of source.ice) ice.add((Math.floor(i/source.w)+oy)*w+i%source.w+ox)
-  if (!baseOnly) for (const l of [...s.layers].reverse()) {
-    if (l.kind!=='layer'||!visible(s,l)) continue
+  const stack=baseOnly?[]:s.layers.filter(l=>l.kind==='layer'&&visible(s,l)).reverse()
+  if (s.retained) stack.unshift(s.retained)
+  for (const l of stack) {
     for (const key in l.tiles) {
-      const a=l.tiles[key], offset=start(+key)
+      const a=l.tiles[key], offset=start(+key), detail=l.detail?.[key]
       for (let j=0;j<4096;j++) if (a[j]) {
-        const i=offset+(j>>6)*w+(j&63)
+        const i=offset+(j>>6)*w+(j&63), d=detail?.[j]??0
         tiles[i]=id(a[j])
-        plants[i]=0
-        ice.delete(i)
+        plants[i]=d&1
+        if(d&2)ice.add(i)
+        else ice.delete(i)
       }
     }
   }

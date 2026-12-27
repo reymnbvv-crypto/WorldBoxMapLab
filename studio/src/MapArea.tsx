@@ -87,7 +87,10 @@ export function MapArea({world,image,pan,focusCell,zones,onPlace,tools,editor,sh
       comparisonLabels={image ? ['原始圖片',image.label] : ['套用前','調整預覽']}
       describe={projectMap?(x,y)=>{
         const i=y*projectMap.w+x
-        return engine.palette.info(projectMap.map[projectMap.tiles[i]]).label+(projectMap.ice.has(i)?' · 凍結':projectMap.plants?.[i]?' · 植被':'')
+        const z=editing?(base?editor.readBase:editor.read)(i).z:null
+        return engine.palette.info(projectMap.map[projectMap.tiles[i]]).label+
+          (projectMap.ice.has(i)?' · 凍結':projectMap.plants?.[i]?' · 植被':'')+
+          (z!=null?' · 高程 '+z:'')
       }:image ? image.describe ?? (()=>image.label) : (x,y)=>difference ?
         preview ? describe(world,'ocean',x,y)+' → '+describe(displayed,'ocean',x,y)
           : describe(world,'ocean',x,y)+(seaChange?.[y*v.data.w+x]?' · 水深級別改變':' · 級別未改變')

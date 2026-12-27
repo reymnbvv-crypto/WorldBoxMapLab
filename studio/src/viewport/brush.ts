@@ -1,5 +1,19 @@
 import { clamp, type Camera, type Point } from './camera'
 import { context } from './paint'
+import type { Tiles } from '../editor/model'
+import { getMask } from '../editor/area'
+
+// 由畫布統一接管拖曳、縮放和指標取消，各工具只處理左下角起算的整格座標。
+export interface Interaction {
+  key: string
+  start: (cell: Point, keys: {shift: boolean; alt: boolean}) => void
+  move?: (cell: Point) => void
+  end: (cell: Point) => void
+  cancel: () => void
+  draw?: (ctx: CanvasRenderingContext2D, camera: Camera, hover: Point | null) => void
+  resize?: (delta: number) => void
+  cursor?: string
+}
 
 export interface BrushInput {
   size: number
@@ -14,13 +28,19 @@ export interface BrushInput {
   onSize: (size: number) => void
   onBlocked: () => void
   onDrawing?: (drawing: boolean) => void
+  interaction?: Interaction
+  selection?: Tiles
+  conflict?: (index: number) => boolean
+  overlay?: (ctx: CanvasRenderingContext2D, camera: Camera) => void
 }
 
 type Span = { left: number; right: number }
 type Row = Span & { y: number }
 
 // 畫筆與游標共用同一組整格範圍。偶數尺寸以游標格和右上鄰格中間為中心。
-function footprint(brush: BrushInput): Row[] {
+type Tip=Pick<BrushInput,'tool'|'shape'|'size'>
+type Restrictions=Pick<BrushInput,'selection'|'conflict'>
+function footprint(brush: Tip): Row[] {
   const n = brush.tool === 'sample' ? 1 : clamp(Math.round(brush.size), 1, 129)
   const middle = (n - 1) / 2, origin = Math.floor(middle)
   return Array.from({ length: n }, (_, row) => {
@@ -45,11 +65,11 @@ function merge(row: Span[], left: number, right: number) {
   row.splice(start, end - start, { left, right })
 }
 
-export class Stroke {
+export class Stroke<B extends Tip=BrushInput> {
   private readonly rows = new Map<number, Span[]>()
   private readonly tip: Row[]
   private last: Point | null = null
-  constructor(readonly brush: BrushInput, readonly width: number, readonly height: number) {
+  constructor(readonly brush: B, readonly width: number, readonly height: number) {
     this.tip = footprint(brush)
   }
 
@@ -108,12 +128,30 @@ export class Stroke {
     return indices
   }
 
-  draw(ctx: CanvasRenderingContext2D, camera: Camera) {
+  draw(ctx: CanvasRenderingContext2D, camera: Camera, rules?:Restrictions) {
     const { left, top, scale } = camera
+    const bounded=rules && (rules.selection || rules.conflict)
+    const first=Math.max(0,Math.floor(-left/scale)),last=Math.ceil((camera.viewportWidth-left)/scale)
     ctx.beginPath()
     for (const [y, row] of this.rows) {
       const py = top + (this.height - 1 - y) * scale
-      for (const span of row) ctx.rect(left + span.left * scale, py, (span.right - span.left) * scale, scale)
+      if (py+scale<0 || py>=camera.viewportHeight) continue
+      for (const span of row) {
+        if (!bounded) {
+          ctx.rect(left + span.left * scale, py, (span.right - span.left) * scale, scale)
+          continue
+        }
+        // 預覽只顯示可落筆的地格，避免未放開時把選區外或已保護的內容蓋住。
+        const end=Math.min(span.right,last)
+        let start=Math.max(span.left,first)
+        for(let x=start;x<end;x++) {
+          const i=y*this.width+x
+          if((!rules.selection||getMask(rules.selection,i,this.width))&&!rules.conflict?.(i)) continue
+          if(x>start)ctx.rect(left+start*scale,py,(x-start)*scale,scale)
+          start=x+1
+        }
+        if(end>start)ctx.rect(left+start*scale,py,(end-start)*scale,scale)
+      }
     }
     ctx.globalAlpha = this.brush.tool === 'paint' ? 1 : .65
     ctx.fill()
@@ -123,12 +161,26 @@ export class Stroke {
 
 // 獨立預覽畫布只負責尚未提交的這一筆及筆尖，避免滑動游標污染地格或匯出預覽。
 export function drawBrush(canvas: HTMLCanvasElement, camera: Camera, brush: BrushInput, stroke: Stroke | null, hover: Point | null) {
-  const { width, height, viewportWidth, viewportHeight, scale } = camera
+  const { viewportWidth, viewportHeight, scale } = camera
   if (!scale) return
   const ctx = context(canvas, viewportWidth, viewportHeight)
+  ctx.save()
+  brush.overlay?.(ctx, camera)
+  ctx.restore()
+  if (brush.interaction) {
+    ctx.save()
+    brush.interaction.draw?.(ctx, camera, hover)
+    ctx.restore()
+    return
+  }
   ctx.fillStyle = brush.tool === 'erase' ? '#ff8c82' : brush.tool === 'release' ? '#67efd4' : brush.color
-  stroke?.draw(ctx, camera)
-  if (!hover) return
+  stroke?.draw(ctx, camera, brush)
+  if (hover) drawTip(ctx,camera,brush,hover)
+}
+
+export function drawTip(ctx:CanvasRenderingContext2D,camera:Camera,
+  brush:Tip&Pick<BrushInput,'enabled'|'selection'|'conflict'>,hover:Point) {
+  const { width, height, scale }=camera
   const tip = footprint(brush)
   const sample = brush.tool === 'sample'
   ctx.beginPath()
@@ -147,6 +199,18 @@ export function drawBrush(canvas: HTMLCanvasElement, camera: Camera, brush: Brus
     ctx.globalAlpha = .22
     ctx.fill()
     ctx.globalAlpha = 1
+    if (brush.conflict || brush.selection) {
+      for (const row of tip) {
+        const y=hover.y+row.y
+        if (y<0 || y>=height) continue
+        for (let x=Math.max(0,hover.x+row.left);x<Math.min(width,hover.x+row.right);x++) {
+          const outside=brush.selection && !getMask(brush.selection,y*width+x,width)
+          if (!outside && !brush.conflict?.(y*width+x)) continue
+          ctx.fillStyle=outside?'#141a2555':'#ff3236ce'
+          ctx.fillRect(camera.left+x*scale,camera.top+(height-1-y)*scale,scale,scale)
+        }
+      }
+    }
   }
   ctx.lineWidth = 3
   ctx.strokeStyle = '#0e1a28c0'

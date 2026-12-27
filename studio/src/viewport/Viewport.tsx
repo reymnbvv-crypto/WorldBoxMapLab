@@ -4,6 +4,7 @@ import { ChevronDown, ChevronsLeftRight, Grid3X3, Layers, Map as MapIcon, Minus,
 import { Camera, clamp, type Point } from './camera'
 import { gridStep, paint, thumbnail, type Overlay } from './paint'
 import { useBrush } from './useBrush'
+import { SelectionOutline } from './SelectionOutline'
 import type { BrushInput } from './brush'
 import css from './Viewport.module.css'
 
@@ -137,7 +138,11 @@ function MapView(props: ViewportProps) {
       e.preventDefault()
       const point = local(e, canvas)
       const pen = activeBrush.current
-      if (pen && e.shiftKey) {
+      if (e.shiftKey && pen?.interaction?.resize) {
+        pen.interaction.resize(e.deltaY<0?1:-1)
+        return
+      }
+      if (pen && !pen.interaction && e.shiftKey) {
         pen.onSize(clamp(pen.size + (e.deltaY < 0 ? 1 : -1), 1, 129))
         return
       }
@@ -224,6 +229,7 @@ function MapView(props: ViewportProps) {
       const canvas = map.current
       if (e.target !== canvas && (e.target !== document.body || document.querySelector('dialog[open]'))) return
       const delta = arrows[e.key]
+      if (brush?.interaction && (delta || e.key==='Enter' || e.key==='Escape')) return
       if (delta && e.target === canvas) {
         const next = {
           x: clamp((x ?? Math.floor(camera.cx)) + delta[0], 0, width - 1),
@@ -301,16 +307,20 @@ function MapView(props: ViewportProps) {
       </div>
     </div>
     <div className={css.surface}>
-      <canvas id={id('map')} ref={map} tabIndex={0} aria-label={brush
+      <canvas id={id('map')} ref={map} tabIndex={0} aria-label={brush?.interaction
+        ? '自由編輯地圖，左鍵操作、右鍵拖曳、滾輪縮放'
+        : brush
         ? '自由編輯地圖，左鍵繪製、右鍵拖曳、滾輪縮放、Shift 加滾輪調整筆刷，方向鍵定位後按 Enter 修改單格'
         : '世界地圖，可拖曳平移、捲動縮放、點選鎖定地格、方向鍵逐格定位'}
-        style={{cursor: dragging ? 'grabbing' : space || pan ? 'grab' : brush && !brush.enabled && brush.tool !== 'sample' ? 'not-allowed' : 'crosshair'}}
+        style={{cursor: dragging ? 'grabbing' : space || pan ? 'grab' : brush?.interaction ? brush.interaction.cursor??'crosshair' :
+          brush && !brush.enabled && brush.tool !== 'sample' ? 'not-allowed' : 'crosshair'}}
         onContextMenu={brush ? e => e.preventDefault() : undefined}
         onPointerDown={brush ? e => {setPin(null); edit.start(e)} : start}
         onPointerMove={brush ? edit.travel : travel} onPointerUp={brush ? edit.stop : stop}
         onPointerCancel={brush ? edit.stop : stop} onLostPointerCapture={brush ? edit.stop : stop}
         onPointerLeave={() => setCursor(null)} />
       {brush && <canvas ref={edit.preview} aria-hidden="true" className={css.brush} />}
+      {brush?.selection && <SelectionOutline mask={brush.selection} camera={camera}/>}
       {mode === 'split' && <>
         {dividerX > 118 && <span className={css.tagLeft}>{leftLabel}</span>}
         {sw - dividerX > 118 && <span className={css.tagRight}>{rightLabel}</span>}

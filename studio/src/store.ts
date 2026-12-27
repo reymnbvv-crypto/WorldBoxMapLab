@@ -2,8 +2,9 @@ import { create } from 'zustand'
 import { engine, selectedOf, type Result, type Variant, type World, type Snapshot, type VariantId } from './engine'
 import type { Settings } from './settings/types'
 import { run } from './worker'
-import { defaultBrush, type Sheet, type Brush, type View } from './editor/model'
+import { defaultBrush, usesSource, type Sheet, type Brush, type View } from './editor/model'
 import { type Frame, readProject, verifyBase, format as projectFormat } from './editor/project'
+import { preserve } from './editor/constraints'
 import { pushHistory } from './editor/history'
 import { original } from './importer/original'
 import { unpackProject } from './editor/storage'
@@ -101,7 +102,8 @@ export const useStudio = create<Workspace>((set,get) => {
     const {current,past,future,resetKey,layer,revision,sheet:oldSheet} = get()
     const old = current?.snapshot, c = next.result.c
     const reset = !old || old.settings.seed!==c.seed || !!old.settings.terrain!==!!c.terrain
-    const sheet=record ? record.sheet : replace ? null : oldSheet
+    const sheet=record ? record.sheet : replace ? null :
+      oldSheet && current ? preserve(oldSheet,selectedOf(current),selectedOf(next)) : oldSheet
     const changed = old && (!same(old,next.snapshot)||sheet!==oldSheet)
     const label=record?.label??(kind==='init'?'初始世界':'更新生成底圖')
     const present={snapshot:next.snapshot,sheet,label}
@@ -181,7 +183,7 @@ export const useStudio = create<Workspace>((set,get) => {
     generate(settings,initial=false) {
       const {sheet,current}=get()
       const previous=current?.snapshot.settings
-      const replace=!!sheet && (!sheet.fill.includes(0)||previous?.width!==settings.width||previous.height!==settings.height)
+      const replace=!!sheet && (!usesSource(sheet)||previous?.width!==settings.width||previous.height!==settings.height)
       if(replace&&!confirm('目前使用空白底圖或尺寸不同。另建世界會換下手繪圖層，可用復原回到工程。繼續嗎？'))
         return Promise.resolve(false)
       return job(settings.terrain ? '依圖片建立世界' : '生成世界與分析地形',async signal => {

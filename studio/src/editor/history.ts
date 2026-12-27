@@ -1,5 +1,5 @@
 import type { Snapshot } from '../engine'
-import type { Sheet } from './model'
+import type { Sheet, Tiles } from './model'
 import type { Frame } from './project'
 
 // 計算新增成本時沿用未變區塊。預算用盡前拒絕這一步，避免為了繼續編輯而默默刪除舊歷史。
@@ -10,12 +10,28 @@ function size(snapshot:Snapshot) {
 }
 function difference(before:Sheet|null,sheet:Sheet|null) {
   if (!sheet || before===sheet) return 0
-  let bytes=256+sheet.layers.length*12
+  const masks=(s:Sheet|null)=>[s?.selection,s?.padding,...(s?.named??[]).map(n=>n.mask),...(s?.zones??[]).map(z=>z.mask)]
+    .filter((mask):mask is Tiles=>!!mask)
+  let bytes=256+sheet.layers.length*12+(sheet.named?.length??0)*160+(sheet.zones?.length??0)*256
+  const previous=new Set(masks(before))
+  const added=[...new Set(masks(sheet))].filter(m=>!previous.has(m))
+  if(added.length) {
+    const pages=new Set<Uint8Array>()
+    for(const m of previous)for(const k in m)pages.add(m[k])
+    for(const m of added)for(const k in m) {
+      bytes+=24
+      if(!pages.has(m[k])) {pages.add(m[k]);bytes+=5500}
+    }
+  }
   if (before?.fill!==sheet.fill) bytes+=sheet.fill.length*8
-  for (const l of sheet.layers) {
-    const old=before?.layers.find(o=>o.id===l.id)
+  const list=sheet.retained?[...sheet.layers,sheet.retained]:sheet.layers
+  for (const l of list) {
+    const old=l===sheet.retained?before?.retained:before?.layers.find(o=>o.id===l.id)
     if (old===l) continue
     bytes+=256
+    if (l.detail&&old?.detail!==l.detail)for (const k in l.detail) {
+      if(l.detail[k]!==old?.detail?.[k]) bytes+=21900
+    }
     if (old?.tiles===l.tiles) continue
     for (const k in l.tiles) {
       bytes+=24
