@@ -1,0 +1,60 @@
+.editor {display:flex;flex:1;flex-direction:column;min-height:0;min-width:0;font-size:13px}
+.title,.heading,.row,.bottom,.count,.history,.summary,.body summary,.body label {
+  display:flex;align-items:center;gap:7px;min-width:0
+}
+.title {font-weight:700;font-size:17px;border-bottom:1px solid var(--line);padding:0 var(--edge);min-height:49px;gap:9px}
+.title>svg,.heading>svg {color:var(--mint)}
+.title button {margin-left:auto;padding:4px 0 4px 4px;color:#c1cfda;font-size:12px;font-weight:400;gap:5px}
+.title button svg,.bottom button svg {width:16px;height:16px}
+.body {overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;flex:1}
+.part {padding:13px var(--edge);border-bottom:1px solid var(--line)}
+.heading strong {font-size:14px}
+.detail,.history small {margin-left:auto;font-size:12px;color:var(--dim);white-space:nowrap}
+.colors {display:flex;gap:5px;margin:13px 2px 15px}
+.colors button {flex:1;min-width:0;height:29px;border-radius:4px;position:relative}
+.colors button:hover,.colors button[aria-pressed=true] {outline:2px solid var(--text);outline-offset:1px}
+.colors button[aria-pressed=true]::after {content:'';width:5px;height:5px;background:#fff;box-shadow:0 1px 3px #13191b;border-radius:50%}
+.row {gap:5px;margin:10px 0}
+.row strong {font-weight:400;font-size:13px;margin-right:6px}
+.row button,.bottom button,.history button,.body details button {
+  border:1px solid #3a444f;background:var(--control);min-height:32px;font-size:12px;gap:4px;flex:1
+}
+.row button[aria-pressed=true] {color:var(--mint);background:#223d39;border-color:#44746a}
+.row input[type=range] {accent-color:var(--mint);height:20px;flex:1;min-width:48px}
+.row input[type=number] {width:59px;text-align:center;color:var(--text);border:1px solid var(--line);background:#151a1f;border-radius:5px;height:31px;margin-left:6px}
+.hint,.warn,.count,.body details,.body p {font-size:12px;line-height:1.65;color:var(--dim);white-space:normal}
+button.hint {color:var(--mint)}
+.warn {color:#f1c488}
+.count {padding-top:7px;gap:4px}
+.count span,.history span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.count strong {margin-left:auto;font-weight:500;color:var(--text)}
+.history button {flex:0 0 32px}
+.history span {font-size:12px}
+.body details {margin-top:11px}
+.body summary {cursor:pointer;list-style:none;padding:3px 0}
+.body summary svg:last-child {margin-left:auto}
+.body details[open] summary svg:last-child {transform:rotate(180deg)}
+.body input[type=checkbox] {accent-color:var(--mint)}
+.body label {color:var(--text);margin-top:6px;cursor:pointer}
+.body details button {padding:0 12px}
+.bottom {flex:none;padding:12px var(--edge);border-top:1px solid var(--line)}
+.bottom button {min-height:36px;flex:auto}
+.form {display:flex;flex-direction:column;gap:16px}
+.fields {display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.summary {font-size:13px;color:var(--dim);justify-content:space-between}
+.summary strong {font-size:16px;color:var(--mint)}
+.form p.warn {color:#f2c383}
+@media (max-width:850px) {
+  .title {padding-right:50px}
+  .row button,.bottom button {min-height:36px}
+}
+@media (max-height:760px) {
+  .title {min-height:44px}
+  .part,.bottom {padding-block:9px}
+  .row {margin:7px 0}
+  .colors {margin-block:10px}
+  .colors button {height:24px}
+}
+
+.count button {margin-left:4px;padding:2px 7px;border:1px solid var(--line);border-radius:4px}
+.count button[aria-pressed=true] {background:#223d39;color:var(--mint)}

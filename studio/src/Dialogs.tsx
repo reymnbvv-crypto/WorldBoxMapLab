@@ -11,7 +11,7 @@ const install=<div className={css.install}><p>Windows 存檔目錄</p>
 
 export const classicUrl=new URL(/\/studio\/(index\.html)?$/.test(location.pathname)?'../classic/':'./classic/',location.href).href
 
-function download(file:Blob,filename:string) {
+export function download(file:Blob,filename:string) {
   const href=URL.createObjectURL(file)
   const a=document.createElement('a')
   a.href=href
@@ -45,7 +45,7 @@ export function Dialog({title,children,close,wide=false,locked=false}: {
   </dialog>
 }
 
-export function ExportDialog({target,close}: {target:GameMap,close:()=>void}) {
+export function ExportDialog({target,close,edited}: {target:GameMap,close:()=>void,edited?:boolean}) {
   const [name,setName]=useState(target.name)
   const [slot,setSlot]=useState('')
   const [folder,setFolder]=useState(true)
@@ -80,6 +80,7 @@ export function ExportDialog({target,close}: {target:GameMap,close:()=>void}) {
       {install}
       <button className="primary" onClick={()=>download(done.zip,done.filename)}><Download size={16}/>再次下載</button>
     </div> : <form className={css.form} onSubmit={e=>{e.preventDefault();if(info&&!busy)void submit(info)}}>
+      {edited&&<p>匯出自由編輯的底圖與所有可見圖層。隱藏的圖層與操作歷史只保留在工程檔。</p>}
       <p>WorldBox v17 · {target.w} × {target.h} 格 · {format(target.plantCount??0)} 筆植被</p>
       <label>世界名稱<input id="worldName" required maxLength={64} value={name} onChange={e=>setName(e.target.value)}/></label>
       <div className={css.pair}>
@@ -106,12 +107,12 @@ export function ExportDialog({target,close}: {target:GameMap,close:()=>void}) {
 export function HelpDialog({close,prompts}:{close:()=>void,prompts?:(()=>void)}) {
   return <Dialog title={'WorldBox 地圖工坊　v'+__STUDIO_VERSION__} close={close}>
     <div className={css.form}>
-      <h3>4.5B · 網頁版</h3>
-      <p>可生成世界、比較方案、用圖片建立地形，或預覽和套用水深。資料只在這個分頁運算。離開前請儲存設定檔，之後可從「檔案」重建地圖。</p>
+      <h3>5A · 網頁版</h3>
+      <p>自由編輯時用左鍵繪製、右鍵移動視角。手繪疊在生成底圖上，最小 1 × 1 格。儲存工程會包含編輯歷史與可用的匯入原圖，分享前可改用「儲存設定檔」。本機備份可從「檔案 → 工程備份」還原。</p>
       <dl className={css.keys}>{[
         ['任意倍率平移','直接拖曳'],['以游標為中心縮放','滾輪'],['適合視窗','0'],['格線','G'],
-        ['鎖定地格／解除','點按／Esc'],['查詢／平移工具','V／H'],['專注模式','F'],['工作區','1／2／3'],
-        ['儲存／載入設定','Ctrl + S／O'],['復原／重做','Ctrl + Z／Shift + Z'],
+        ['鎖定地格／解除','點按／Esc'],['查詢／平移工具','V／H'],['專注模式','F'],['工作區','1／2／3／4'],
+        ['筆刷／擦除／吸管','B／E／I'],['筆刷大小','[ ／ ] 或 Shift ＋ 滾輪'],['取消一筆','Esc'],['儲存／開啟','Ctrl + S／O'],['復原／重做','Ctrl + Z／Shift + Z'],
       ].map(([name,key])=><div key={key}><dt>{name}</dt><dd>{key}</dd></div>)}</dl>
       <p>在「檔案」讀取與比較存檔、查看統計或製作範例。「圖片匯入」的進階匯入支援高度和圖例。生成後在「地圖調整」選取分區、重算地形或保護已完成的區域。</p>
       {prompts&&<button className="secondary" id="guidePrompts" onClick={prompts}>開啟 AI 圖片提示詞</button>}

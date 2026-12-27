@@ -2,16 +2,16 @@
 
 在瀏覽器中生成世界、比較陸路與航道，再將選定的地圖匯出為 WorldBox 存檔。這是非官方工具，檔案只在瀏覽器內處理。
 
-**網頁版 v0.18.0 · Studio 4.5B** · 地形演算法 v0.6.11 · 匯出格式 `saveVersion = 17`
+**網頁版 v0.19.0 · Studio 5A** · 地形演算法 v0.6.11 · 匯出格式 `saveVersion = 17`
 
-[開啟線上工坊](https://reymnbvv-crypto.github.io/WorldBoxMapLab/) · [4.5B 功能核對表](./TECHNICAL.md#v0180) · [舊版 v0.16.0](https://reymnbvv-crypto.github.io/WorldBoxMapLab/classic/) · [試用地圖調整](#workshop) · [連續漸層與混合圖例](./TECHNICAL.md#v0141) · [圖例擷取與高度分布](./TECHNICAL.md#v0140) · [山脊與高原判定](./TECHNICAL.md#v0131) · [高度約束與指定陸塊重抽](./TECHNICAL.md#v0130) · [自訂提示詞與水深來源](./TECHNICAL.md#v0121) · [圖片高度還原與測試](./TECHNICAL.md#v0120) · [半島試用設定](./docs/peninsula.json) · [山系對照測試](./TECHNICAL.md#v0110)
+[開啟線上工坊](https://reymnbvv-crypto.github.io/WorldBoxMapLab/) · [開始自由編輯](#editor) · [4.5B 功能核對表](./TECHNICAL.md#v0180) · [舊版 v0.16.0](https://reymnbvv-crypto.github.io/WorldBoxMapLab/classic/) · [試用地圖調整](#workshop) · [連續漸層與混合圖例](./TECHNICAL.md#v0141) · [圖例擷取與高度分布](./TECHNICAL.md#v0140) · [山脊與高原判定](./TECHNICAL.md#v0131) · [高度約束與指定陸塊重抽](./TECHNICAL.md#v0130) · [自訂提示詞與水深來源](./TECHNICAL.md#v0121) · [圖片高度還原與測試](./TECHNICAL.md#v0120) · [半島試用設定](./docs/peninsula.json) · [山系對照測試](./TECHNICAL.md#v0110)
 
 ![歐洲型「遠島 134」的遊戲地格，16 × 9 區塊](./docs/coast.png)
 
 <a id="studio"></a>
-## Studio 4.5B 操作導覽 · v0.18.0
+## Studio 5A 操作導覽 · v0.19.0
 
-[開啟 Studio](https://reymnbvv-crypto.github.io/WorldBoxMapLab/) 進入「晨星 731」。桌機和橫向平板優先，窄螢幕可以收起設定面板。**任何倍率都能直接拖曳**，四角都可移到畫面中央。滾輪以游標為中心縮放，按 `0` 回到全圖、`G` 切換格線、`F` 切換專注模式。點格鎖定，方向鍵逐格移動，`Esc` 解除。
+[開啟 Studio](https://reymnbvv-crypto.github.io/WorldBoxMapLab/) 進入「晨星 731」。桌機和橫向平板優先，窄螢幕可以收起設定面板。**任何倍率都能拖曳**，自由編輯用右鍵，其他工作區用左鍵。四角都可移到畫面中央。滾輪以游標為中心縮放，按 `0` 回到全圖、`G` 切換格線、`F` 切換專注模式。查詢工具可點格鎖定，方向鍵逐格移動，`Esc` 解除。
 
 | 想做的事 | 操作方式 |
 | --- | --- |
@@ -20,12 +20,31 @@
 | 依照圖片建立世界 | 在「圖片匯入」選取 PNG 或 JPEG，確認海陸及可信度，可拖曳分隔線比對原圖。選擇忠實海陸或依輪廓生成，按「套用並生成」。 |
 | 匯入高度與色帶 | 「圖片匯入 → 進階匯入」可校準灰階、色票或漸層，保存圖例範本。按「提示詞」可編寫與備份文字範本。 |
 | 編輯圖片世界 | 生成後到「地圖調整 → 分區」。在大陸分區圖上點陸地，調整區數、查看骨架。進入依輪廓生成或高度還原後，可切換山川或高度、環境、重算和測點。 |
+| 手繪與分層 | 選[自由編輯](#editor)，在現有地圖上作畫，或建立空白世界。按右鍵拖曳視角，左鍵落筆。 |
 | 修改現有地形 | 到「地圖調整」，在左側選分層、島嶼、海岸、水深、重塑、保護或恢復。隨機世界另有「局部」，可快速重算或新增島嶼。 |
 | 讀取與比對存檔 | 「檔案」可讀取存檔、比對遊戲重存結果、檢查地格分布、開啟範例與測試地圖。可拖入 ZIP、資料夾或存檔檔案。 |
 | 單獨調整海洋 | 在「地圖調整」選擇水深模式與參數，預覽新舊地圖，切換「水深差異」找出改變級別的地格。取消會保留原圖，套用後仍可復原、重做。 |
-| 保存與匯出 | 「儲存」下載可重建的 JSON。「檔案 → 載入設定檔」能讀取舊設定，例如[半島](./docs/peninsula.json)與[重塑世界](./docs/remodel.json)。「匯出世界」另建 WorldBox v17 五檔 ZIP。 |
+| 保存與匯出 | 未手繪時「儲存」下載可重建的 JSON。自由編輯時「儲存工程」下載 .wblab。「檔案 → 載入設定檔」能讀取舊設定，例如[半島](./docs/peninsula.json)與[重塑世界](./docs/remodel.json)。「匯出世界」另建 WorldBox v17 五檔 ZIP。 |
 
-Studio 透過網站開啟，地圖運算和存檔處理都在本機完成。關閉分頁前請下載設定，復原歷史、候選圖與最近使用的原圖只保留在目前分頁。原有的 [Studio 書籤](https://reymnbvv-crypto.github.io/WorldBoxMapLab/studio/) 也可繼續使用。[功能核對與驗收範圍](./TECHNICAL.md#v0180)
+Studio 透過網站開啟，地圖運算和存檔處理都在本機完成。關閉分頁前請下載工程或設定。批量候選尚未納入工程，請先選用想保留的世界。原有的 [Studio 書籤](https://reymnbvv-crypto.github.io/WorldBoxMapLab/studio/) 也可繼續使用。[功能核對與驗收範圍](./TECHNICAL.md#v0180)
+
+<a id="editor"></a>
+## 自由編輯 · 5A
+
+1. 按「自由編輯」或數字鍵 `4`。可直接在生成或匯入的地圖上畫，也可按「空白世界」指定底色與尺寸。每個區塊有 64 × 64 格。「擴充」可以在四邊加上區塊，向西或向南擴充會平移原座標。
+2. 選左側「陸地」或「海洋」，右側色票可切換三種水深、沙地、高低土與山地。筆刷預設 1 × 1 格，可選圓形、方形或菱形。左鍵繪製，右鍵或中鍵平移，滾輪縮放。`Shift` 加滾輪或 `[`、`]` 調整尺寸。按住 `Shift` 連接上一筆，`Alt` 點選取色，`Esc` 取消當前一筆。單指畫、雙指平移縮放，可開啟觸控筆優先。
+3. 按「＋圖層」分開繪製。上層優先。拖曳把手排序或加入群組，也可用上下箭頭和「所在群組」。雙擊圖層名稱可改名。選取群組後可加入成員、整組隱藏、鎖定、複製或合併。「透視」調整預覽不透明度，匯出仍使用可見圖層的實際地格。
+4. 「擦除」只移除目前圖層的修改。「交回」移除範圍內所有可編輯圖層的修改，保留鎖定和隱藏內容。海洋筆刷會覆寫地格。可在畫布左上切換「未手繪的底圖」。每次落筆、編組或擴充可按 `Ctrl+Z` 復原，`Ctrl+Shift+Z` 重做。
+5. 地圖調整、分析及地勢等視圖顯示生成底圖。相同尺寸更新生成底圖會保留手繪。空白世界或生成尺寸不同時會先詢問是否另建。請在「自由編輯 → 遊戲地格」看合成及匯出結果。手繪後的山川水系連動與重新評分尚未實作。
+
+| 要保留的內容 | 使用方式 |
+| --- | --- |
+| 可繼續創作的完整工程 | 自由編輯中按 `Ctrl+S` 或「檔案 → 儲存工程檔」。將 `.wblab` 拖回畫布或用「開啟工程檔」。包含當前生成底圖、圖層、筆刷、視角與復原／重做歷史。工程會保存目前世界可取得的匯入原圖及歷史設定，分享前請留意。 |
+| 手繪結果及設定 | 「檔案 → 儲存設定檔」下載 JSON，不含歷史或原圖。含手繪的設定需用 5A 或更新版本。無手繪的舊設定沿用原格式。 |
+| 自動或命名備份 | 「檔案 → 工程備份」可保存命名版本、下載、還原或刪除。編輯有變更時每 3 分鐘自動保存，網站共保留最近 5 份自動備份，另保留手動版本。資料只存在這個瀏覽器，清除網站資料會刪除備份。 |
+| 遊戲世界 | 「匯出世界」下載含可見編輯圖層的 WorldBox v17 五檔 ZIP。地格被手動畫筆覆蓋時會一併清除該格原有的冰雪與植被。 |
+
+完整工程解壓後上限 192 MiB，設定檔上限 24 MiB。操作歷史接近預算時請先下載工程，再用「編輯 → 清除操作歷史」保留目前成果繼續工作。[5A 驗收與限制](./TECHNICAL.md#v0190)
 
 ## 離線使用 v0.16.0
 
@@ -282,7 +301,7 @@ GitHub Pages 發布流程會執行前三項，本機不必為每次修改預跑�
 | --- | --- |
 | `npm test` | 程式語法、前端資源、文件連結、歷史設定、G35 島嶼與氣候、G41 局部重算與加島、G43 外部地形格式、G45 辨識與補洞、G46 地格化、G49 與 G49a 陸塊分區和骨架、G52 至 G55 輪廓地形、水系、生態、分層重算及設定重建、[G58 半島與獨立山系](./TECHNICAL.md#v0110)、[G60、G61 高度辨識與還原](./TECHNICAL.md#v0120)、[水深來源](./TECHNICAL.md#v0121)、[G65 高度約束及重抽](./TECHNICAL.md#v0130)、[G66 山脊、高原和山口](./TECHNICAL.md#v0131)、[G67～G69 圖例、色差和高度分布](./TECHNICAL.md#v0140)、[G71～G73 連續漸層](./TECHNICAL.md#v0141)、[G75～G77 地圖調整](./TECHNICAL.md#v0150) 與 [G79、G80、G82 自然海底與重塑](./TECHNICAL.md#v0160) |
 | `npm run test:browser` | G39 離線匯出與個人資料隔離、記憶體封裝、G42 加島與批量生成、G44 外部地形離線往返、G47 圖片匯入與匯出、G50 選取與分區、G56 兩種圖片生成方式、山系切換、重算與測點、[G59 預覽拖曳與縮放](./TECHNICAL.md#v0111)，含窄螢幕與網站子路徑，以及 [G62 提示詞與範本](./TECHNICAL.md#v0121)、[G63 高度圖操作、地格切換、重抽與匯出](./TECHNICAL.md#v0131)、[G70 圖例與裁切](./TECHNICAL.md#v0140)、[G74 雙漸層操作](./TECHNICAL.md#v0141)、[G75、G76、G78 調整及返回匯入](./TECHNICAL.md#v0150) 與 [G81、G83 海底、重塑和保護區](./TECHNICAL.md#v0160) |
-| `npm run test:studio` | 建置後檢查新舊版逐格一致、五檔匯出、視野、設定、圖片生成、水深與批量。單測可於建置後執行 `node tests/run-studio.cjs viewport`，另可選 `parity`、`settings`、`source`、`workspace`、`analysis`、`importer`、`terrain`、`workshop`、`saves`、`versions` 或選跑的 `benchmark` |
+| `npm run test:studio` | 建置後檢查新舊版逐格一致、五檔匯出、視野、設定、圖片生成、水深與批量。單測可於建置後執行 `node tests/run-studio.cjs viewport`，另可選 `parity`、`settings`、`source`、`workspace`、`analysis`、`importer`、`terrain`、`workshop`、`saves`、`versions`、`brush`、`layers`、`project`、`backup` 或選跑的 `benchmark` |
 | `node tests/altimetry.cjs --large`、`node tests/elevation.cjs --large` | 大圖辨識、最大格網的生成與設定重載。另備三張灰階與三張分層設色圖可執行 [G64](./TECHNICAL.md#v0120) |
 | `node tests/spine.cjs --large`、`node tests/divisions.cjs --large` | 23 × 13 區塊的全陸、碎島、長蛇與雙岸各 16 區。另備九張測試圖可執行 [G48](./TECHNICAL.md#v080)、[G51](./TECHNICAL.md#v090) 和 [G57](./TECHNICAL.md#v0100) |
 | `node tests/contour-relief.cjs --large`、`node tests/contour-flow.cjs --large`、`node tests/contour-life.cjs --large`、`node tests/contour-browser.cjs --large` | 最大尺寸、跨區山系與河道、微型島群配額及大型雙岸地圖的離線匯出 |

@@ -46,7 +46,8 @@ export class Camera {
 
   magnify(factor: number, anchor?: Point) {
     const prev = this.scale
-    this.zoom = clamp(this.zoom * factor, .5, Math.max(32, this.width / 8))
+    // 向南北擴充的狹長世界也要能放大到看清 1×1 地格。
+    this.zoom = clamp(this.zoom * factor, .5, Math.max(32, this.width / 8, this.height / 8))
     if (!anchor || !prev) return
     // 保持游標下的地格位置。按鈕及鍵盤沒有傳入 anchor，保留原視野中心。
     const shift = 1 / prev - 1 / this.scale

@@ -117,7 +117,7 @@ function Editor({world,tab,notify,onMap,onAccept,onTab,step,remember}: Props & {
     if (!step) return
     // 一般復原與工具列共用歷史，保留重做。超過歷史容量的快照仍可復原最近的調整。
     const studio = useStudio.getState()
-    if (studio.past.at(-1) === step.before) {
+    if (studio.past.at(-1)?.snapshot === step.before && studio.current?.snapshot!==step.before) {
       void studio.history('undo').then(ok => { if (ok) { show('terrain'); notify('已復原上一步。') } })
       return
     }

@@ -1,0 +1,123 @@
+.panel {
+  --key: 32px;
+  --pick: #25433f;
+  min-width: 0;
+  color: var(--text);
+  font-size: var(--label);
+}
+.panel button { min-height: var(--key); min-width: var(--key); font: inherit; }
+.heading, .row, .actions, .group, .base, .rename {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.heading { gap: 6px; margin: 0 0 7px; }
+.heading > svg { color: var(--mint); }
+.heading small, .select small {
+  font-size: 11px;
+  color: var(--dim);
+  margin-right: auto;
+}
+.heading button {
+  font-size: 12px;
+  border: 1px solid #3a444f;
+  background: var(--control);
+  gap: 4px;
+  padding: 0 8px;
+}
+.heading button:hover:enabled { color: var(--mint); border-color: #427565; }
+.stack { background: var(--bg); border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.list {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #485668 transparent;
+  max-height: clamp(170px,32dvh,360px);
+}
+.row {
+  position: relative;
+  min-height: calc(var(--key) + 5px);
+  padding: 2px 4px 2px 2px;
+  border-bottom: 1px solid #2a333c;
+}
+.row[aria-current=true] { box-shadow: inset 3px 0 var(--mint); background: var(--pick); }
+.row[aria-current=false]:hover { background: #202932; }
+.row[data-muted=true] .select, .row[data-muted=true] [data-eye] { color: #8c99a8; }
+.row[data-parent] .select { padding-left: 19px; }
+.row[data-parent] .select::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 9px;
+  width: 6px;
+  height: calc(50% + 3px);
+  border-left: 1px solid #48535e;
+  border-bottom: 1px solid #48535e;
+  border-radius: 0 0 0 3px;
+}
+.row[data-parent]:has(+ .row[data-parent]) .select::before { height: calc(100% + 5px); border-bottom: none; border-radius: 0; }
+.panel .select {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  justify-content: flex-start;
+  gap: 7px;
+  padding: 0 6px;
+  color: #dce6ef;
+}
+.select span { overflow: hidden; text-overflow: ellipsis; }
+.select small { margin: 0 2px 0 auto; }
+.select svg { color: var(--dim); }
+.row[data-kind=group] .select { padding-left: 0; }
+.row[data-kind=group] .select svg { color: #deb578; }
+.row[aria-current=true] .select, .row[aria-current=true] .select svg { color: var(--mint); }
+.drag {
+  align-self: stretch;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 3px;
+  color: #526170;
+}
+.drag[draggable=true] { cursor: grab; }
+.drag[draggable=true]:hover { color: #99a9b9; }
+.drag[draggable=false] { opacity: .4; }
+.row [data-fold] { min-width: 22px; }
+.row [data-lock] { color: #7e8e9f; }
+.row [data-lock][aria-pressed=true] { color: #eac482; }
+.row[data-drop]::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.row[data-drop=before]::after { border-top: 2px solid var(--mint); }
+.row[data-drop=after]::after { border-bottom: 2px solid var(--mint); }
+.row[data-drop=inside]::after { border: 1px dashed var(--mint); background: #61e2c114; }
+.rename { width: 100%; padding-left: 5px; }
+.rename input, .group select {
+  min-width: 0;
+  flex: 1;
+  height: var(--key);
+  padding: 0 7px;
+  background: var(--control);
+  border: 1px solid #3f4a56;
+  border-radius: 5px;
+  color: #dce6ef;
+}
+.rename input:focus-visible { outline-offset: -1px; }
+.rename button:first-of-type { color: var(--mint); }
+.base { min-height: var(--key); padding: 0 13px 0 calc(var(--key) + 28px); gap: 8px; color: var(--dim); }
+.base small { margin-left: auto; font-size: 11px; }
+.actions { justify-content: space-evenly; border-top: 1px solid var(--line); background: #20272e; padding: 3px; }
+.actions i { width: 1px; height: 15px; background: #3a4651; }
+.actions button:hover:enabled { color: var(--mint); }
+.actions button:last-child:hover:enabled { color: #ffac9b; background: #ffac9b12; }
+.group { margin-top: 8px; gap: 10px; }
+.group, .panel p { color: var(--dim); font-size: 12px; }
+.panel p { margin: 8px 0 0; }
+@media (pointer:coarse), (max-width:850px) {
+  .panel { --key: 38px; }
+  .panel .actions button { min-width: 0; flex: 1; }
+  .drag { padding: 0 1px; }
+}

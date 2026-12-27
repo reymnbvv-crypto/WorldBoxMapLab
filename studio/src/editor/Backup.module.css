@@ -1,0 +1,26 @@
+.backups {display:flex;flex-direction:column;gap:12px;min-width:0}
+.backups form,.summary,.actions,.backups li {display:flex;align-items:center}
+.backups form {gap:8px}
+.backups form input {flex:1;font-size:13px}
+.backups form button {padding:0 12px;min-height:38px}
+.backups [role=status] {color:var(--mint);font-size:13px;overflow-wrap:anywhere}
+.summary {justify-content:space-between;margin-top:6px;font-size:13px;color:var(--dim)}
+.backups ul {margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.backups li {justify-content:space-between;padding:12px 0;gap:6px;border-bottom:1px solid var(--line)}
+.caption {min-width:0;display:grid;gap:3px;flex:1}
+.caption strong,.caption small {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.caption strong {font-size:14px;font-weight:600}
+.caption small {color:#a8b4c2;font-size:12px}
+.caption svg {margin-right:4px;vertical-align:-2px}
+.actions {gap:3px}
+.actions button {width:32px;height:34px}
+.actions button:first-child {width:auto;min-height:34px;padding:0 9px;gap:5px}
+.actions button:last-child:hover:enabled {background:#d944301c;color:#ffad9c}
+.empty {text-align:center;color:var(--dim);padding:24px;background:var(--bg);border-radius:6px}
+.backups footer p {font-size:12px}
+@media (max-width:510px) {
+  .backups li {align-items:stretch;flex-direction:column}
+  .actions {justify-content:flex-end;gap:8px}
+  .actions button {height:38px;min-width:38px}
+  .backups form button {padding:0 8px;gap:5px}
+}

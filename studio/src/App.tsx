@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
-  Layers, Palmtree, Shell, Mountain, ShieldCheck, History, MapPin, Split, SwatchBook, ChartPie, Files, FileSearch, MessageSquareText,
+  Brush, Archive, FilePlus2, Scaling, Eraser, Pipette, LandPlot, Layers, Palmtree, Shell, Mountain, ShieldCheck, History, MapPin, Split, SwatchBook, ChartPie, Files, FileSearch, MessageSquareText,
   Ban, ChartNoAxesCombined, Check, ChevronDown, CircleHelp, Dices, Download, Earth, ExternalLink,
   FileBox, FolderOpen, GalleryHorizontalEnd, Hand, ImageUp, Image as Picture, Info, LoaderCircle, Maximize,
   Menu, Minimize, MountainSnow, MousePointer2, PanelRight, Redo2, RotateCcw, Save, Scan, ScanSearch,
@@ -18,13 +18,18 @@ import { WorkshopPanel, type Tab as WorkshopTab } from './workshop'
 import { TerrainPanel } from './terrain'
 import type { ToolMap } from './toolMap'
 import { classicUrl, ExportDialog, HelpDialog, saveSettings } from './Dialogs'
+import { EditorPanel } from './editor/EditorPanel'
+import { useEditor } from './editor/useEditor'
+import { Backup } from './editor/Backup'
+import { CanvasDialog } from './editor/CanvasDialog'
+import { land, sea } from './editor/model'
 import { Analysis } from './Analysis'
 import { BatchDialog } from './BatchDialog'
 import icon from './generated/island.svg'
 import css from './Shell.module.css'
 
 const modes=[
-  ['world','世界生成',Earth],['import','圖片匯入',ImageUp],['ocean','地圖調整',SlidersHorizontal],
+  ['world','世界生成',Earth],['import','圖片匯入',ImageUp],['ocean','地圖調整',SlidersHorizontal],['edit','自由編輯',Brush],
 ] as const
 const tools={
   world:['世界','世界設定',Earth], geology:['山川','山川與水系',MountainSnow],
@@ -32,7 +37,7 @@ const tools={
 } as const
 type Tab=keyof typeof tools
 type Mode=typeof modes[number][0]
-type Modal='help'|'export'|'batch'|null
+type Modal='help'|'export'|'batch'|'backups'|'blank'|'expand'|null
 type Zone=Pick<BiomeZone,'id'|'r'>
 type MenuItem=[string,LucideIcon,()=>void,string?,boolean?,string?]
 type SaveRequest={kind:'open'|'compare'|'stats'|'example'}
@@ -81,6 +86,8 @@ export function App() {
   const [menu,flip]=useState('')
   const [modal,show]=useState<Modal>(null)
   const [pan,setPan]=useState(false)
+  const editing=mode==='edit'
+  const editor=useEditor(editing,pan,setPan)
   const [panel,setPanel]=useState(()=>!compact())
   const [full,setFull]=useState(false)
   const [side,setSide]=useState<number>()
@@ -98,8 +105,8 @@ export function App() {
   const sourceActive=mode==='ocean'&&!analysis&&adjust==='divisions'&&!!c?.terrain
   const workshopTab=mode==='ocean'&&!analysis&&adjust!=='water'&&adjust!=='divisions'?adjust:null
   const tool=sourceActive?terrainMap:workshopTab?workMap:null
-  const blocked=!!(busy||dirty||preview||showingImage||!current||tool?.locked||tool?.busy)
-  const locked=!!(busy||tool?.busy)
+  const blocked=!!(editor.saving||editor.drawing||busy||dirty||preview||showingImage||!current||tool?.locked||tool?.busy)
+  const locked=!!(editor.drawing||editor.saving||busy||tool?.busy)
   const returnImage=()=>importing({kind:'reopen',recipe:c?.imageImport})
   useEffect(()=>{
     if (tool?.placing) {setPan(false);if(compact())setPanel(false)}
@@ -110,7 +117,17 @@ export function App() {
   useEffect(()=>{
     if ((!c?.terrain && adjust==='divisions')||(c?.terrain&&adjust==='adjust')) selectAdjust('water')
   },[c,adjust])
-  const noExport=blocked||!!selected?.reasons.length
+  const noExport=blocked||!!(selected?.reasons.length&&(!state.sheet||state.sheet.fill.includes(0)))
+  const hasProject=!!state.sheet||editing
+  const enterEditor=()=>{
+    setMode('edit');setPan(false);analyse(false);focus(undefined);setZone(null);setFull(false)
+    setPanel(!compact());useStudio.setState({layer:'terrain'})
+  }
+  const restore=async(data:unknown)=>{
+    const ok=await state.restoreProject(data)
+    if (ok) enterEditor()
+    return ok
+  }
   const allowBatch=!blocked&&!c?.terrain
   const togglePanel=()=>{setPanel(!panel||full);setFull(false)}
   const open=(key:Modal)=>show(key)
@@ -118,8 +135,9 @@ export function App() {
   const history=(step:'undo'|'redo')=>{
     if (!blocked) void state.history(step).then(ok=>{if(ok) {focus(undefined);setZone(null)}})
   }
-  const save=()=>{
+  const save=(json=false)=>{
     if (!blocked && current && selected) {
+      if (hasProject&&(!json||state.sheet)) {void editor.save(json);return}
       try {
         saveSettings(current.snapshot,selected.data.name)
         notify('已下載設定檔，包含選定方案。')
@@ -129,7 +147,9 @@ export function App() {
   const load=async(value:File|Snapshot)=>{
     if (locked||preview||tool?.locked) return
     if (dirty&&!confirm('載入會取代尚未套用的設定，確定繼續？')) return
+    if (state.revision && !confirm('載入檔案會換下目前的編輯內容。請先儲存工程，確定載入嗎？')) return
     if (await state.load(value)) {
+      if (useStudio.getState().sheet) {enterEditor();return}
       const source=useStudio.getState().current?.result.c.terrain
       selectAdjust('water');setMode(source?'ocean':'world');setTab('world');analyse(false);focus(undefined);setZone(null)
       if (compact()) setPanel(false)
@@ -168,7 +188,10 @@ export function App() {
     if (next!==mode&&tool?.locked) {setPanel(true);notify('請先套用或取消目前的調整。');return}
     if (next!==mode && preview) { notify('請先套用或取消水深預覽。');setPanel(true);return }
     if (next!==mode && dirty) { notify('請先套用或重設世界設定。');setPanel(true);analyse(false);return }
+    if (next==='edit'||mode==='edit') setPan(false)
+    if(state.sheet&&mode!==next&&next==='ocean') notify('地圖調整顯示生成底圖。回「自由編輯」查看手繪合成結果。')
     setMode(next);analyse(false);setPanel(true);setFull(false);setZone(null);focus(undefined);selectSection('')
+    if (next==='edit'&&compact()) setPanel(false)
     if (mode!==next) useStudio.setState({layer:'terrain'})
   }
   function selectTab(to:Tab) {
@@ -229,6 +252,9 @@ export function App() {
       if (modal||document.querySelector('dialog[open]')||!e.dataTransfer||e.defaultPrevented) return
       if (mode==='import'&&(e.target as HTMLElement).closest('#sourceImage')) return
       const files=[...e.dataTransfer.files]
+      if(files.length===1&&/\.wblab$/i.test(files[0].name)) {
+        e.preventDefault();void load(files[0]);return
+      }
       if (!files.length||!files.every(f=>f.type.startsWith('image/')||/\.(png|jpe?g|webp)$/i.test(f.name)))return
       e.preventDefault()
       if(blocked&&!showingImage){notify('請先完成目前的設定或預覽。');return}
@@ -261,9 +287,18 @@ export function App() {
         if(k==='z'||k==='y') {e.preventDefault();history(k==='y'||e.shiftKey?'redo':'undo')}
         return
       }
+      if(editing) {
+        if(k==='b'||k==='v') editor.pick('paint')
+        if(k==='e') editor.pick('erase')
+        if(k==='i') editor.pick('sample')
+        if(k==='['||k===']'){
+          editor.setBrush({size:Math.max(1,Math.min(129,state.brush.size+(k==='['?-1:1)))})
+          e.preventDefault()
+        }
+      }
       if (k==='f') setFull(!full)
       if (k==='h'||k==='v') setPan(k==='h')
-      if (/^[123]$/.test(k)) switchMode(modes[+k-1][0])
+      if (/^[1234]$/.test(k)) switchMode(modes[+k-1][0])
     }
     window.addEventListener('dragover',drag)
     window.addEventListener('drop',drop)
@@ -279,7 +314,11 @@ export function App() {
   const noUndo=blocked||!state.past.length, noRedo=blocked||!state.future.length
   const fileMenu:MenuItem[]=[
     ['載入設定檔',FolderOpen,()=>file.current?.click(),'Ctrl O',!!(locked||preview||tool?.locked)],
-    ['儲存設定檔',Save,save,'Ctrl S',blocked],['匯出世界',Download,()=>open('export'),'',noExport],
+    ['儲存設定檔',Save,()=>save(true),hasProject?'':'Ctrl S',blocked,'saveJson'],['匯出世界',Download,()=>open('export'),'',noExport],
+    ['新建空白世界',FilePlus2,()=>open('blank'),'',blocked,'blankWorld'],
+    ['開啟工程檔',FolderOpen,()=>file.current?.click(),'',!!(locked||preview||tool?.locked),'openProject'],
+    ['儲存工程檔',Save,()=>editor.save(),hasProject?'Ctrl S':'',blocked,'saveProject'],
+    ['工程備份',Archive,()=>open('backups'),'',blocked,'projectBackups'],
     ['讀取遊戲存檔',FileSearch,()=>openSave({kind:'open'}),'',locked||!selected,'save-open'],
     ['與遊戲重存檔比對',Files,()=>openSave({kind:'compare'}),'',locked||!selected,'save-compare'],
     ['目前地圖統計',ChartPie,()=>openSave({kind:'stats'}),'',locked||!selected,'save-stats'],
@@ -289,6 +328,10 @@ export function App() {
     ['復原',Undo2,undo,'Ctrl Z',noUndo],['重做',Redo2,redo,'Ctrl Y',noRedo],
     ['還原生成預設值',RotateCcw,()=>{switchMode('world');change(engine.generate.defaults)},'',!!(locked||preview||tool?.locked),'resetConfig'],
     ['捨棄未套用設定',RotateCcw,()=>{state.revert();setZone(null)},'',!dirty],
+    ['清除操作歷史',History,()=>{
+      if(confirm('將保留目前地圖與圖層，清除全部復原及重做紀錄。此動作無法復原，確定繼續？'))
+        useStudio.setState({past:[],future:[],lastAction:'保留目前世界',revision:state.revision+1})
+    },'',blocked||(!state.past.length&&!state.future.length),'clearHistory'],
   ]
   const viewMenu:MenuItem[]=[
     ['適合視窗',Scan,()=>document.getElementById('fit')?.click(),'0'],
@@ -306,11 +349,11 @@ export function App() {
   const showPanel=panel&&!full
   return <div className={css.app} data-full={full}
     style={side?{'--side':side+'px'} as CSSProperties:undefined}>
-    <input type="file" hidden id="configFile" accept=".json,application/json" ref={file}
+    <input type="file" hidden id="configFile" accept=".json,.wblab,application/json,application/gzip" ref={file}
       onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f) void load(f)}}/>
     <header className={css.header}>
       <div className={css.brand}><img src={icon} alt=""/><strong>WorldBox <span>地圖工坊</span></strong>
-        <button onClick={()=>open('help')} title={'Studio v'+__STUDIO_VERSION__}>4.5B</button></div>
+        <button onClick={()=>open('help')} title={'Studio v'+__STUDIO_VERSION__}>5A</button></div>
       <nav className={css.menus} aria-label="主選單">
         {fly('fileMenu','檔案',fileMenu)}{fly('editMenu','編輯',editMenu)}{fly('viewMenu','檢視',viewMenu)}{fly('helpMenu','說明',helpMenu)}
       </nav>
@@ -318,15 +361,15 @@ export function App() {
         {fly('menu',<Menu aria-label="主選單"/>,[...fileMenu,...editMenu,...viewMenu,...helpMenu])}
       </nav>
       <div className={css.project}>
-        {fly('project',<><FileBox/><span>{c?.seed||'世界設定'}{dirty?' *':''}</span><ChevronDown/></>,
-          [...fileMenu.slice(0,2),['以新種子生成',Dices,()=>apply({...draft,seed:randomSeed()}),'',blocked||!!c?.terrain]],
-          c&&selected&&<div className={css.projectInfo}>{c.seed}<br/>{c.width*64} × {c.height*64} 格 · 地形 v{c.version}<br/>
+        {fly('project',<><FileBox/><span>{(state.sheet?.name!==selected?.data.name&&state.sheet?.name)||c?.seed||'世界設定'}{dirty?' *':''}</span><ChevronDown/></>,
+          [...fileMenu.slice(0,2),...fileMenu.slice(4,7),['以新種子生成',Dices,()=>apply({...draft,seed:randomSeed()}),'',blocked||!!c?.terrain]],
+          c&&selected&&<div className={css.projectInfo}>{editor.title}<br/>{editor.target?.w} × {editor.target?.h} 格 · 地形 v{c.version}<br/>
             {c.terrain?'匯入圖片':engine.generate.names[selected.id]}</div>)}
       </div>
       <div className={css.actions}>
         <Tool title="操作說明與快速鍵" onClick={()=>open('help')} Icon={CircleHelp}/><i/>
-        <button id="saveConfig" className="secondary" title="儲存設定檔 (Ctrl+S)" disabled={blocked} onClick={save}>
-          <Save/><span>儲存</span></button>
+        <button id="saveConfig" className="secondary" title={(hasProject?'儲存工程檔':'儲存設定檔')+' (Ctrl+S)'} disabled={blocked} onClick={()=>save()}>
+          <Save/><span>{hasProject?'儲存工程':'儲存'}</span></button>
         <button className="primary" id="generatorExport" title={selected?.reasons.join('、')||'匯出 WorldBox 世界'}
           disabled={noExport} onClick={()=>open('export')}><Download/><span>匯出世界</span></button>
       </div>
@@ -338,18 +381,34 @@ export function App() {
       <div className={css.actions}>
         <Tool title="復原 (Ctrl+Z)" id="undo" onClick={undo} disabled={noUndo} Icon={Undo2}/>
         <Tool title="重做 (Ctrl+Y)" id="redo" onClick={redo} disabled={noRedo} Icon={Redo2}/><i/>
-        <Tool id="analysis" title="分析評分" label="分析評分" Icon={ChartNoAxesCombined} active={analysis&&panel}
-          disabled={blocked} onClick={toggleAnalysis}/><i/>
+        {!editing&&<Tool id="analysis" title="分析評分" label="分析評分" Icon={ChartNoAxesCombined} active={analysis&&panel}
+          disabled={blocked} onClick={toggleAnalysis}/>}{!editing&&<i/>}
         <Tool title="收合／展開設定" id="togglePanel" Icon={PanelRight} onClick={togglePanel}/>
         <Tool title="專注模式 (F)" id="full" Icon={full?Minimize:Maximize} onClick={()=>setFull(!full)}/>
       </div>
     </nav>
 
     <main id="stage" className={css.content}>
-      <div className={css.rail} data-mode={mode} aria-label="地圖工具">
-        <Tool title="地格查詢 (V)" active={!pan} Icon={MousePointer2} onClick={()=>setPan(false)}/>
+      <div className={css.rail} data-mode={mode} onClick={ev=>{
+        if(editing&&compact()&&(ev.target as Element).closest('[id^="paint-"]')) setPanel(false)
+      }} aria-label="地圖工具">
+        {editing?<><Tool id="paint-land" title="陸地筆刷 (B)" label="陸地" Icon={LandPlot}
+          active={!pan&&state.brush.tool==='paint'&&state.brush.ink>=4} onClick={()=>editor.pick('paint',land)}/>
+          <Tool id="paint-sea" title="海洋筆刷" label="海洋" Icon={Waves}
+            active={!pan&&state.brush.tool==='paint'&&state.brush.ink<=3} onClick={()=>editor.pick('paint',sea)}/>
+          <Tool id="paint-erase" title="橡皮擦 (E)" label="擦除" Icon={Eraser}
+            active={!pan&&state.brush.tool==='erase'} onClick={()=>editor.pick('erase')}/>
+          <Tool id="paint-release" title="交回生成，清除範圍內可編輯層的覆寫" label="交回" Icon={RotateCcw}
+            active={!pan&&state.brush.tool==='release'} onClick={()=>editor.pick('release')}/>
+          <Tool id="paint-sample" title="吸管 (I)" label="取樣" Icon={Pipette}
+            active={!pan&&state.brush.tool==='sample'} onClick={()=>editor.pick('sample')}/>
+          <hr/>
+          <Tool title="平移 (H)" active={pan} Icon={Hand} onClick={()=>setPan(!pan)}/>
+          <Tool title="筆刷與圖層面板" Icon={Layers} onClick={togglePanel}/>
+          <Tool title="擴充世界" Icon={Scaling} onClick={()=>open('expand')} disabled={blocked}/>
+        </>:<><Tool title="地格查詢 (V)" active={!pan} Icon={MousePointer2} onClick={()=>setPan(false)}/>
         <Tool title="平移 (H)" active={pan} Icon={Hand} onClick={()=>{setPan(true);setZone(null)}}/>
-        <hr/>
+        <hr/></>}
         {mode==='world'&&<>
           {(Object.keys(tools) as Tab[]).map(id=><Tool key={id} id={'tool-'+id} Icon={tools[id][2]} title={tools[id][1]}
             label={tools[id][0]} active={active&&tab===id} onClick={()=>selectTab(id)}/>)}
@@ -369,9 +428,9 @@ export function App() {
             active={active&&adjust===id} disabled={locked} onClick={()=>adjustTool(id)}/>
         })}
         <div className={css.spacer}/>
-        <Tool title="設定面板" Icon={Settings2} onClick={togglePanel}/>
+        {!editing&&<Tool title="設定面板" Icon={Settings2} onClick={togglePanel}/>}
       </div>
-      {current&&<MapArea world={current} image={showingImage} tools={tool} pan={pan} focusCell={tool?.focusCell??focusCell}
+      {current&&<MapArea editor={editor} showFinal={!analysis&&mode!=='ocean'&&!zone} world={current} image={showingImage} tools={tool} pan={pan} focusCell={tool?.focusCell??focusCell}
         zones={mode==='world'&&tab==='environment'&&draft.environment?.mode!=='natural'?draft.environment?.zones??emptyZones:emptyZones}
         onPlace={zone&&layer==='biomes'?place:undefined}/>}
       {showPanel&&<button aria-label="收合面板" className={css.scrim} onClick={()=>setPanel(false)}/>}
@@ -380,6 +439,7 @@ export function App() {
           onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
           onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)) setSide(Math.min(525,Math.max(292,innerWidth-e.clientX)))}}/>
         <button aria-label="關閉設定" className={css.dismiss} onClick={()=>setPanel(false)}><X/></button>
+        {editing&&editor.sheet&&<EditorPanel editor={editor} action={key=>key==='open'?file.current?.click():open(key)}/>}
         {analysis&&current&&<Analysis world={current} onCompare={()=>openSave({kind:'compare'})} onWeights={()=>selectTab('style')} onClose={()=>analyse(false)} onLocate={(point,layer)=>{
           focus(point);useStudio.setState({layer});if(compact())setPanel(false)
         }}/>}
@@ -408,7 +468,7 @@ export function App() {
           </div>
           <ImportPanel initial={draft} onPreview={setImage} onGenerate={fromImage}/>
         </div>
-        {!!c?.imageImport&&!analysis&&mode!=='world'&&<button id="returnImport" className={css.reopen}
+        {!!c?.imageImport&&!analysis&&mode!=='world'&&!editing&&<button id="returnImport" className={css.reopen}
           disabled={!!(preview||tool?.locked)} onClick={returnImage}><ImageUp/>返回原圖與辨識設定</button>}
         {current&&<WorkshopPanel world={current} tab={workshopTab} onMap={workTools}
           onAccept={state.accept} notify={notify} onTab={selectAdjust}/>}
@@ -419,14 +479,18 @@ export function App() {
       </aside>
     </main>
     {current&&<AdvancedImport initial={draft} request={importRequest} onGenerate={fromImage} notify={notify}/>}
-    {selected&&<SaveWorkspace target={selected.data} request={saveRequest} notify={notify}/>}
+    {editor.target&&<SaveWorkspace target={editor.target} request={saveRequest} notify={notify}/>}
     {tool?.busy&&<div id="toolBusy" role="status" className={css.toast}><LoaderCircle className={css.spin}/>{tool.busy}</div>}
     {busy&&<div id="busy"  role="status" className={css.toast}><LoaderCircle className={css.spin}/>{busy.title}…
       {current&&<button onClick={()=>busy.controller.abort()}><Ban/>停止</button>}</div>}
     {notice&&!locked&&<div role={notice.error?'alert':'status'} className={css.toast}>
       {notice.error?<Info/>:<Check/>}{notice.text}<button onClick={()=>useStudio.setState({notice:null})} aria-label="關閉訊息"><X/></button></div>}
+    <Backup visible={modal==='backups'} name={editor.title} revision={state.revision}
+      create={editor.create} enabled={!blocked&&(!!state.revision||editing||modal==='backups')} restore={restore} onClose={close} notify={notify}/>
+    {(modal==='blank'||modal==='expand')&&editor.sheet&&<CanvasDialog kind={modal} sheet={editor.sheet}
+      close={changed=>{close();if(changed){enterEditor();useStudio.setState({resetKey:state.resetKey+1})}}}/>}
     {modal==='help'&&<HelpDialog close={close} prompts={current?()=>{close();importing({kind:'prompts'})}:undefined}/>}
-    {modal==='export'&&selected&&<ExportDialog target={selected.data} close={close}/>}
+    {modal==='export'&&editor.target&&<ExportDialog edited={!!state.sheet} target={editor.target} close={close}/>}
     {modal==='batch'&&c&&<BatchDialog settings={c} close={close} onSelect={s=>{close();void load(s)}}/>}
   </div>
 }

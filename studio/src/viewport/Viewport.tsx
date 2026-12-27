@@ -3,7 +3,12 @@ import type { PointerEvent as ReactPointerEvent } from 'react'
 import { ChevronDown, ChevronsLeftRight, Grid3X3, Layers, Map as MapIcon, Minus, Plus, Scan } from 'lucide-react'
 import { Camera, clamp, type Point } from './camera'
 import { gridStep, paint, thumbnail, type Overlay } from './paint'
+import { useBrush } from './useBrush'
+import type { BrushInput } from './brush'
 import css from './Viewport.module.css'
+
+export type { BrushInput } from './brush'
+export type SavedView = { cx: number; cy: number; zoom: number; grid: boolean }
 
 export interface ViewportProps {
   idPrefix?: string
@@ -22,6 +27,9 @@ export interface ViewportProps {
   resetKey: number
   focusCell?: Point & { frame?: Point & { width: number, height: number } }
   onPlace?: (x: number, y: number) => void | boolean
+  brush?: BrushInput
+  savedView?: SavedView
+  onView?: (view: SavedView) => void
 }
 
 function local(e: MouseEvent | ReactPointerEvent, element: Element): Point {
@@ -41,15 +49,23 @@ export function Viewport(props: ViewportProps) {
 }
 
 function MapView(props: ViewportProps) {
-  const { source, before, overlay, describe, beforeDescribe, pan, onPlace, onInspect, focusCell } = props
+  const { source, before, overlay, describe, beforeDescribe, pan, onPlace, onInspect, focusCell, brush } = props
   const id = (name: string) => (props.idPrefix ?? '') + name
   const map = useRef<HTMLCanvasElement>(null)
   const mini = useRef<HTMLCanvasElement>(null)
   const drag = useRef<Drag | null>(null)
-  const [camera, setCamera] = useState(() => new Camera(source.width, source.height))
+  const [camera, setCamera] = useState(() => {
+    const c = new Camera(source.width, source.height)
+    const view = props.savedView
+    if (view && [view.cx, view.cy, view.zoom].every(Number.isFinite)) {
+      c.center(view.cx, view.cy)
+      c.magnify(view.zoom)
+    }
+    return c
+  })
   const [cursor, setCursor] = useState<Point | null>(null)
   const [pin, setPin] = useState<Point | null>(null)
-  const [grid, setGrid] = useState(false)
+  const [grid, setGrid] = useState(props.savedView?.grid ?? false)
   const [overview, setOverview] = useState(true)
   const [comparison, setComparison] = useState<CompareMode>('split')
   const [divider, setDivider] = useState(.5)
@@ -63,6 +79,19 @@ function MapView(props: ViewportProps) {
       return next
     })
   }, [])
+  const edit = useBrush(brush, camera, pan || space, cursor, setCursor, setDragging, move)
+  const onView = useRef(props.onView)
+  const activeBrush = useRef(brush)
+  useLayoutEffect(() => { onView.current = props.onView; activeBrush.current = brush }, [props.onView, brush])
+  const {cx, cy, zoom: magnification} = camera
+  useLayoutEffect(() => {
+    onView.current?.({cx, cy, zoom: magnification, grid})
+  }, [cx, cy, magnification, grid, !!props.onView])
+  useLayoutEffect(() => {
+    if (brush) setPin(null)
+    drag.current = null
+    setDragging(false)
+  }, [!!brush])
   function zoom(factor: number) {
     move(c => c.magnify(factor))
     setCursor(null)
@@ -107,6 +136,11 @@ function MapView(props: ViewportProps) {
       if (!e.deltaY) return
       e.preventDefault()
       const point = local(e, canvas)
+      const pen = activeBrush.current
+      if (pen && e.shiftKey) {
+        pen.onSize(clamp(pen.size + (e.deltaY < 0 ? 1 : -1), 1, 129))
+        return
+      }
       move(c => c.magnify(e.deltaY < 0 ? 1.2 : 1 / 1.2, point))
       setCursor(point)
     }
@@ -199,8 +233,13 @@ function MapView(props: ViewportProps) {
         move(c => c.center(next.x + .5, height - next.y - .5))
       } else if (e.key === 'Escape' && pin) {
         setPin(null)
-      } else if (e.key === 'Enter' && pin && onPlace) {
-        onPlace(pin.x, pin.y)
+      } else if (e.key === 'Enter' && pin && (onPlace || brush)) {
+        if (brush) {
+          const index = pin.y * width + pin.x
+          if (brush.tool === 'sample') brush.onSample(index)
+          else if (brush.enabled) brush.onStroke(new Uint32Array([index]))
+          else brush.onBlocked()
+        } else onPlace?.(pin.x, pin.y)
         setPin(null)
       } else if (e.key === '0') fit()
       else if (e.key === '+' || e.key === '=') zoom(1.4)
@@ -262,10 +301,16 @@ function MapView(props: ViewportProps) {
       </div>
     </div>
     <div className={css.surface}>
-      <canvas id={id('map')} ref={map} tabIndex={0} aria-label="世界地圖，可拖曳平移、捲動縮放、點選鎖定地格、方向鍵逐格定位"
-        style={{cursor: dragging ? 'grabbing' : space || pan ? 'grab' : 'crosshair'}}
-        onPointerDown={start} onPointerMove={travel} onPointerUp={stop} onPointerCancel={stop}
-        onLostPointerCapture={stop} onPointerLeave={() => setCursor(null)} />
+      <canvas id={id('map')} ref={map} tabIndex={0} aria-label={brush
+        ? '自由編輯地圖，左鍵繪製、右鍵拖曳、滾輪縮放、Shift 加滾輪調整筆刷，方向鍵定位後按 Enter 修改單格'
+        : '世界地圖，可拖曳平移、捲動縮放、點選鎖定地格、方向鍵逐格定位'}
+        style={{cursor: dragging ? 'grabbing' : space || pan ? 'grab' : brush && !brush.enabled && brush.tool !== 'sample' ? 'not-allowed' : 'crosshair'}}
+        onContextMenu={brush ? e => e.preventDefault() : undefined}
+        onPointerDown={brush ? e => {setPin(null); edit.start(e)} : start}
+        onPointerMove={brush ? edit.travel : travel} onPointerUp={brush ? edit.stop : stop}
+        onPointerCancel={brush ? edit.stop : stop} onLostPointerCapture={brush ? edit.stop : stop}
+        onPointerLeave={() => setCursor(null)} />
+      {brush && <canvas ref={edit.preview} aria-hidden="true" className={css.brush} />}
       {mode === 'split' && <>
         {dividerX > 118 && <span className={css.tagLeft}>{leftLabel}</span>}
         {sw - dividerX > 118 && <span className={css.tagRight}>{rightLabel}</span>}

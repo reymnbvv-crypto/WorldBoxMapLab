@@ -2,7 +2,7 @@ import { clamp, type Camera, type Point } from './camera'
 
 export type Overlay = (ctx: CanvasRenderingContext2D, left: number, top: number, scale: number) => void
 
-function context(canvas: HTMLCanvasElement, width: number, height: number) {
+export function context(canvas: HTMLCanvasElement, width: number, height: number) {
   const w = Math.round(width * window.devicePixelRatio)
   const h = Math.round(height * window.devicePixelRatio)
   if (canvas.width !== w) canvas.width = w

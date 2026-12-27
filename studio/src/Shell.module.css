@@ -171,3 +171,19 @@
   .sourceActions span {font-size:11px}
   .reopen {padding-right:32px}
 }
+@media (max-width:940px) {
+  .tabs>button {padding:0 10px}
+}
+@media (max-width:770px) {
+  .tabs>button {padding:0 7px;gap:4px}
+}
+@media (max-width:540px) {
+  .tabs>button {font-size:12px;padding:0 4px;flex:1}
+  .tabs .actions>button:nth-child(-n+2) {display:none}
+  .tabs {gap:0;padding:0 2px}
+  .tabs .actions>button:not(:global(.primary),:global(.secondary)) {min-width:28px;padding:0 4px}
+}
+@media (max-width:339px) {
+  .tabs>button {padding:0 1px}
+  .tabs .actions>button:not(:global(.primary),:global(.secondary)) {min-width:25px;padding:0 3px}
+}

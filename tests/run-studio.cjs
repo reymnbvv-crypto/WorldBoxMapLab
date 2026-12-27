@@ -28,15 +28,15 @@ async function main() {
     const url='http://127.0.0.1:'+server.address().port+prefix
     for (const page of [url,url+'studio/']) {
       const entry=await fetch(page)
-      if (!entry.ok||!(await entry.text()).includes('Studio 4.5B')) throw Error('Studio 入口驗證失敗 '+page)
+      if (!entry.ok||!(await entry.text()).includes('Studio 5A')) throw Error('Studio 入口驗證失敗 '+page)
     }
     const legacy=await fetch(url+'classic/')
     if (!legacy.ok || !(await legacy.text()).includes('v0.16.0')) throw Error('舊版入口驗證失敗')
     const suite=process.argv.slice(2)
-    for (const test of (suite.length?suite:['parity','viewport','settings','source','workspace','importer','terrain','workshop','saves','analysis','versions'])) {
+    for (const test of (suite.length?suite:['parity','viewport','settings','source','workspace','importer','terrain','workshop','saves','analysis','versions','brush','layers','backup','project'])) {
       if (!/^[a-z-]+$/.test(test)) throw Error('測試名稱錯誤')
       const sub=spawn(process.execPath,[join(__dirname,'studio-'+test+'.cjs')],{
-        stdio:'inherit',env:{...process.env,STUDIO_URL:['terrain','saves','importer','workshop'].includes(test)?url:url+'studio/'},
+        stdio:'inherit',env:{...process.env,STUDIO_URL:['terrain','saves','importer','workshop','project','brush'].includes(test)?url:url+'studio/'},
       })
       const [code]=await once(sub,'exit')
       if (code!==0) throw Error('Studio 測試未通過 '+test)
