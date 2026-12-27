@@ -121,6 +121,17 @@ export function generate(job:Request,index:number,progress:(v:Progress)=>void):P
   const strength=new Uint8Array(n),protection=new Uint8Array(n)
   const diff:Tiles={},blocked:Tiles={},reasons=[0,0,0,0,0,0,0]
   const base=ink.slice(),metadata=details.slice()
+  // 只略過指定的山脈路徑（含土質坡腳）與手繪山體。重算時從同一份底圖取回土壤及植被。
+  function beneath(i:number):Cell {
+    if(!picked.length||owner[i])return unpack(base[i],metadata[i])
+    for(const l of indexByPage[block(i,w)]){
+      const cell=readLayer(l,i,w)
+      if(!cell)continue
+      if(!selected.has(l)||locked.has(l)||above.has(l))return cell
+      if(l.path?.kind!=='mountain'&&!materials[cell.ink].mountain)return cell
+    }
+    return ground(i)
+  }
   const layer:Layer={...target,tiles:{},detail:undefined,recipe}
   const prior=previous??original
   let affected=0,estimated=0,plants=0
@@ -157,7 +168,9 @@ export function generate(job:Request,index:number,progress:(v:Progress)=>void):P
       const permanent=reserved?255:zones|(~fields&255)
       const hint=recipe.sketch&&getMask(recipe.sketch,i,w)
       let cell=raw
-      if(hint&&o.strength){
+      // 山脊草稿可以跨河引導山勢，但在造山模組判斷保留水系之前不能先塗掉河湖。
+      const keepWater=recipe.version===2&&o.enabled.mountain&&o.keepWater&&hint===8&&raw.wet
+      if(hint&&o.strength&&!keepWater){
         const draft:Cell={ink:hint>=95?3:hint,wet:hint>=95?hint-94:0,plant:false,ice:false,
           z:hint===1?null:hint>=95?Math.min(raw.z??1200,1200):estimatedZ[hint]}
         if(conflicts(raw,draft,permanent|fixed))deny(i,5)
@@ -196,6 +209,7 @@ export function generate(job:Request,index:number,progress:(v:Progress)=>void):P
   }
   const seed=(key:Step|'branches')=>random(hash(JSON.stringify([recipe.seed,key,turns[key]])))
   const c:Context={w,h,paths,o,source,materials:special?materials.map(m=>({...m,special:false})):materials,pairs,ink,wet,z,climate,radius,get,under,power,allows,
+    revision:recipe.version,beneath,sketched:i=>!!recipe.sketch&&getMask(recipe.sketch,i,w)===8,
     random:seed(stage),branchRandom:seed('branches'),warn:m=>messages.add(m),
     put(i,cell) {
       if(!allows(i,cell))return false

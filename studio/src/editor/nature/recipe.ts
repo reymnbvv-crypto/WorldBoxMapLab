@@ -8,7 +8,8 @@ export type SeedKey=Step|'branches'
 export const keys:SeedKey[]=[...steps,'branches']
 export const sketches:Record<number,string>={0:'沿用地形',1:'海洋',5:'陸地',6:'高地',8:'山脊',95:'河道',96:'湖泊'}
 export interface Recipe<M=Tiles> {
-  version:1
+  // 重調已套用的圖層時沿用原本的生成演算法。新圖層才採用第二版山系。
+  version:1|2
   seed:string
   turns:Record<SeedKey,number>
   options:Options
@@ -32,14 +33,14 @@ export function validate(r:Recipe<number>,mask:(i:number)=>Tiles):Recipe {
     if(!ok)throw Error('生成圖層參數、種子或保留遮罩無效。')
   }
   const integer=(n:number,lo=0,hi=4294967295)=>Number.isInteger(n)&&n>=lo&&n<=hi
-  check(r?.version===1&&typeof r.seed==='string'&&/^[^\u0000-\u001f\u007f]{0,48}$/.test(r.seed)&&
+  check((r?.version===1||r?.version===2)&&typeof r.seed==='string'&&/^[^\u0000-\u001f\u007f]{0,48}$/.test(r.seed)&&
     r.turns&&keys.every(k=>integer(r.turns[k]))&&integer(r.fingerprint)&&integer(r.fields,1,255)&&
     integer(r.radius,1,256)&&['around','all','paint'].includes(r.scope)&&typeof r.special==='boolean'&&
     Array.isArray(r.sources)&&r.sources.length<=128&&r.sources.every(id=>typeof id==='string'&&/^[\w-]{1,80}$/.test(id))&&
     Array.isArray(r.guides)&&r.guides.length===8)
-  const {seed,sources,scope,radius,special,fields,fingerprint}=r
+  const {version,seed,sources,scope,radius,special,fields,fingerprint}=r
   const turns=Object.fromEntries(keys.map(k=>[k,r.turns[k]])) as Recipe['turns']
-  return {version:1,turns,seed,options:parseOptions(r.options),sources,scope,radius,special,fields,fingerprint,
+  return {version,turns,seed,options:parseOptions(r.options),sources,scope,radius,special,fields,fingerprint,
     sketch:r.sketch===undefined?undefined:mask(r.sketch),
     area:r.area===undefined?undefined:mask(r.area),guides:r.guides.map(mask)}
 }
@@ -61,7 +62,7 @@ export function initial(s:Sheet,l:Layer,seed:string):Recipe {
   const sources=layers.map(a=>a.id)
   const paths=layers.flatMap(a=>a.path?[a.path.kind]:[])
   const turns=Object.fromEntries(keys.map(k=>[k,0])) as Recipe['turns']
-  return {version:1,seed:seed.replace(/[\u0000-\u001f\u007f]/g,''),turns,options:paths.length?{...defaults,enabled:enable(...paths)}:defaults,
+  return {version:2,seed:seed.replace(/[\u0000-\u001f\u007f]/g,''),turns,options:paths.length?{...defaults,enabled:enable(...paths)}:defaults,
     scope:sources.length?'around':'all',radius:24,fields:255,special:false,area:s.selection,sources,
     fingerprint:stamp(s,sources),guides:Array<Tiles>(8).fill({})}
 }

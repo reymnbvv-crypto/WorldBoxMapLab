@@ -1,6 +1,6 @@
 {
   "name": "worldbox-map-lab",
-  "version": "0.22.0",
+  "version": "0.22.1",
   "private": true,
   "description": "WorldBox 地圖工坊與遊戲地格回歸測試",
   "engines": {

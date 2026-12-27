@@ -2,10 +2,11 @@ import { estimatedZ, topZ } from '../brushTypes'
 import { topology } from '../path'
 import { atHeight, clamp, coastDistance, keyOf, mainland, noise } from './landUtil'
 import { distance, nearest, point, trail } from './trail'
+import { medial, rebuild } from './ranges'
 import { HEIGHT, ICE, RANGE, WATER, type Context } from './types'
 
 const ridge=1,pass=2,pathArea=4,extension=8
-type Spine={mask:Uint8Array,level:Uint16Array,width:Uint16Array,bearing:Int8Array}
+export type Spine={mask:Uint8Array,level:Uint16Array,width:Uint16Array,bearing:Int8Array}
 
 // 保留 5C 的實際脊寬與左右坡，山口則穿過新生山麓，避免豁口兩端被支脈封住。
 function paths(c:Context,s:Spine) {
@@ -46,7 +47,8 @@ function paths(c:Context,s:Spine) {
       }
       // 延長後取整的線可能偏一格，故原山口和延伸部分分開標記。
       corridor(radius(n.width)+1,pass)
-      if(o.keepPass&&c.radius>radius(n.width))corridor(c.radius+1,extension)
+      const reach=c.revision===2?c.radius+n.width/2:c.radius
+      if(o.keepPass&&reach>radius(n.width))corridor(reach+1,extension)
     })
   }
 }
@@ -57,6 +59,10 @@ function infer(c:Context,s:Spine) {
   const drawn=level.some(Boolean)||source.some(k=>k&&!!materials[k].mountain)
   const hills=ink.map((k,i)=>Number(!(mask[i]&pathArea)&&!!materials[drawn?source[i]:k]?.mountain))
   if(!hills.includes(1))return
+  if(c.revision===2&&drawn){
+    medial(c,s,hills,ridge)
+    return
+  }
   const d=coastDistance(hills,w,h)
   for(let i=0;i<hills.length;i++)if(hills[i]){
     const x=i%w,y=Math.floor(i/w)
@@ -159,6 +165,11 @@ export function mountains(c:Context) {
   prepared.delete(c)
   if(!s.level.some(Boolean))inland(c,s)
   if(!s.level.some(Boolean)){c.warn('沒有可供造山的山脈或陸地，請在範圍內畫出山脊。');return}
+  if(c.revision===2&&c.source.some(k=>k&&!!materials[k].mountain)){
+    rebuild(c,s,pass|extension,o.keepRidge?ridge:0,pathArea)
+    return
+  }
+  // 第一版生成圖層、沒有手繪山體的底圖和自動造山，保持舊有計算路徑。
   const near=nearest(c,s.level),side=branches(c,s)
   const coast=o.mountainStyle==='coastal'?coastDistance(mainland(c),w,h):null
   const key=keyOf(c,510),faith=o.fidelity/100,wear=o.erosion/100

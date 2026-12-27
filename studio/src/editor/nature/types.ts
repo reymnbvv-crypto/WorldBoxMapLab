@@ -61,6 +61,7 @@ export const COAST=1, HEIGHT=2, DEPTH=4, RANGE=8, WATER=16, BIOME=32, PLANT=64, 
 
 // 運算以世界左下角起算，欄位編號與 5B 保護區相同。所有輸出經 put 檢查。
 export interface Context {
+  revision:1|2
   w:number
   h:number
   o:Options
@@ -73,6 +74,8 @@ export interface Context {
   pairs:number[][]  // 標準群系的低、高土筆色
   get:(i:number)=>Cell // 目前真實資料，包括缺值
   under:(i:number)=>Cell // 移除目標路徑的地形，用於調整河床
+  beneath:(i:number)=>Cell // 略過草稿與可重建的山體，還原筆畫下的可見地形
+  sketched:(i:number)=>boolean // 此格由山脊引導筆刷草繪
   power:(i:number,fields:number)=>number // 0～1，含選區、保護、強度和保留程度
   allows:(i:number,cell:Cell)=>boolean
   put:(i:number,cell:Cell)=>boolean // 變更候選，逐格檢查，遭拒傳回 false
