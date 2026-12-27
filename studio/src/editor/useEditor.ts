@@ -51,7 +51,9 @@ export function useEditor(active:boolean,pan:boolean,setPan:(pan:boolean)=>void,
   }})
   const library=useLibrary(brush,b=>{go('draw');setBrush(b)},notify)
   const warnings=library.book.warnings
-  const path=usePath({sheet,variant:variant??undefined,commit:state.edit,notify,ignore,active:active&&section==='path',warnings})
+  const path=usePath({sheet,variant:variant??undefined,notify,ignore,active:active&&section==='path',warnings,
+    // 累積地理修改會產生新的工程狀態，路徑草稿必須跟隨真正寫入歷史的那一份。
+    commit:(next,label)=>state.edit(next,label)?useStudio.getState().sheet:null})
   const nature=useNature({sheet,variant:variant??undefined,seed:current?.snapshot.settings.seed??'731',
     active:active&&section==='nature',notify,commit:state.edit,back:()=>{switchSection('draw');setPan(false)}})
   function go(page:Section) {

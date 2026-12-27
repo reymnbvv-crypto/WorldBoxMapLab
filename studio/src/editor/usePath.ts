@@ -13,7 +13,7 @@ import { drawPath, pathPreview } from './pathView'
 interface Setup {
   sheet:Sheet|null
   variant:Variant|undefined
-  commit:(sheet:Sheet,label:string)=>boolean
+  commit:(sheet:Sheet,label:string)=>Sheet|null
   notify:(text:string,error?:boolean)=>void
   active:boolean
   ignore:boolean
@@ -165,8 +165,9 @@ export function usePath({sheet,variant,commit,notify,active,ignore,warnings}:Set
       notify('變更會影響受保護地格，請先調整保護範圍。',true)
       return false
     }
-    if(!commit(next,(original?'修改':'建立')+layer.name))return false
-    setSession({...session(next,path.kind,layer),now:{path:layer.path!,index}})
+    const saved=commit(next,(original?'修改':'建立')+layer.name)
+    if(!saved)return false
+    setSession({...session(saved,path.kind,layer),now:{path:layer.path!,index}})
     setMoving(false)
     setBranch(false)
     notify('已套用「'+layer.name+'」共 '+result.count.toLocaleString()+' 格。'+
@@ -178,8 +179,9 @@ export function usePath({sheet,variant,commit,notify,active,ignore,warnings}:Set
     if(!sheet||!original||dirty||locked)return
     const layers=sheet.layers.map(l=>l===original?{...l,path:undefined}:l)
     const next={...sheet,layers}
-    if(commit(next,'路徑轉為地格')) {
-      start(session(next,path.kind))
+    const saved=commit(next,'路徑轉為地格')
+    if(saved) {
+      start(session(saved,path.kind))
       notify('已轉為一般圖層，可切換筆刷逐格修改。')
     }
   }

@@ -80,6 +80,8 @@ async function run(){
     assert((await capture()).data.equals(blank.data))
     await click('pathApply')
     const ridge=await capture()
+    assert.equal(await p.inputValue('#pathIndex'),'2','套用後應停留在原本選取的山口控制點')
+    assert.equal(await p.inputValue('#pathX'),'64')
     assert.equal(pixel(ridge,32,60),peak)
     assert.equal(pixel(ridge,32,70),land)
     assert.notEqual(pixel(ridge,32,50),land)
