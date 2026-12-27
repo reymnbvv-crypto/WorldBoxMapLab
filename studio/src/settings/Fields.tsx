@@ -54,9 +54,9 @@ export function Slider({ id: externalId, label, value, min = 0, max = 100, unit 
   </div>
 }
 
-export function Check({ id, label, value, disabled, onChange }: Control<boolean>) {
+export function Check({ id, label, ariaLabel, value, disabled, onChange }: Control<boolean> & {ariaLabel?:string}) {
   return <label className={css.check}>
-    <input id={id} type="checkbox" checked={value} disabled={disabled} onChange={e => onChange(e.target.checked)} />
+    <input id={id} type="checkbox" aria-label={ariaLabel} checked={value} disabled={disabled} onChange={e => onChange(e.target.checked)} />
     {label}
   </label>
 }

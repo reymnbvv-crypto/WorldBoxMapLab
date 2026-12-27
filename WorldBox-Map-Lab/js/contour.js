@@ -31,6 +31,10 @@ MapLab.contour=(()=>{
   }
   function stop(c){
     const {contour,...original}=c;
+    if(original.rebuild?.height!==undefined){
+      const {height,fixed,...rebuild}=original.rebuild;
+      original.rebuild=rebuild;
+    }
     return {...original,...baseline(contour.origin)};
   }
 

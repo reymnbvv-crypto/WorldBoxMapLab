@@ -6,6 +6,20 @@ MapLab.generate=(()=>{
   const modern=c=>regional(c)||(MapLab.littoral&&c.version===MapLab.littoral.version);
   const defaults=MapLab.styles?{...previous,version:MapLab.atlas?.version||MapLab.littoral?.version||MapLab.styles.version,
     style:MapLab.styles.defaults,bay:'none',...(MapLab.atlas?.defaults||{}),...(MapLab.insular?.defaults||{})}:previous;
+  // 構圖先在編輯器解算成海陸。重播只讀這次結果，參數另存供下次調整，
+  // 不能把隨機世界的必要條件混入地形來源或再次執行構圖。
+  function reconstruction(r,width,height){
+    if(r?.version!==1||!['faithful','guided','free'].includes(r.mode)||
+        !['image','drawing','random'].includes(r.source)||
+        !Number.isInteger(r.keep)||r.keep<0||r.keep>255||
+        ((r.height!==undefined||r.fixed!==undefined)&&(typeof r.height!=='string'||typeof r.fixed!=='string'))||
+        r.controls?.version!=='0.6.11'||r.controls.width!==width||r.controls.height!==height||
+        ['terrain','rebuild','adjust','workshop'].some(k=>Object.hasOwn(r.controls,k)))
+      throw Error('世界重建模式、來源或尺寸無效。');
+    const {version,mode,keep,source}=r;
+    return {version,mode,keep,source,controls:settings(r.controls),
+      ...(r.height!==undefined?{height:r.height,fixed:r.fixed}:{})};
+  }
   // Keep source snapshots independent of the random layout form and its defaults.
   function sourceSettings(input){
     const {version,seed,width,height,rainSeed,density,riverWidth,terrain}=input;
@@ -30,6 +44,7 @@ MapLab.generate=(()=>{
         throw Error('高度圖的河湖設定不完整或超出範圍。');
     }else if(input.hydrology!==undefined||input.heightPlan!==undefined)throw Error('河湖或重算設定缺少高度來源。');
     return {version,...common,latitude,environment,terrain,
+      ...(input.rebuild!==undefined?{rebuild:reconstruction(input.rebuild,width,height)}:{}),
       ...(input.ocean!==undefined?{ocean:MapLab.ocean.validate(input.ocean)}:{}),
       ...(input.imageImport!==undefined?{imageImport:MapLab.imageRecipe.validate(input.imageImport,width,height)}:{}),
       ...(hasElevation?{elevation:structuredClone(input.elevation),hydrology:{...input.hydrology}}:{}),
@@ -39,6 +54,7 @@ MapLab.generate=(()=>{
   }
   function settings(input){
     if(input.terrain!==undefined)return sourceSettings(input);
+    if(input.rebuild!==undefined)throw Error('世界重建缺少海陸來源。');
     if(input.ocean!==undefined)throw Error('匯入水深設定缺少圖片來源。');
     if(input.elevation!==undefined||input.hydrology!==undefined||input.heightPlan!==undefined)throw Error('高度還原缺少原始海陸。');
     if(input.contour!==undefined)throw Error('輪廓生成需要原始地形。');
@@ -55,7 +71,7 @@ MapLab.generate=(()=>{
   }
   const stages=c=>c.workshop?{...stages({...c,workshop:undefined}),workshop:c.workshop.version,
     ...(c.workshop.sea||c.workshop.reshapes?.some?.(row=>row?.coast)?{ocean:1}:{})}:
-    c.terrain?{...(c.ocean?{ocean:1}:{}),terrain:MapLab.terrain.version,rain:core.revisions.rain,latitude:1,...MapLab.biomes.revisions,
+    c.terrain?{...(c.rebuild!==undefined?{rebuild:1}:{}),...(c.ocean?{ocean:1}:{}),terrain:MapLab.terrain.version,rain:core.revisions.rain,latitude:1,...MapLab.biomes.revisions,
     ...(c.elevation!==undefined?{elevation:c.elevation?.config?.ramps?MapLab.elevation.rampVersion:MapLab.elevation.version,altitudeFlow:1}:{}),
     ...(c.elevation?.config?.landform!==undefined?{landform:MapLab.heightLandform.version}:{}),
     ...(c.heightPlan!==undefined?{heightPlan:MapLab.heightPlan.version}:{}),
@@ -133,6 +149,12 @@ MapLab.generate=(()=>{
   }
   function external(c,cache){
     const resolved=MapLab.terrain.resolve(c.terrain),{w,h,land}=resolved.surface;
+    if(c.rebuild?.height!==undefined){
+      if(!c.contour)throw Error('固定高程需要輪廓山系。');
+      const {z,locked}=MapLab.terrain.unpack({version:1,w,h,layers:{
+        land:c.terrain.layers.land,z:c.rebuild.height,locked:c.rebuild.fixed}});
+      resolved.reference={z,locked};
+    }
     if(c.elevation!==undefined)resolved.surface=MapLab.elevation.reference(c.elevation,resolved.surface);
     const old=((c.contour&&!cache?.c.elevation)||(c.elevation&&cache?.c.elevation))&&cache?.c.terrain;
     const same=old&&old.w===w&&old.h===h&&old.layers.land===c.terrain.layers.land;
@@ -168,14 +190,19 @@ MapLab.generate=(()=>{
     const passes=map.passes.filter(i=>!flow.wet[i]);
     return finish(c,b,v,map.surface,inland,flow,passes,cache,reuse);
   }
-  function interior(c,b,v,{surface,inland},plan,cache){
+  function interior(c,b,v,{surface,inland,reference},plan,cache){
     const work=b.contour=MapLab.contour.runtime(c,plan);
     const prior=cache?.b.contour,keys=work.keys=MapLab.contour.keys(c);
-    const same=prior&&prior.keys.relief===keys.relief;
+    const same=prior&&prior.keys.relief===keys.relief&&c.rebuild?.height===cache.c.rebuild?.height&&
+      c.rebuild?.fixed===cache.c.rebuild?.fixed;
     const partial=!same&&prior?.keys.globalRelief===keys.globalRelief?
       {...prior.relief,changed:MapLab.contour.reliefChanges(plan,cache.c,c)}:null;
     const relief=work.relief=same?prior.relief:MapLab.contourRelief.build(c,b,surface,inland,partial);
     const fresh={...surface,z:relief.z};
+    if(reference){
+      fresh.z=relief.z.slice();
+      for(let i=0;i<fresh.z.length;i++)if(reference.locked[i])fresh.z[i]=reference.z[i];
+    }
     const locked=!c.contour.water?surface.land:c.contour.release||!surface.locked?v.protect:surface.locked;
     const sameFlow=same&&prior.keys.flow===keys.flow&&c.terrain.layers.locked===cache.c.terrain.layers.locked;
     const flow=work.flow=sameFlow?prior.flow:MapLab.contourFlow.build(c,b,fresh,locked);

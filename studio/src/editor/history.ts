@@ -13,6 +13,7 @@ function difference(before:Sheet|null,sheet:Sheet|null) {
   const masks=(s:Sheet|null)=>[s?.selection,s?.padding,...(s?.layers??[]).flatMap(l=>l.recipe?[l.recipe.area,l.recipe.sketch,...l.recipe.guides]:[]),...(s?.named??[]).map(n=>n.mask),...(s?.zones??[]).map(z=>z.mask)]
     .filter((mask):mask is Tiles=>!!mask)
   let bytes=256+sheet.layers.length*12+(sheet.named?.length??0)*160+(sheet.zones?.length??0)*256
+  if(sheet.generation)bytes+=new Blob([JSON.stringify(sheet.generation)]).size
   const previous=new Set(masks(before))
   const added=[...new Set(masks(sheet))].filter(m=>!previous.has(m))
   if(added.length) {

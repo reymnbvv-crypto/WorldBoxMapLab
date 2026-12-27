@@ -141,6 +141,7 @@
   .coords b {min-width:17px}
   .tile {padding-left:8px}
   .toast {bottom:45px;width:max-content}
+  .toast:not([id]) {top:6px;bottom:auto;padding:6px 10px}
   .compactMenu {margin:0}
   .version {font-size:11px}
 }

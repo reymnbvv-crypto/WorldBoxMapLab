@@ -62,6 +62,18 @@ export function Analysis({world,onClose,onLocate,onWeights,onCompare}:{
         <p id="recommendation">{recommendation(world.result)}</p>
         {!!v.reasons.length&&<p className={css.problem}>此案僅供比較，無法匯出。{v.reasons.join('、')}</p>}
       </div>}
+      {v.report&&<Section title="生成底圖 · 評分明細">
+        <div className={css.scores} id="worldScores">
+          {v.report.scores.map((value,i)=><div key={i}>
+            {engine.styles.axes[i]}<div className={css.track}><i style={{width:(value??0)+'%'}}/></div>
+            <b>{value??'—'}</b>
+          </div>)}
+        </div>
+        <Row label="綜合分數">{v.report.score??'—'}</Row>
+        <p>陸地率與大陸數偏差扣 {v.report.penalty.toFixed(1)} 分。交通依目前底圖的陸塊與通海測點評估。</p>
+        {v.reasons.map(r=><p className={css.problem} key={r}>{r}</p>)}
+        <button className={css.mark} id="adjustScore" onClick={onWeights}>調整權重<ArrowUpRight size={13}/></button>
+      </Section>}
       {a&&<Section title={engine.styles.labels[engine.styles.lead(c.style)]+'型 · 評分明細'}>
         <div className={css.scores}>
           {a.scores.map((value,i)=><div key={i}>
@@ -78,7 +90,7 @@ export function Analysis({world,onClose,onLocate,onWeights,onCompare}:{
       </div>}
       <Section id="trafficReport" title={source?'匯入世界 · 地形摘要':'全圖交通'}>
         {source&&<div>
-          <p>三案評分只適用於隨機生成。以下數據量測目前成圖。</p>
+          <p>以下數據量測目前的生成底圖，不包含獨立手繪圖層。</p>
           <Row label="地圖尺寸">{data.w} × {data.h} 格</Row>
           <Row label="來源陸地">{format(t.landTotal)} 格</Row>
           <Row label="高度來源">{source.height}</Row>

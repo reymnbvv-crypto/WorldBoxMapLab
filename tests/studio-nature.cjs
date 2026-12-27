@@ -133,6 +133,9 @@ async function run(){
     const source=layers(base).find(l=>l.path)
     const sourcePixels=original.data
     await click('nature-open')
+    await p.locator('#nature-candidate-2').waitFor()
+    await click('nature-advanced')
+    await click('nature-cancel')
     assert(await p.isChecked('#nature-enabled-mountain'))
     await p.selectOption('#nature-count','4')
     await run()
@@ -198,6 +201,7 @@ async function run(){
     await p.locator('#editNature').waitFor()
     assert((await capture()).data.equals(after.data))
     await click('editNature')
+    await click('nature-advanced')
     assert(!await p.isVisible('#nature-stale'))
     await run()
     assert((await capture()).data.equals(after.data))
@@ -217,10 +221,18 @@ async function run(){
 
     // v0.22.0 正式版同一路徑與種子的地格及高程基準。清空候選以確定重算，不借用已套用的結果。
     const legacy=structuredClone(adjusted),old=layers(legacy)[0]
-    old.recipe.version=1
-    old.recipe.seed='5D-v1-check'
+    delete old.recipe.options.mountainGuide
     old.tiles=[]
     delete old.detail
+    await p.setInputFiles('#configFile',{name:'舊山系二.wblab',mimeType:'application/octet-stream',
+      buffer:gzipSync(JSON.stringify(legacy))})
+    await click('editNature')
+    await run()
+    assert((await capture()).data.equals(first.data))
+    await click('nature-cancel')
+    await click('tab-draw')
+    old.recipe.version=1
+    old.recipe.seed='5D-v1-check'
     await p.setInputFiles('#configFile',{name:'舊山系.wblab',mimeType:'application/octet-stream',
       buffer:gzipSync(JSON.stringify(legacy))})
     await click('editNature')
@@ -228,13 +240,14 @@ async function run(){
     await click('nature-apply')
     const replay=await save(),restored=layers(replay)[0]
     assert.equal(restored.recipe.version,1)
+    assert.equal(restored.recipe.options.mountainGuide,'course')
     const hash=createHash('sha256')
     for(const [k,page] of restored.tiles){
       hash.update(Buffer.from(replay.pages[page],'base64'))
       hash.update(Buffer.from(replay.attributes[restored.detail.find(a=>a[0]===k)[1]],'base64'))
     }
     assert.equal(hash.digest('hex'),'fa8b541cdfd3e0936301ca40f230a367cd673c69c6e990f668f6aa803aa2becd')
-    console.log('PASS v0.22.0 山系舊版工程重算及演算法版本保留')
+    console.log('PASS v0.22.0 與 v0.22.1 山系舊版工程重算及演算法版本保留')
 
     // 空白世界直接草繪山脊與精確河道，套用前固定局部。首次重抽和重開後皆應保留。
     await click('newBlank')
@@ -282,6 +295,7 @@ async function run(){
     await p.locator('#editNature').waitFor()
     assert((await capture()).data.equals(rerolled.data))
     await click('editNature')
+    await click('nature-advanced')
     // 另建山系時，草稿跨過已套用的河道也要遵守「保留水系」。
     await click('nature-new')
     await guide()

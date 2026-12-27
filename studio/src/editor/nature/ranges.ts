@@ -48,6 +48,60 @@ export function medial(c:Context,s:Spine,hills:Uint8Array,ridge:number) {
   }
 }
 
+// 「僅參考位置與規模」為每塊相連山體另起新脊。用二階矩估計山群的中心、長寬，
+// 沒有讀取原本的控制點或中軸。分開的小島與獨立山體各自取種，不互相連線。
+export function reroute(c:Context,s:Spine) {
+  const {w,h,materials,source,ink,o,radius,random}=c
+  const drawn=source.some(k=>k&&!!materials[k].mountain)
+  const hills=drawn?source.map(k=>Number(!!materials[k].mountain)):
+    ink.map((k,i)=>Number(!!materials[k].mountain&&c.power(i,RANGE)>0))
+  const queue=new Int32Array(hills.length),{axis}=trail(c)
+  s.level.fill(0)
+  s.width.fill(0)
+  for(let root=0;root<hills.length;root++)if(hills[root]){
+    let n=0,sx=0,sy=0,sxx=0,syy=0,sxy=0
+    function add(i:number){if(hills[i]){hills[i]=0;queue[n++]=i}}
+    add(root)
+    for(let q=0;q<n;q++){
+      const i=queue[q],x=i%w,y=Math.floor(i/w)
+      sx+=x;sy+=y;sxx+=x*x;syy+=y*y;sxy+=x*y
+      for(let v=Math.max(0,y-1);v<=Math.min(y+1,h-1);v++){
+        for(let u=Math.max(0,x-1);u<=Math.min(w-1,x+1);u++)add(v*w+u)
+      }
+    }
+    const cx=sx/n,cy=sy/n,xx=sxx/n-cx*cx,yy=syy/n-cy*cy,xy=sxy/n-cx*cy
+    const spread=Math.hypot(xx-yy,2*xy),span=Math.sqrt(1.5*(xx+yy+spread))
+    const width=Math.min(257,Math.max(1,Math.round(n/(2*span+1))))
+    // 彎月形、環形的中心可能落在影響範圍外，改以最接近中心的手繪格為基點。
+    let d=Infinity,anchor=root
+    for(let j=0;j<n;j++){
+      const i=queue[j],dist=(i%w-cx)**2+(Math.floor(i/w)-cy)**2
+      if(dist<d){anchor=i;d=dist}
+    }
+    const {x,y}=point(anchor,w)
+    const rand=(k:number)=>random(x,y,k)-.5
+    const angle=.5*Math.atan2(2*xy,xx-yy)+rand(0)*Math.min(Math.PI,(width+radius)*1.2/(span+1))
+    const length=span*(.68+.29*rand(1)),steps=Math.max(1,Math.ceil(length/6))
+    const dx=Math.cos(angle),dy=Math.sin(angle),swing=Math.min(length*.6,radius*.85+width*.25)
+    let last={x,y},drift=rand(2)
+    for(let k=-steps;k<=steps;k++){
+      drift=.44*drift+.56*rand(k+steps+3)
+      const u=length*k/steps,v=swing*(drift+.45*Math.sin(Math.PI*k/steps+5*rand(2)))
+      const p={x:x+dx*u-dy*v,y:y+dy*u+dx*v}
+      if(k>-steps){
+        const direction=Math.round(Math.atan2(p.y-last.y,p.x-last.x)*127/Math.PI)
+        axis(last,p,i=>{
+          s.level[i]=Math.max(1,o.ridgeHeight)
+          s.width[i]=width
+          s.bearing[i]=direction
+        })
+      }
+      last=p
+    }
+  }
+  return !drawn&&s.level.some(Boolean)
+}
+
 // 沿軸前後各看一段。只有一側仍延續時往末端收束，獨立小峰保留峰頂。
 function ends(c:Context,s:Spine,near:Int32Array,width:(j:number)=>number) {
   const {w,h}=c,fade=new Uint8Array(near.length)
@@ -96,7 +150,7 @@ function foothills(c:Context,s:Spine,fade:Uint8Array,width:(j:number)=>number,bl
 
 // 新筆畫以朝向、寬度及峰高作為引導。從地格反查變形後最近的主脊、支脈，
 // 反向取樣不會留下前向移動地格時的孔洞，筆畫外緣也不再是高度下限。
-export function rebuild(c:Context,s:Spine,pass:number,pinned:number,pathArea:number) {
+export function rebuild(c:Context,s:Spine,pass:number,pinned:number,pathArea:number,fromBase:boolean) {
   const {o,w,h,materials,wet,ink,z}=c,faith=o.fidelity/100,wear=o.erosion/100
   const key=keyOf(c,510),near=nearest(c,s.level)
   const width=(j:number)=>o.mountainWidth+(s.width[j]-o.mountainWidth)*(.37+.22*faith)
@@ -109,7 +163,8 @@ export function rebuild(c:Context,s:Spine,pass:number,pinned:number,pathArea:num
     const power=c.power(i,HEIGHT|RANGE)
     if(!power)continue
     const drawn=materials[c.source[i]]
-    const painted=!!drawn.mountain||!!(s.mask[i]&pathArea)&&drawn.soil
+    const baseRange=fromBase&&!!materials[ink[i]].mountain
+    const painted=baseRange||!!drawn.mountain||!!(s.mask[i]&pathArea)&&drawn.soil
     // 影響半徑從筆畫邊緣算起。寬筆也能在原範圍內重塑，接近上限時逐漸收坡。
     const limit=c.radius+s.width[near[i]]/2
     const reach=clamp((limit-distance(i,near[i],w))/Math.max(1,c.radius*.45))
@@ -155,7 +210,8 @@ export function rebuild(c:Context,s:Spine,pass:number,pinned:number,pathArea:num
     const cut=wear*(.05+.71*Math.max(0,-fold)+1.58*gullies)*(.32+f)
     const relief=reach*clamp(slope*(1-cut))
     if(!painted&&!relief)continue
-    const old=c.get(i),under=painted?c.beneath(i):old
+    // 直接重塑底圖時沒有手繪下層可恢復。以高土為山腳，新脊之間才有空間形成山谷。
+    const old=c.get(i),under=baseRange?atHeight(c,old,estimatedZ[6]):painted?c.beneath(i):old
     const floor=materials[under.ink],soil=floor.soil||under.ink===4
     const base=painted&&soil?under:old
     const grade=floor.mountain||(under.ink===4?4:floor.high?6:5)
@@ -166,11 +222,12 @@ export function rebuild(c:Context,s:Spine,pass:number,pinned:number,pathArea:num
     // 草稿的保留程度約束脊線，不能直接把整片實心筆觸當成鎖高的山台。
     const full=c.power(i,0),keep=1-power/full
     const blend=(1-(1-full)**3)*(1-(c.sketched(i)?keep**6:keep))
-    const next=clamp(Math.round(z[i]+(target-z[i])*blend),0,topZ)
+    const outline=o.mountainGuide==='outline'&&materials[ink[i]].mountain
+    const next=clamp(Math.round(z[i]+(target-z[i])*blend),outline?4651:0,topZ)
     if(wet[i]&&next<=4650)continue
     // 範圍外的舊山體退回下層原格，連同海水、地表和缺值狀態復原。
     // 低強度、部分保留和選區羽化處仍按混合後的高度轉格。
-    if(painted&&blend>=.85&&(!relief||(!soil&&!floor.mountain&&next<=4650))){
+    if(!outline&&painted&&blend>=.85&&(!relief||(!soil&&!floor.mountain&&next<=4650))){
       c.put(i,under)
       continue
     }

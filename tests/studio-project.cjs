@@ -182,6 +182,8 @@ async function main(){
     await p.fill('#worldSeed','手繪保留 5A')
     await click('generate')
     await ready()
+    await click('applyWorld')
+    await ready()
     await click('mode-edit')
     await count(1)
     const changed=await pixels()

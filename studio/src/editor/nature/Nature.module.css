@@ -3,6 +3,17 @@
   display:flex;align-items:center;gap:6px;min-width:0
 }
 .header {padding:9px var(--edge);color:var(--mint);font-size:13px;border-bottom:1px solid var(--line)}
+.switch {display:flex;flex:none;background:var(--bg);border-radius:6px;border:1px solid var(--line);padding:2px}
+.switch button {font-size:12px;padding:0 10px;min-height:27px;color:var(--dim)}
+.switch button[aria-pressed=true] {background:#264441;color:var(--mint)}
+.simple {padding:6px 0}
+.simple .line button {padding:0 2px;min-height:34px}
+.simple output {text-align:right;min-width:36px;color:var(--mint);font-variant-numeric:tabular-nums}
+.checks {display:flex;flex-wrap:wrap;column-gap:15px;margin-block:5px}
+.checks label {display:flex;align-items:center;gap:5px;min-height:22px}
+.sourceInfo {font-size:12px;color:var(--dim);text-overflow:ellipsis;overflow:hidden;white-space:nowrap;padding:3px 0 6px}
+.header span {min-width:0}
+.header svg {flex:none}
 .header span,.line span,.scroll summary span,.layers label span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .header b,.line b,.line strong {flex:none}
 .header span,.line span,.scroll summary span {margin-left:auto;color:var(--dim);font-size:12px}
@@ -43,14 +54,17 @@
 }
 .results .modes {grid-template-columns:repeat(4,minmax(0,1fr))}
 .results .modes button:nth-child(n+5) {grid-column:span 1;padding:0 1px}
-.results .modes button:last-child {grid-column:span 2}
+.results .modes button:nth-child(7):last-child {grid-column:span 2}
 .results .line strong {color:var(--mint)}
+.results .line button[id=nature-undo] {flex:none;padding:0 10px}
+.results .controls .line p {margin:0}
 .results details summary {font-size:12px;color:#b9cce1;justify-content:space-between}
 .actions {z-index:1;padding:5px var(--edge) 9px;border-top:1px solid var(--line);background:var(--bg)}
 .actions .line span {margin-left:0}
 .actions label {flex:none;white-space:nowrap}
 .actions label select {width:53px;height:26px}
 .actions .line button {height:35px;font-size:13px}
+.actions .line button[id=nature-reroll] {flex:1.45;white-space:nowrap}
 .actions .line button:global(.primary) {background:var(--mint);color:#10231f;font-weight:650;flex:1.45}
 .actions .line button:global(.primary):hover {background:#89efd5}
 @container (max-width:300px) {

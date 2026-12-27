@@ -7,6 +7,7 @@ import { activeLayer, composite, count, visible, type Sheet } from '../model'
 import { visit } from '../constraints'
 import { fields } from '../area'
 import { Settings } from './Settings'
+import { Preserve, Simple } from './Simple'
 import { install, reasons, views, type View } from './display'
 import { names, steps } from './types'
 import type { Nature } from './useNature'
@@ -48,8 +49,8 @@ function Candidate({p,sheet,index,n,rect}:{p:Preview,sheet:Sheet,index:number,n:
     ctx.drawImage(image,x,y,w,h,(176-w*k)/2,(112-h*k)/2,w*k,h*k)
     image.width=0
   },[p,sheet,world,rect])
-  return <button id={'nature-candidate-'+index} onClick={()=>n.pick(index)} disabled={n.busy}
-    aria-pressed={index===n.state?.index} title={count(p.diff).toLocaleString()+' 格變更'}>
+  return <button id={'nature-candidate-'+index} onClick={()=>n.pick(index)} disabled={n.busy||n.fixedHere&&index!==n.state?.index}
+    aria-pressed={index===n.state?.index} title={n.fixedHere?'重抽其餘區域後可切換候選':count(p.diff).toLocaleString()+' 格變更'}>
     <canvas width="176" height="112" ref={canvas}/>候選 {index+1}
   </button>
 }
@@ -63,9 +64,11 @@ function Compare({nature:n,sheet,warnings}:Props) {
       {items.map((v,i)=><Candidate key={i} rect={rect} p={v} sheet={sheet} index={i} n={n}/>)}
     </div>
     <div className={css.modes}>
-      {(Object.keys(views) as View[]).map(v=><button id={'nature-view-'+v} key={v}
+      {(Object.keys(views) as View[]).filter(v=>n.advanced||['result','original','split','diff'].includes(v)).map(v=><button id={'nature-view-'+v} key={v}
         aria-pressed={n.mode===v} onClick={()=>n.view(v)}>{views[v]}</button>)}
     </div>
+    {!n.advanced&&<Preserve nature={n}/>}
+    {n.fixedHere&&<p>已固定這張候選的部分地形。重抽其餘區域後可切換候選。</p>}
     <div className={css.line}>
       <strong id="nature-changed" data-count={n.changed}>變更 {n.changed.toLocaleString()} 格</strong>
       <span>推估 {p.estimated.toLocaleString()} 格</span>
@@ -76,6 +79,8 @@ function Compare({nature:n,sheet,warnings}:Props) {
     {n.mode==='blocked'&&<p>藍色為保留範圍，紅色為屬性衝突。指向地格查看原因。</p>}
     {p.reasons.some(Boolean)&&<details open={n.mode==='blocked'}>
       <summary>保護與限制 · {count(p.blocked).toLocaleString()} 格<ChevronDown size={14}/></summary>
+      {!n.advanced&&<div className={css.line}><button id="nature-view-blocked" aria-pressed={n.mode==='blocked'}
+        onClick={()=>n.view(n.mode==='blocked'?'result':'blocked')}>查看保護衝突</button></div>}
       {p.reasons.map((v,i)=>v?<div key={i} className={css.line}>{reasons[i]}<span>{v.toLocaleString()} 格</span></div>:null)}
     </details>}
     {p.messages.map(m=>warnings||!p.affected?<p key={m} className={css.alert}>{m}</p>:null)}
@@ -92,7 +97,7 @@ export function NaturePanel(props:Props) {
   const r=n.recipe
   if(!r)return null
   const l=activeLayer(s)
-  const hasMask=r.guides.some(t=>Object.values(t).some(page=>page.includes(101)))
+  const {hasMask}=n
   function toggle(ids:string[]) {
     if(!r)return
     const on=ids.every(id=>r.sources.includes(id))
@@ -101,14 +106,19 @@ export function NaturePanel(props:Props) {
   }
   const namesOf=steps.filter(step=>r.options.enabled[step]).map(k=>names[k]).join('、')
   return <section id="nature-panel" className={css.panel}>
-    <header className={css.header}><Sparkles size={16}/><b>引導生成</b>
+    <header className={css.header}><Sparkles size={16}/><b>自然化</b>
       <span title={l.name}>{n.editing?'重調 · '+l.name:'新增生成圖層'}</span>
+      <div className={css.switch} role="group" aria-label="自然化模式">
+        <button id="nature-simple" aria-pressed={!n.advanced} onClick={()=>n.switchMode(false)}>簡易</button>
+        <button id="nature-advanced" aria-pressed={n.advanced} onClick={()=>n.switchMode(true)}>進階</button>
+      </div>
     </header>
     <div ref={scroll} className={css.scroll}>
       {n.locked&&<p className={css.alert}>請先顯示並解鎖圖層和群組，或另建生成圖層。</p>}
       {n.editing&&n.stale&&<p id="nature-stale" className={css.alert}>引導來源已變動。已保留上次地形，預覽後可更新。</p>}
       <Compare {...props}/>
       <fieldset disabled={n.busy} className={css.controls}>
+        {!n.advanced?<Simple nature={n} sheet={s}/>:<>
         <details className={css.sources}>
           <summary>引導來源與範圍<span>{r.sources.length?'已選 '+r.sources.length+' 層':'可見底圖'}</span><ChevronDown size={14}/></summary>
           <p>地形來自可見合成圖。只改指定圖層與底圖，其他手繪、鎖定及生成保護區優先保留。</p>
@@ -172,6 +182,7 @@ export function NaturePanel(props:Props) {
           <p>{steps.filter(k=>r.options.enabled[k]).map(k=>names[k]+' '+r.turns[k]).join(' · ')}{r.options.enabled.mountain?' · 支脈 '+r.turns.branches:''}</p>
           <button onClick={()=>n.view(n.mode==='height'?'result':'height')} aria-pressed={n.mode==='height'}>檢視推估高度</button>
         </div>
+        </>}
         {l.recipe&&<div className={css.line}>
           <button id="nature-new" disabled={n.pending} onClick={n.editing?n.fresh:n.cancel}>{n.editing?'另建生成圖層':'重調原圖層'}</button>
           <button id="nature-flatten" disabled={!n.editing||n.locked||n.pending} onClick={n.flatten}>轉為手繪圖層</button>
@@ -179,13 +190,13 @@ export function NaturePanel(props:Props) {
       </fieldset>
     </div>
     <footer className={css.actions}>
-      <div className={css.line}><span title={namesOf}>{n.busy?n.progress:n.preview?'可固定滿意的部分再重抽':namesOf}</span>
+      <div className={css.line}><span title={namesOf} role="status">{n.busy?n.progress:n.preview?(n.advanced?'可固定滿意的部分再重抽':'套用後可復原'):namesOf}</span>
         <label>候選<select id="nature-count" disabled={n.busy} value={n.number} onChange={e=>n.setNumber(+e.target.value)}>
           {[1,2,3,4].map(i=><option value={i} key={i}>{i}</option>)}</select></label>
       </div>
       <div className={css.line}>
         <button id="nature-cancel" title="取消預覽與引導標記 (Esc)" onClick={n.cancel}><X size={14}/>取消</button>
-        {(n.preview||n.editing)&&<button id="nature-reroll" disabled={n.busy||n.locked} onClick={()=>n.run('all')}><Dices size={15}/>重抽</button>}
+        {(n.preview?n.advanced:n.editing)&&<button id="nature-reroll" disabled={n.busy||n.locked} onClick={()=>n.run('all')}><Dices size={15}/>{hasMask&&!n.advanced?'重抽其餘':'重抽'}</button>}
         {n.preview?<button className="primary" id="nature-apply" disabled={n.busy||n.locked||!n.preview.affected&&!n.changed}
           onClick={()=>n.apply()}>{n.editing?'更新圖層':'套用'}</button>:
           <button className="primary" id="nature-preview" disabled={n.busy||n.locked} onClick={()=>n.run()}><Sparkles size={15}/>{n.busy?'運算中':'預覽'}</button>}

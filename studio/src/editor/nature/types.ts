@@ -25,6 +25,7 @@ export interface Options {
   maxChange:number
   keepMean:boolean
   mountainStyle:'fold'|'old'|'plateau'|'coastal'|'volcano'|'custom'
+  mountainGuide:'outline'|'course'|'area'
   fidelity:number
   ridgeHeight:number
   mountainWidth:number
@@ -61,7 +62,7 @@ export const COAST=1, HEIGHT=2, DEPTH=4, RANGE=8, WATER=16, BIOME=32, PLANT=64, 
 
 // 運算以世界左下角起算，欄位編號與 5B 保護區相同。所有輸出經 put 檢查。
 export interface Context {
-  revision:1|2
+  revision:1|2|3
   w:number
   h:number
   o:Options

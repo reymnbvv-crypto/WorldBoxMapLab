@@ -65,6 +65,7 @@ async function run(){
     await ready()
     await click('mode-edit')
     await click('nature-open')
+    await click('nature-advanced')
     assert.equal(await p.inputValue('#nature-style'),'blend')
     assert(await p.isChecked('#nature-enabled-coast'))
     assert.equal(await settings.locator('[id^=nature-enabled-]:checked').count(),1)
@@ -136,13 +137,18 @@ async function run(){
     assert.deepEqual(clean.options,options)
     assert.notEqual(clean.id,saved.items[0].id)
     for(const bad of [{offset:129},{strength:'72'},{maxHeight:200},{biome:23},{ecologyFields:1},
-      {mountainStyle:'constructor'},{enabled:{}},{riverWidth:0},{banks:1}]){
+      {mountainStyle:'constructor'},{mountainGuide:'prototype'},{enabled:{}},{riverWidth:0},{banks:1}]){
       const item={...saved.items[0],options:{...options,...bad}}
       await upload({...saved,items:[alpine.items[0],item]})
       await p.locator('#nature-library [role=alert]').filter({hasText:'參數無效'}).waitFor()
     }
     await filter('all')
     assert.equal(await rows.count(),10)
+    const old=structuredClone(alpine)
+    delete old.items[0].options.mountainGuide
+    await upload(old)
+    await p.locator('#nature-library [role=status]').filter({hasText:'已匯入'}).waitFor()
+    assert.deepEqual((await download(action(rows.first(),'下載範本'))).items[0].options,alpine.items[0].options)
     await p.fill('#template-search','熱帶')
     assert.equal(await rows.count(),1)
     await rows.first().locator('[data-use]').click()
@@ -157,6 +163,7 @@ async function run(){
     await click('applyCanvas')
     await ready()
     await click('nature-open')
+    await click('nature-advanced')
     await click('nature-templates')
     await filter('recent')
     assert.equal(await rows.first().getAttribute('data-template'),'rainforest')

@@ -1,4 +1,5 @@
 import { useNature } from './nature/useNature'
+import { rememberStroke } from './nature/recommend'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStudio } from '../store'
 import { selectedOf } from '../engine'
@@ -99,7 +100,11 @@ export function useEditor(active:boolean,pan:boolean,setPan:(pan:boolean)=>void,
     useStudio.setState({layer:'terrain'})
   }
   const enabled=unlocked&&state.layer!=='editorBase'&&!state.busy
-  const precision=usePrecision({sheet,brush,read,commit:state.edit,notify,ignore,warnings,setBrush,unlocked:enabled,plantCount:target?.plantCount??0})
+  const precision=usePrecision({sheet,brush,read,commit:(next,label)=>{
+    const ok=state.edit(next,label)
+    if(ok)rememberStroke(next,brush)
+    return ok
+  },notify,ignore,warnings,setBrush,unlocked:enabled,plantCount:target?.plantCount??0})
   const input:BrushInput={
     ...brush,color,interaction,selection:sheet?.selection,conflict,
     overlay:(ctx,camera)=>{
@@ -115,7 +120,7 @@ export function useEditor(active:boolean,pan:boolean,setPan:(pan:boolean)=>void,
     },
     layerId:sheet?.active,enabled,
     onBlocked:()=>notify(state.layer==='editorBase'?'目前正在查看底圖。請切回「遊戲地格」繪製。':
-      selected?.recipe?'這是生成圖層，可在引導模式重調或轉為手繪。':selected?.path?'這是路徑圖層。可編輯路徑，或新增繪圖層再下筆。':selected?.kind==='group'?'請選取或新增繪圖層。':'請先顯示並解鎖目前圖層和群組。'),
+      selected?.recipe?'這是生成圖層，可在自然化面板重調或轉為手繪。':selected?.path?'這是路徑圖層。可編輯路徑，或新增繪圖層再下筆。':selected?.kind==='group'?'請選取或新增繪圖層。':'請先顯示並解鎖目前圖層和群組。'),
     onSize:size=>setBrush({size}),
     onDrawing:setDrawing,
     onSample:i=>{

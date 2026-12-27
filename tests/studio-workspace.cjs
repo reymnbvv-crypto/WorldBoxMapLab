@@ -62,6 +62,7 @@ async function run() {
     assert(await p.isDisabled('#generatorExport'))
     assert(await p.isDisabled('#saveConfig'))
     await p.click('#generate')
+    await p.click('#applyWorld')
     const generated=await snapshot()
     assert.equal(generated.settings.seed,'固定試用 303')
     assert.equal(generated.settings.width,2)
@@ -115,6 +116,7 @@ async function run() {
     // 沒有草稿時可直接換種子；調整預設值可先回到已儲存的世界。
     assert.match(await p.innerText('#generate'),/換種子/)
     await p.click('#generate')
+    await p.click('#applyWorld')
     const again=await snapshot()
     assert.notEqual(again.settings.seed,picked.settings.seed)
     await p.click('#undo')

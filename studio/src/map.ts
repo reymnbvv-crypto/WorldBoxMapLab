@@ -78,7 +78,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, world:World, v:Varian
   if (layer==='routes') engine.view.overlay(ctx,v,x,y,scale)
   if (layer==='regions') engine.view.network(ctx,v,x,y,scale)
   if (layer==='skeleton') engine.view.labels(ctx,world.result,x,y,scale)
-  if (layer==='biomes' && zones.length) {
+  if ((layer==='biomes'||layer==='terrain') && zones.length) {
     ctx.save()
     for (const z of zones) {
       const {color,label}=engine.palette.info(engine.biomes.codes[z.id][0])

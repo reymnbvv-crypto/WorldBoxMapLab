@@ -9,6 +9,7 @@ import { type BrushInput } from '../../viewport/brush'
 import { freshLayer, install, overlay, convert, reasons, type View } from './display'
 import { initial, sketches, paintGuides, shuffle, stamp, weight, type Preview, type Recipe, type SeedKey } from './recipe'
 import { names, steps } from './types'
+import { recommend } from './recommend'
 import type { Progress, Request } from './generate'
 
 interface Props {
@@ -27,6 +28,7 @@ interface Draft {
   previews:Preview[]
   index:number
   last?:Layer
+  auto?:boolean
 }
 export const elevation=(cell:Cell)=>cell.z??estimatedZ[baseInk(cell.ink)]??0
 
@@ -38,15 +40,17 @@ export function useNature({sheet,variant,seed,active,commit,notify,back}:Props) 
   const [intent,setIntent]=useState(0)
   const [amount,setAmount]=useState(60)
   const [fields,setFields]=useState(255)
-  const [number,setNumber]=useState(1)
+  const [advanced,setAdvanced]=useState(false)
+  const [number,setNumber]=useState(3)
   const [progress,status]=useState('')
   const task=useRef<Worker|undefined>(undefined)
   const history=useRef<Recipe[]>([])
   const layer=sheet&&activeLayer(sheet)
   const init=useMemo(():Draft|undefined=>{
-    if(!active||!sheet||!layer)return
-    return {sheet,recipe:layer.recipe??initial(sheet,layer,seed.slice(0,48)),editing:!!layer.recipe,previews:[],index:0}
-  },[sheet,layer,seed,active])
+    if(!active||!sheet||!layer||!variant)return
+    const source=layer.recipe?{recipe:layer.recipe}:recommend(sheet,layer,seed.slice(0,48),variant)
+    return {sheet,...source,editing:!!layer.recipe,previews:[],index:0}
+  },[sheet,layer,seed,active,variant])
   const state=init&&draft?.sheet===sheet?draft:init
   const recipe=state?.recipe
   const preview=state?.previews[state.index]
@@ -57,7 +61,11 @@ export function useNature({sheet,variant,seed,active,commit,notify,back}:Props) 
   const keep=brush==='guide'?amount:brush==='keep'?100:brush==='free'?0:-1
   const colors={guide:'#ffcb4b',keep:'#ff565d',free:'#33ea6d',erase:'#c5d4e9'}
   const stale=!!(sheet&&layer?.recipe&&stamp(sheet,layer.recipe.sources)!==layer.recipe.fingerprint)
-  const image=useMemo(()=>sheet&&recipe&&overlay(sheet,recipe,preview,mode,fields),[sheet,recipe,preview,mode,fields])
+  const paintFields=advanced?fields:255
+  const marking=!!preview&&mode==='guide'&&(brush==='keep'||brush==='erase')
+  const hasMask=!!recipe&&recipe.guides.some(t=>Object.values(t).some(page=>page.includes(101)))
+  const fixedHere=hasMask&&!!preview&&preview.layer.recipe?.guides!==recipe?.guides
+  const image=useMemo(()=>sheet&&recipe&&overlay(sheet,recipe,preview,mode,paintFields),[sheet,recipe,preview,mode,paintFields])
   const result=useMemo(()=>sheet&&preview&&variant?install(sheet,preview.layer):null,[preview,sheet,variant])
   const map=useMemo(()=>result&&variant?composite(result,variant.data):null,[result,variant])
   const read=useMemo(()=>sheet&&variant&&active?reader(mode==='original'?sheet:result??sheet,variant):null,[sheet,result,variant,active,mode])
@@ -80,11 +88,16 @@ export function useNature({sheet,variant,seed,active,commit,notify,back}:Props) 
     return canvas
   },[sheet,read,mode])
   useEffect(()=>{
-    if(!active||sheet!==draft?.sheet) {
-      set(undefined);view('result');setIntent(0);history.current=[]
-    }
+    set(undefined);view('result');setIntent(0);history.current=[]
+    status('')
+    // 僅在進入工具時，且能明確判斷處理項目才自動預覽。取消、切換模式和調參不會自行重跑。
+    if(init?.auto&&!advanced)run()
     return ()=>{task.current?.terminate();task.current=undefined}
-  },[active,sheet])
+  },[init])
+  function switchMode(detail:boolean){
+    setAdvanced(detail)
+    if(!detail&&!marking)view('result')
+  }
   function cancel() {
     task.current?.terminate();task.current=undefined
     status('');view('result');history.current=[]
@@ -92,13 +105,15 @@ export function useNature({sheet,variant,seed,active,commit,notify,back}:Props) 
   }
   function patch(change:Partial<Recipe>) {
     if(!state||busy)return
-    set({...state,recipe:{...state.recipe,...change},last:preview?.layer??state.last,previews:[],index:0})
-    if(mode!=='guide'&&mode!=='height')view('result')
+    const next={...state.recipe,...change}
+    if(next.options.mountainGuide!=='course')next.version=3
+    set({...state,recipe:next,last:preview?.layer??state.last,previews:[],index:0})
+    if(!advanced||mode!=='guide'&&mode!=='height')view('result')
   }
   function paint(indices?:Uint32Array) {
-    if(!state||!sheet||busy)return
+    if(!state||!sheet||busy||(!advanced&&!marking))return
     const shape=brush==='guide'?intent:0
-    let next=paintGuides(state.recipe,sheet,indices,fields,keep,shape)
+    let next=paintGuides(state.recipe,sheet,indices,paintFields,keep,shape,!advanced)
     if(next===state.recipe)return
     history.current=[...history.current.slice(-15),state.recipe]
     if(shape) {
@@ -125,7 +140,9 @@ export function useNature({sheet,variant,seed,active,commit,notify,back}:Props) 
     if(locked)return notify('請先顯示並解鎖生成圖層和群組。')
     if(!editing&&sheet.layers.length>=layerLimit)return notify('圖層數量已達上限。')
     if(!steps.some(s=>recipe.options.enabled[s]))return notify('請選擇至少一項自然化模組。')
-    const r=key?shuffle(recipe,key==='all'?undefined:key):recipe
+    // 連續重抽整組要略過目前組所有種子，避免候選 2、3 在下一輪重複出現。
+    const skip=key==='all'?Math.max(1,state.previews.length-state.index):1
+    const r=key?shuffle(recipe,key==='all'?undefined:key,skip):recipe
     const target=editing?layer:freshLayer(sheet,'自然化')
     const {data,z,land,wet,climate}=variant
     const job:Request={sheet,v:{data,z,land,wet,climate},recipe:{...r,fingerprint:stamp(sheet,r.sources)},target,
@@ -184,7 +201,7 @@ export function useNature({sheet,variant,seed,active,commit,notify,back}:Props) 
   function describe(i:number) {
     if(!sheet||!read||!recipe)return ''
     const cell=read(i),code=preview&&getMask(preview.blocked,i,sheet.w)
-    const guide=weight(recipe,i,sheet.w,fields)
+    const guide=weight(recipe,i,sheet.w,paintFields)
     const shape=recipe.sketch&&getMask(recipe.sketch,i,sheet.w)
     return (cell.z===null&&mode==='height'?' · 推估 '+elevation(cell):'')+
       (mode==='guide'&&shape?' · 引導'+sketches[shape]:'')+
@@ -193,9 +210,9 @@ export function useNature({sheet,variant,seed,active,commit,notify,back}:Props) 
   }
   const input:Partial<BrushInput>={
     color:colors[brush],tool:'paint',shape:'circle',size,precision:undefined,
-    conflict:undefined,enabled:!busy,layerId:'nature-'+brush,paintPreview:undefined,
+    conflict:undefined,enabled:!busy&&(advanced||marking),layerId:'nature-'+brush,paintPreview:undefined,
     onSize:resize,onStroke:paint,onSample:()=>notify('引導筆刷只標示範圍。切回筆刷即可取樣地格。'),
-    onBlocked:()=>notify('正在生成預覽。'),
+    onBlocked:()=>notify(busy?'正在生成預覽。':preview?'選取「保留這裡」後，左鍵塗抹要保留的範圍。':'按「預覽」比較結果，或切到進階繪製引導。'),
     overlay:(ctx,{left,top,scale})=>{
       const overlay=height??image
       if(overlay){
@@ -204,6 +221,7 @@ export function useNature({sheet,variant,seed,active,commit,notify,back}:Props) 
       }
     }}
   return {active,mode,view,size,resize,brush,select,intent,setIntent,amount,setAmount,fields,setFields,keep,number,setNumber,
+    advanced,switchMode,marking,hasMask,fixedHere,suggested:init?.recipe.options.enabled,
     state,recipe,preview,editing,stale,progress,pending,busy,locked,canUndo:!!history.current.length,
     input,map:mode==='original'?null:map,read,describe,patch,paint,undo,run,pick,apply,cancel,flatten,fresh,
     changed:preview?count(preview.diff):0}

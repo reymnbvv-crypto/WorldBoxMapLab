@@ -147,12 +147,14 @@ MapLab.strategy=(()=>{
     });
     return {longest,river,breaks,basins};
   }
-  function analyse(c,b,list){
+  function analyse(c,b,list,seaOverride){
     const stats=list.map(v=>plains(b,v)),common=probes(b,list[0],stats[0]);
     const stable=b.stages?.regions>=3;
     if(stable)MapLab.probes.stabilize(b,list,common);
     for(const [index,v] of list.entries()){
-      const p=stats[index],network=landRoutes(b,v,common),sea=b.atlas?v.t.inland:seaCheck(c,b,v);
+      const p=stats[index],network=landRoutes(b,v,common);
+      // 外部海岸沒有隨機構圖的預設隘口，可傳入從實際地格辨識的內海。
+      const sea=seaOverride!==undefined?seaOverride:b.atlas?v.t.inland:seaCheck(c,b,v);
       const {t,drain}=v,{pass}=network;
       const links=stable?network.links.filter(l=>l.comparable):network.links;
       const connected=links.filter(l=>l.route).length;

@@ -7,7 +7,10 @@ import {
   Settings2, SlidersHorizontal, Sparkles, Trees, Undo2, Waves, X, Blend, type LucideIcon,
 } from 'lucide-react'
 import { engine, randomSeed, selectedOf, type Snapshot } from './engine'
-import { randomSettings, useStudio } from './store'
+import { useStudio } from './store'
+import { addBackup, packProject } from './editor/storage'
+import { WorldOptions, PreviewInfo, usePlan } from './rebuild/WorldOptions'
+import { controlsOf, same, validSize } from './rebuild/plan'
 import { SettingsPanel } from './settings/SettingsPanel'
 import { ImportPanel, OceanPanel } from './sources'
 import type { BiomeZone, Settings } from './settings/types'
@@ -18,7 +21,7 @@ import { WorkshopPanel, type Tab as WorkshopTab } from './workshop'
 import { TerrainPanel } from './terrain'
 import type { ToolMap } from './toolMap'
 import { BrushLibrary } from './editor/BrushLibrary'
-import { isSea } from './editor/catalog'
+import { isSea, isSoil } from './editor/catalog'
 import { ExportDialog, HelpDialog, saveSettings } from './Dialogs'
 import { readFragment } from './editor/clipStorage'
 import { EditorPanel } from './editor/EditorPanel'
@@ -110,12 +113,30 @@ export function App() {
   const [,,Icon]=tools[tab]
   const selected=current&&selectedOf(current)
   const c=current?.result.c
+  const {trial}=state
+  const options=usePlan(current,state.sheet)
+  const [versionName,rename]=useState('')
+  const [recording,record]=useState(false)
+  const baseline=current?controlsOf(current,state.sheet):engine.generate.defaults
+  const {plan}=options
+  const detached=!!state.sheet&&(!usesSource(state.sheet)||!!state.sheet.cut||
+    state.sheet.w!==selected?.data.w||state.sheet.h!==selected?.data.h)
+  const planned=!same(options.initial,plan)
+  const randomize=!!(!dirty&&!planned&&!c?.terrain&&!state.sheet&&c&&!c.workshop)
+  const newWorld=(fresh:boolean)=>{
+    if(fresh===plan.fresh)return
+    if(fresh){
+      options.patch({...options.initial,fresh:true,keep:0,selection:false,policy:'keep',target:'base'})
+      change({...engine.generate.defaults,seed:randomSeed()})
+    }else {options.reset();state.revert()}
+    setZone(null)
+  }
   const showingImage=mode==='import' ? image : null
   const sourceActive=mode==='ocean'&&!analysis&&adjust==='divisions'&&!!c?.terrain
   const workshopTab=mode==='ocean'&&!analysis&&adjust!=='water'&&adjust!=='divisions'?adjust:null
   const tool=sourceActive?terrainMap:workshopTab?workMap:null
-  const blocked=!!(nature.pending||path.dirty||clip.active||editor.saving||editor.drawing||busy||dirty||preview||showingImage||!current||tool?.locked||tool?.busy)
-  const locked=!!(nature.pending||path.dirty||clip.active||editor.drawing||editor.saving||busy||tool?.busy)
+  const blocked=!!(trial||recording||nature.pending||path.dirty||clip.active||editor.saving||editor.drawing||busy||dirty||preview||showingImage||!current||tool?.locked||tool?.busy)
+  const locked=!!(recording||nature.pending||path.dirty||clip.active||editor.drawing||editor.saving||busy||tool?.busy)
   const returnImage=()=>importing({kind:'reopen',recipe:c?.imageImport})
   useEffect(()=>{
     if (tool?.placing) {setPan(false);if(compact())setPanel(false)}
@@ -138,7 +159,7 @@ export function App() {
     if (ok) enterEditor()
     return ok
   }
-  const allowBatch=!blocked&&!c?.terrain
+  const allowBatch=!blocked&&!c?.terrain&&!state.sheet&&!planned
   const togglePanel=()=>{setPanel(!panel||full);setFull(false)}
   const open=(key:Modal)=>show(key)
   const close=()=>show(null)
@@ -155,7 +176,7 @@ export function App() {
     } else notify('請先套用或取消預覽與設定。')
   }
   const load=async(value:File|Snapshot)=>{
-    if (locked||preview||tool?.locked) return
+    if (locked||trial||preview||tool?.locked) return
     if (dirty&&!confirm('載入會取代尚未套用的設定，確定繼續？')) return
     if (state.revision && !confirm('載入檔案會換下目前的編輯內容。請先儲存工程，確定載入嗎？')) return
     if (await state.load(value)) {
@@ -165,14 +186,37 @@ export function App() {
       if (compact()) setPanel(false)
     }
   }
-  function apply(settings:Settings) {
-    if (busy) return
-    const input=randomSettings(settings,c)
-    if (!c?.terrain && ((c?.workshop&&!input.workshop)||(c?.adjust?.islands.length&&!input.adjust)) &&
-      !confirm('變更種子、尺寸或版本會另建世界，不繼承局部調整。仍要生成嗎？')) return
-    void state.generate(input).then(ok=>{
-      if (ok) {setZone(null);focus(undefined);setMode('world');analyse(false);if(compact())setPanel(false)}
-    })
+  async function apply(settings:Settings) {
+    if (busy||trial||!current||locked) return
+    const sized=settings.width!==baseline.width||settings.height!==baseline.height
+    if(plan.fresh&&state.sheet&&!confirm('建立全新世界會換下目前的手繪圖層，可用復原回到原圖。要先預覽新世界嗎？'))return
+    setZone(null);focus(undefined);setMode('world');analyse(false);rename('')
+    if(settings.seed!==draft.seed)change(settings)
+    const ok=await state.previewWorld(sized?{...plan,target:'base'}:plan,settings)
+    if(ok){
+      settingsBody.current?.scrollTo(0,0)
+      setPanel(!compact())
+    }
+  }
+  async function acceptWorld(){
+    if(!trial||recording)return
+    if(versionName.trim()){
+      record(true)
+      try{
+        const archive=await packProject(await editor.create())
+        await addBackup(archive,editor.title,versionName.trim())
+      }catch(e){
+        notify('無法建立本機版本，未套用變更。'+(e as Error).message,true)
+        return
+      }finally{record(false)}
+    }
+    if(state.applyWorld()){
+      editor.resetTools()
+      settingsBody.current?.scrollTo(0,0)
+      options.reset()
+      rename('')
+      if(compact())setPanel(false)
+    }
   }
   function adjustTool(next:Adjust) {
     if (locked) return
@@ -195,6 +239,7 @@ export function App() {
   }
   function switchMode(next:Mode) {
     if (locked) return
+    if (trial) {setPanel(true);setFull(false);notify('請先套用或返回修改世界預覽。');return}
     if (next!==mode&&tool?.locked) {setPanel(true);notify('請先套用或取消目前的調整。');return}
     if (next!==mode && preview) { notify('請先套用或取消水深預覽。');setPanel(true);return }
     if (next!==mode && dirty) { notify('請先套用或重設世界設定。');setPanel(true);analyse(false);return }
@@ -205,12 +250,14 @@ export function App() {
     if (mode!==next) useStudio.setState({layer:'terrain'})
   }
   function selectTab(to:Tab) {
+    if (trial) {setPanel(true);setFull(false);return}
     switchMode('world')
     setTab(to)
-    if (to==='environment'&&selected?.climate) useStudio.setState({layer:'biomes'})
+    if (to==='environment') useStudio.setState({layer:detached||!selected?.climate?'terrain':'biomes'})
   }
   function toggleAnalysis() {
     if (analysis&&panel) {analyse(false);return}
+    if (detached) {notify('請在世界生成預覽並更新底圖，再分析目前的地形。');return}
     if (blocked) {notify('請先完成目前的設定或預覽。');return}
     setPanel(true);analyse(true);setFull(false);setZone(null)
   }
@@ -225,7 +272,7 @@ export function App() {
   function startZone(z:Zone|null) {
     setZone(z)
     if (z) {
-      setPan(false);useStudio.setState({layer:'biomes'})
+      setPan(false);useStudio.setState({layer:detached||!selected?.climate?'terrain':'biomes'})
       if (compact()) setPanel(false)
     }
   }
@@ -233,7 +280,7 @@ export function App() {
     if (!selected||!zone) return
     const environment=draft.environment
     const index=y*selected.data.w+x
-    if (x>=draft.width*64||y>=draft.height*64||![4,5].includes(selected.types[index])) {
+    if (x>=baseline.width*64||y>=baseline.height*64||!(state.sheet?isSoil(editor.read(y*state.sheet.w+x).ink):[4,5].includes(selected.types[index]))) {
       notify('請點選地圖範圍內的高土或低土。');return
     }
     change({...draft,environment:{...environment,zones:[...environment.zones,{x,y,...zone}]}})
@@ -344,6 +391,7 @@ export function App() {
       }
       if (k==='escape') {
         if (menu) flip('')
+        else if(trial&&!recording) state.cancelWorld()
         else if(zone) setZone(null)
         else if(tool?.onCancel?.()) return
         else if(full) setFull(false)
@@ -354,7 +402,7 @@ export function App() {
       if (mod && (k==='s'||k==='o')) {
         e.preventDefault()
         if(k==='s')save()
-        else if(!preview&&!tool?.locked)file.current?.click()
+        else if(!trial&&!preview&&!tool?.locked)file.current?.click()
         return
       }
       if (typing) return
@@ -407,10 +455,10 @@ export function App() {
   const undo=()=>history('undo'),redo=()=>history('redo')
   const noUndo=blocked||!state.past.length, noRedo=blocked||!state.future.length
   const fileMenu:MenuItem[]=[
-    ['載入設定檔',FolderOpen,()=>file.current?.click(),'Ctrl O',!!(locked||preview||tool?.locked)],
+    ['載入設定檔',FolderOpen,()=>file.current?.click(),'Ctrl O',!!(locked||trial||preview||tool?.locked)],
     ['儲存設定檔',Save,()=>save(true),hasProject?'':'Ctrl S',blocked,'saveJson'],['匯出世界',Download,()=>open('export'),'',noExport],
     ['新建空白世界',FilePlus2,()=>open('blank'),'',blocked,'blankWorld'],
-    ['開啟工程檔',FolderOpen,()=>file.current?.click(),'',!!(locked||preview||tool?.locked),'openProject'],
+    ['開啟工程檔',FolderOpen,()=>file.current?.click(),'',!!(locked||trial||preview||tool?.locked),'openProject'],
     ['儲存工程檔',Save,()=>editor.save(),hasProject?'Ctrl S':'',blocked,'saveProject'],
     ['工程備份',Archive,()=>open('backups'),'',blocked,'projectBackups'],
     ['讀取遊戲存檔',FileSearch,()=>openSave({kind:'open'}),'',locked||!selected,'save-open'],
@@ -421,7 +469,7 @@ export function App() {
   const editMenu:MenuItem[]=[
     ['復原',Undo2,undo,'Ctrl Z',noUndo],['重做',Redo2,redo,'Ctrl Y',noRedo],
     ...(editing?([
-      ['引導生成與自然化',Sparkles,()=>area('nature'),'',locked],
+      ['自然化',Sparkles,()=>area('nature'),'',locked],
       ['選取範圍',SquareDashed,()=>area('select'),'M',locked],
       ['管理保護區',ShieldCheck,()=>area('protect'),'',locked],
       ['複製',Clipboard,clip.copy,'Ctrl C',blocked||!editor.sheet?.selection],
@@ -430,8 +478,8 @@ export function App() {
       ['移動與變形',Scaling,clip.move,'Ctrl T',blocked||!editor.sheet?.selection],
       ['裁切世界',Crop,()=>open('crop'),'',blocked],
     ] as MenuItem[]):[]),
-    ['還原生成預設值',RotateCcw,()=>{switchMode('world');change(engine.generate.defaults)},'',!!(locked||preview||tool?.locked),'resetConfig'],
-    ['捨棄未套用設定',RotateCcw,()=>{state.revert();setZone(null)},'',!dirty],
+    ['還原生成預設值',RotateCcw,()=>{switchMode('world');change(engine.generate.defaults)},'',!!(locked||trial||preview||tool?.locked),'resetConfig'],
+    ['捨棄未套用設定',RotateCcw,()=>{options.reset();state.revert();setZone(null)},'',!!trial||(!dirty&&!planned)],
     ['清除操作歷史',History,()=>{
       if(confirm('將保留目前地圖與圖層，清除全部復原及重做紀錄。此動作無法復原，確定繼續？'))
         useStudio.setState({past:[],future:[],lastAction:'保留目前世界',revision:state.revision+1})
@@ -456,7 +504,7 @@ export function App() {
       onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f) void load(f)}}/>
     <header className={css.header}>
       <div className={css.brand}><img src={icon} alt=""/><strong>WorldBox <span>地圖工坊</span></strong>
-        <button onClick={()=>open('help')} title={'Studio v'+__STUDIO_VERSION__}>5D</button></div>
+        <button onClick={()=>open('help')} title={'Studio v'+__STUDIO_VERSION__}>5E</button></div>
       <nav className={css.menus} aria-label="主選單">
         {fly('fileMenu','檔案',fileMenu)}{fly('editMenu','編輯',editMenu)}{fly('viewMenu','檢視',viewMenu)}{fly('helpMenu','說明',helpMenu)}
       </nav>
@@ -465,9 +513,9 @@ export function App() {
       </nav>
       <div className={css.project}>
         {fly('project',<><FileBox/><span>{(state.sheet?.name!==selected?.data.name&&state.sheet?.name)||c?.seed||'世界設定'}{dirty?' *':''}</span><ChevronDown/></>,
-          [...fileMenu.slice(0,2),...fileMenu.slice(4,7),['以新種子生成',Dices,()=>apply({...draft,seed:randomSeed()}),'',blocked||!!c?.terrain]],
+          [...fileMenu.slice(0,2),...fileMenu.slice(4,7),['以新種子預覽',Dices,()=>apply({...draft,seed:randomSeed()}),'',blocked]],
           c&&selected&&<div className={css.projectInfo}>{editor.title}<br/>{editor.target?.w} × {editor.target?.h} 格 · 地形 v{c.version}<br/>
-            {c.terrain?'匯入圖片':engine.generate.names[selected.id]}</div>)}
+            {c.rebuild?'重建世界':c.terrain?'匯入圖片':engine.generate.names[selected.id]}</div>)}
       </div>
       <div className={css.actions}>
         <Tool title="操作說明與快速鍵" onClick={()=>open('help')} Icon={CircleHelp}/><i/>
@@ -480,7 +528,7 @@ export function App() {
 
     <nav className={css.tabs} aria-label="工作區">
       {modes.map(([key,label,Symbol],i)=><button key={key} id={'mode-'+key} aria-current={key===mode?'page':undefined}
-        disabled={locked} title={label+' ('+(i+1)+')'} onClick={()=>switchMode(key)}><Symbol/>{label}</button>)}
+        disabled={locked||!!trial} title={label+' ('+(i+1)+')'} onClick={()=>switchMode(key)}><Symbol/>{label}</button>)}
       <div className={css.actions}>
         <Tool title="復原 (Ctrl+Z)" id="undo" onClick={undo} disabled={noUndo} Icon={Undo2}/>
         <Tool title="重做 (Ctrl+Y)" id="redo" onClick={redo} disabled={noRedo} Icon={Redo2}/><i/>
@@ -504,7 +552,7 @@ export function App() {
           <Tool id="area-crop" title="依選區裁切世界" label="裁切" Icon={Crop} disabled={blocked}
             onClick={()=>open('crop')}/>
           <hr/>
-          <Tool id="nature-open" title="引導生成與自然化" label="自然化" Icon={Sparkles}
+          <Tool id="nature-open" title="自然化" label="自然化" Icon={Sparkles}
             disabled={locked&&!nature.pending} active={!pan&&nature.active} onClick={()=>area('nature')}/>
           <Tool id="paint-land"  title="切換至陸地筆刷" label="陸地" Icon={LandPlot}
           disabled={locked} active={!pan&&editor.section==='draw'&&state.brush.tool==='paint'&&state.brush.precision.mode==='tile'&&!isSea(state.brush.ink)} onClick={()=>editor.pick('paint',land)}/>
@@ -548,9 +596,9 @@ export function App() {
         <div className={css.spacer}/>
         {!editing&&<Tool title="設定面板" Icon={Settings2} onClick={togglePanel}/>}
       </div>
-      {current&&<MapArea editor={editor} showFinal={!analysis&&mode!=='ocean'&&!zone} world={current} image={showingImage} tools={tool} pan={pan} focusCell={tool?.focusCell??focusCell}
+      {current&&<MapArea editor={editor} detached={detached&&mode==='world'} showFinal={!analysis&&mode!=='ocean'} world={current} image={showingImage} tools={tool} pan={pan} focusCell={tool?.focusCell??focusCell}
         zones={mode==='world'&&tab==='environment'&&draft.environment?.mode!=='natural'?draft.environment?.zones??emptyZones:emptyZones}
-        onPlace={zone&&layer==='biomes'?place:undefined}/>}
+        onPlace={zone&&(layer==='biomes'||layer==='terrain')?place:undefined}/>}
       {showPanel&&<button aria-label="收合面板" className={css.scrim} onClick={()=>setPanel(false)}/>}
       <aside className={css.side} hidden={!showPanel} inert={locked&&!clip.active&&!path.dirty&&!nature.pending}>
         <div className={css.resize} title="拖曳調整面板寬度，雙擊重設" onDoubleClick={()=>setSide(undefined)}
@@ -561,21 +609,34 @@ export function App() {
         {analysis&&current&&<Analysis world={current} onCompare={()=>openSave({kind:'compare'})} onWeights={()=>selectTab('style')} onClose={()=>analyse(false)} onLocate={(point,layer)=>{
           focus(point);useStudio.setState({layer});if(compact())setPanel(false)
         }}/>}
-        {mode==='world'&&!analysis&&<>
-          <div className={css.title}><Icon/>{tools[tab][1]}
-            <button id="reset" title="回到已套用的設定" onClick={()=>{state.revert();setZone(null)}}><RotateCcw/>重設</button></div>
+        {mode==='world'&&!analysis&&trial&&<>
+          <div className={css.title}><Earth/>世界預覽</div>
           <div className={css.scroll} ref={settingsBody}>
-            {!!c?.terrain&&<p className={css.note}>目前顯示匯入的世界。套用以下設定會另外生成隨機世界，可用復原回到原圖。</p>}
-            <SettingsPanel result={selected??undefined} tab={tab} value={draft} onChange={change} zone={zone}
-              onZone={!c?.terrain&&selected?.climate?startZone:undefined}
-              onRain={!c?.terrain&&selected?.climate?()=>{setZone(null);useStudio.setState({layer:'rain'});if(compact())setPanel(false)}:undefined}
-              onWeights={!dirty&&selected?.analysis?state.weights:undefined}/>
+            <PreviewInfo trial={trial} view={layer} show={layer=>useStudio.setState({layer})} version={versionName} rename={rename}/>
           </div>
           <div className={css.controls}>
-            <button id="openBatch" className="secondary" disabled={!allowBatch} title="用已套用的隨機設定批量生成" onClick={()=>open('batch')}>
+            <button id="cancelWorld" className="secondary" onClick={()=>{state.cancelWorld();options.reset();state.revert()}}>取消</button>
+            <button id="reviseWorld" className="secondary" onClick={state.cancelWorld}>返回修改</button>
+            <button id="applyWorld" className="primary" disabled={recording} onClick={acceptWorld}><Check/>{recording?'儲存中':'套用'}</button>
+          </div>
+        </>}
+        {mode==='world'&&!analysis&&!trial&&<>
+          <div className={css.title}><Icon/>{tools[tab][1]}
+            <button id="reset" title="回到已套用的設定" onClick={()=>{options.reset();state.revert();setZone(null)}}><RotateCcw/>重設</button></div>
+          <div className={css.scroll} ref={settingsBody}>
+            {current&&<WorldOptions {...options} world={current} sheet={state.sheet} baseline={baseline}
+              draft={draft} onFresh={newWorld} geology={tab==='geology'}/>}
+            <SettingsPanel result={selected??undefined} tab={tab} value={draft} onChange={change} zone={zone}
+              onZone={!plan.fresh?startZone:undefined}
+              onRain={!plan.fresh&&!detached&&selected?.climate?()=>{setZone(null);useStudio.setState({layer:'rain'});if(compact())setPanel(false)}:undefined}
+              onWeights={!dirty&&!planned&&!detached&&!c?.terrain&&selected?.analysis?state.weights:undefined}/>
+          </div>
+          <div className={css.controls}>
+            <button id="openBatch" className="secondary" disabled={!allowBatch} title={allowBatch?'用已套用的設定批量生成':'目前限已套用的隨機世界，圖片與手繪批量列入 5G'} onClick={()=>open('batch')}>
               <GalleryHorizontalEnd/>批量</button>
-            <button id="generate" className="primary" disabled={locked||!draft.seed.trim()} onClick={()=>apply(dirty||c?.terrain?draft:{...draft,seed:randomSeed()})}>
-              <Sparkles/>{c?.terrain?'生成隨機世界':dirty?'套用並生成':'換種子生成'}</button>
+            <button id="generate" className="primary" disabled={locked||!current||!draft.seed.trim()||!validSize(draft.width,draft.height)}
+              onClick={()=>apply(randomize?{...draft,seed:randomSeed()}:draft)}>
+              <Sparkles/>{randomize?'換種子預覽':'預覽變化'}</button>
           </div>
         </>}
         <div className={css.importer} hidden={mode!=='import'||analysis}>

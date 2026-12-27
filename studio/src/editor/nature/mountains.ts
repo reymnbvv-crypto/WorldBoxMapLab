@@ -2,7 +2,7 @@ import { estimatedZ, topZ } from '../brushTypes'
 import { topology } from '../path'
 import { atHeight, clamp, coastDistance, keyOf, mainland, noise } from './landUtil'
 import { distance, nearest, point, trail } from './trail'
-import { medial, rebuild } from './ranges'
+import { medial, rebuild, reroute } from './ranges'
 import { HEIGHT, ICE, RANGE, WATER, type Context } from './types'
 
 const ridge=1,pass=2,pathArea=4,extension=8
@@ -47,7 +47,7 @@ function paths(c:Context,s:Spine) {
       }
       // 延長後取整的線可能偏一格，故原山口和延伸部分分開標記。
       corridor(radius(n.width)+1,pass)
-      const reach=c.revision===2?c.radius+n.width/2:c.radius
+      const reach=c.revision>=2?c.radius+n.width/2:c.radius
       if(o.keepPass&&reach>radius(n.width))corridor(reach+1,extension)
     })
   }
@@ -59,7 +59,7 @@ function infer(c:Context,s:Spine) {
   const drawn=level.some(Boolean)||source.some(k=>k&&!!materials[k].mountain)
   const hills=ink.map((k,i)=>Number(!(mask[i]&pathArea)&&!!materials[drawn?source[i]:k]?.mountain))
   if(!hills.includes(1))return
-  if(c.revision===2&&drawn){
+  if(c.revision>=2&&drawn){
     medial(c,s,hills,ridge)
     return
   }
@@ -146,7 +146,7 @@ function spine(c:Context) {
   const n=c.ink.length
   const s:Spine={mask:new Uint8Array(n),level:new Uint16Array(n),width:new Uint16Array(n),bearing:new Int8Array(n)}
   paths(c,s)
-  infer(c,s)
+  if(c.o.mountainGuide!=='area')infer(c,s)
   return s
 }
 
@@ -156,17 +156,19 @@ export function protectedSlopes(c:Context) {
   const s=spine(c)
   prepared.set(c,s)
   // 原山口逐格保留。延伸的通道只防止山脈或河湖重新封口，仍可融入周圍群系。
-  return s.mask.map(value=>value&pass||c.o.keepRidge&&value&ridge?255:value&extension?RANGE|WATER:0)
+  return s.mask.map(value=>value&pass||c.o.keepRidge&&c.o.mountainGuide!=='area'&&value&ridge?255:value&extension?RANGE|WATER:0)
 }
 
 export function mountains(c:Context) {
   const {o,w,h,z,ink,materials,wet}=c,n=ink.length
   const s=prepared.get(c)??spine(c)
   prepared.delete(c)
+  const free=o.mountainGuide==='area'
+  const fromBase=free&&reroute(c,s)
   if(!s.level.some(Boolean))inland(c,s)
   if(!s.level.some(Boolean)){c.warn('沒有可供造山的山脈或陸地，請在範圍內畫出山脊。');return}
-  if(c.revision===2&&c.source.some(k=>k&&!!materials[k].mountain)){
-    rebuild(c,s,pass|extension,o.keepRidge?ridge:0,pathArea)
+  if(c.revision>=2&&(fromBase||c.source.some(k=>k&&!!materials[k].mountain))){
+    rebuild(c,s,pass|extension,o.keepRidge&&!free?ridge:0,pathArea,fromBase)
     return
   }
   // 第一版生成圖層、沒有手繪山體的底圖和自動造山，保持舊有計算路徑。

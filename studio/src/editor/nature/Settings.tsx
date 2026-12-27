@@ -3,7 +3,7 @@ import { ChevronDown, Dices } from 'lucide-react'
 import { inkInfo } from '../catalog'
 import { soilPairs } from '../precision'
 import { BIOME, ICE, PLANT, names, steps, type Options, type Step } from './types'
-import { enable, levels, limits, mountains, priorities, routes, styles, terrains, type Amount } from './options'
+import { enable, guide, level, levels, limits, mountains, mountainGuides, priorities, routes, styles, terrains, type Amount } from './options'
 import { Templates } from './Templates'
 import css from './Settings.module.css'
 
@@ -59,7 +59,7 @@ function Fields({step,value:o,onChange,reroll}:Edit&{step:Step}){
     return <Slider field={field} label={label} o={o} change={onChange} unit={unit} disabled={disabled}/>
   }
   function flag(key:Flag,label:string){
-    return <label><input type="checkbox" id={'nature-'+key} checked={o[key]}
+    return <label><input type="checkbox" id={'nature-'+key} checked={o[key]} disabled={key==='keepRidge'&&o.mountainGuide==='area'}
       onChange={e=>onChange({...o,[key]:e.target.checked})}/>{label}</label>
   }
   switch(step){
@@ -92,7 +92,11 @@ function Fields({step,value:o,onChange,reroll}:Edit&{step:Step}){
         <Choice field="mountainStyle" label="山系風格" items={mountains} value={o.mountainStyle}
           change={mountainStyle=>onChange({...o,mountainStyle})}/>
       </div>
-      {slider('fidelity','貼合主脊')}
+      <div className={css.row}>
+        <Choice field="mountainGuide" label="山形保留" items={mountainGuides} value={o.mountainGuide}
+          change={v=>onChange(guide(o,v))}/>
+      </div>
+      {slider('fidelity',o.mountainGuide==='area'?'貼合新脊':'貼合主脊')}
       {slider('ridgeHeight','峰頂高程','')}
       {slider('mountainWidth','山系寬度','格')}
       {slider('peaks','山峰密度')}
@@ -187,7 +191,7 @@ export function Settings(props:Edit){
   return <div id="nature-settings" className={css.settings}>
     <div className={css.row}>
       <Choice field="style" label="程度" items={styles} value={o.style}
-        change={style=>onChange({...o,style,...levels[style]})}/>
+        change={style=>onChange(level(o,style))}/>
       <Templates value={o} apply={onChange}/>
     </div>
     <Slider field="strength" label="整體強度" o={o} change={onChange}/>

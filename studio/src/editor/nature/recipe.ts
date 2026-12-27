@@ -8,8 +8,8 @@ export type SeedKey=Step|'branches'
 export const keys:SeedKey[]=[...steps,'branches']
 export const sketches:Record<number,string>={0:'沿用地形',1:'海洋',5:'陸地',6:'高地',8:'山脊',95:'河道',96:'湖泊'}
 export interface Recipe<M=Tiles> {
-  // 重調已套用的圖層時沿用原本的生成演算法。新圖層才採用第二版山系。
-  version:1|2
+  // 保留既有生成層的演算法。第二版重建等寬山體，指定完整輪廓或位置規模時才升至第三版。
+  version:1|2|3
   seed:string
   turns:Record<SeedKey,number>
   options:Options
@@ -33,14 +33,16 @@ export function validate(r:Recipe<number>,mask:(i:number)=>Tiles):Recipe {
     if(!ok)throw Error('生成圖層參數、種子或保留遮罩無效。')
   }
   const integer=(n:number,lo=0,hi=4294967295)=>Number.isInteger(n)&&n>=lo&&n<=hi
-  check((r?.version===1||r?.version===2)&&typeof r.seed==='string'&&/^[^\u0000-\u001f\u007f]{0,48}$/.test(r.seed)&&
+  check((r?.version===1||r?.version===2||r?.version===3)&&typeof r.seed==='string'&&/^[^\u0000-\u001f\u007f]{0,48}$/.test(r.seed)&&
     r.turns&&keys.every(k=>integer(r.turns[k]))&&integer(r.fingerprint)&&integer(r.fields,1,255)&&
     integer(r.radius,1,256)&&['around','all','paint'].includes(r.scope)&&typeof r.special==='boolean'&&
     Array.isArray(r.sources)&&r.sources.length<=128&&r.sources.every(id=>typeof id==='string'&&/^[\w-]{1,80}$/.test(id))&&
     Array.isArray(r.guides)&&r.guides.length===8)
   const {version,seed,sources,scope,radius,special,fields,fingerprint}=r
   const turns=Object.fromEntries(keys.map(k=>[k,r.turns[k]])) as Recipe['turns']
-  return {version,turns,seed,options:parseOptions(r.options),sources,scope,radius,special,fields,fingerprint,
+  const options=parseOptions(r.options)
+  check(version===3||options.mountainGuide==='course')
+  return {version,turns,seed,options,sources,scope,radius,special,fields,fingerprint,
     sketch:r.sketch===undefined?undefined:mask(r.sketch),
     area:r.area===undefined?undefined:mask(r.area),guides:r.guides.map(mask)}
 }
@@ -73,13 +75,14 @@ export function shuffle(r:Recipe,key?:SeedKey,n=1) {
 }
 
 // 同一筆的八個屬性常共用遮罩。只複製觸及的頁，另存草繪地貌，原稿不落在底圖。
-export function paintGuides(r:Recipe,s:Sheet,indices:Uint32Array|undefined,fields:number,keep:number,intent:number) {
+export function paintGuides(r:Recipe,s:Sheet,indices:Uint32Array|undefined,fields:number,keep:number,intent:number,onlyFixed=false) {
   function draw(old:Tiles,value:number) {
     const next={...old}
     const pages=new Set<number>()
     function paint(i:number) {
       if(s.selection&&!getMask(s.selection,i,s.w))return
       const k=block(i,s.w),j=slot(i,s.w)
+      if(onlyFixed&&keep<0&&old[k]?.[j]!==101)return
       if((next[k]?.[j]??0)===value)return
       if(!pages.has(k)){next[k]=old[k]?.slice()??new Uint8Array(4096);pages.add(k)}
       next[k][j]=value
@@ -99,7 +102,7 @@ export function paintGuides(r:Recipe,s:Sheet,indices:Uint32Array|undefined,field
     return touched.get(old)!
   })
   const old=r.sketch??{}
-  const sketch=(keep>0&&keep<100||keep<0&&fields===255)?draw(old,intent):old
+  const sketch=(keep>0&&keep<100||keep<0&&fields===255&&!onlyFixed)?draw(old,intent):old
   if(sketch===old&&guides.every((v,i)=>v===r.guides[i]))return r
   return {...r,guides,sketch:Object.keys(sketch).length?sketch:undefined}
 }

@@ -235,8 +235,16 @@ export async function readProject(raw:unknown) {
     if(padding)check(Object.values(padding).every(page=>page.every(v=>v<p.inks.length)),'裁切填色')
     const retained=s.retained===undefined?undefined:ref(layers,s.retained)
     if(s.retained!==undefined)check(retained?.kind==='layer'&&maxKeys[s.retained]<fill.length,'保護底圖')
+    let generation:Sheet['generation']
+    if(s.generation!==undefined){
+      const {mode,keep,controls,water,lakes}=s.generation
+      check(['guided','faithful','free'].includes(mode)&&integer(keep,0,255)&&typeof water==='boolean'&&
+        integer(lakes,0,100)&&controls?.version==='0.6.11'&&!controls.terrain&&!controls.workshop&&!controls.adjust,
+        '世界生成設定')
+      generation={mode,keep,controls:engine.generate.baseSettings(controls),water,lakes}
+    }
     return {w:s.w,h:s.h,ox:s.ox,oy:s.oy,name:s.name,active:s.active,layers:list,fill,
-      cut:s.cut,retained,padding,selection,named,zones}
+      cut:s.cut,retained,padding,selection,named,zones,generation}
   })
   const frame=(item:typeof p.present):Frame=>{
     check(item&&title(item.label,96),'操作記錄')

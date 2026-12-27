@@ -41,6 +41,7 @@ export interface Adjustments {
 }
 
 export interface Settings {
+  rebuild?: Reconstruction
   version: string
   seed: string
   width: number
@@ -87,4 +88,14 @@ export interface Settings {
   heightPlan?: unknown
   imageImport?: unknown
   ocean?: unknown
+}
+
+export interface Reconstruction {
+  version:1
+  mode:'faithful'|'guided'|'free'
+  keep:number
+  source:'image'|'drawing'|'random'
+  controls:Settings
+  height?:string
+  fixed?:string
 }

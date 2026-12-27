@@ -1,7 +1,7 @@
 import { NaturePanel } from './nature/NaturePanel'
 import { useState } from 'react'
 import { Brush as BrushIcon, SwatchBook, Circle, Diamond, Square, ChevronDown, PenTool, FilePlus2, Scaling,
-  Archive, FolderOpen, Lock, Undo2, Redo2 } from 'lucide-react'
+  Archive, FolderOpen, Lock, Sparkles, Undo2, Redo2 } from 'lucide-react'
 import { useStudio } from '../store'
 import { activeLayer, count, inkInfo, land } from './model'
 import { SelectionPanel } from './SelectionPanel'
@@ -31,6 +31,9 @@ export function EditorPanel({editor:e,action}:{editor:Editor,action:(v:ProjectAc
   const [expanded,expand]=useState(true)
   const pending=!!(e.clip.active||e.path.dirty||e.nature.pending)
   const l=activeLayer(s)
+  const shortcut=e.section==='path'?e.path.dirty?'套用路徑並自然化':l.path?'自然化這條路徑':'':
+    e.section==='select'&&s.selection?'自然化選區':
+    e.section==='draw'&&!l.recipe&&(Object.keys(l.tiles).length||l.kind==='group')?'自然化目前圖層':''
   const size=(size:number)=>e.setBrush({size})
   const tool={paint:'筆刷',erase:'橡皮擦',release:'交回生成',sample:'吸管'}[b.tool]
   const colors=b.ink<=9?[1,2,3,4,5,6,7,8,9]:[1,2,3,4,5,6,7,8,9,b.ink]
@@ -39,7 +42,7 @@ export function EditorPanel({editor:e,action}:{editor:Editor,action:(v:ProjectAc
       <button id="newBlank" disabled={pending} onClick={()=>action('blank')}><FilePlus2/>空白世界</button>
     </header>
     <nav className={css.sections} aria-label="編輯面板">
-      {([['draw','筆刷'],['path','路徑'],['nature','引導'],['select','選區'],['protect','保護'],['clip','剪貼']] as const).map(([key,name])=>
+      {([['draw','筆刷'],['path','路徑'],['nature','自然化'],['select','選區'],['protect','保護'],['clip','剪貼']] as const).map(([key,name])=>
         <button key={key} id={'tab-'+key} aria-pressed={e.section===key} disabled={pending&&key!==e.section}
           onClick={()=>e.go(key)}>{name}</button>)}
     </nav>
@@ -49,6 +52,13 @@ export function EditorPanel({editor:e,action}:{editor:Editor,action:(v:ProjectAc
       {e.ignore&&<button id="restoreZones" disabled={pending} onClick={()=>e.setIgnore(false)}>已忽略保護 · 恢復</button>}
     </div>}
     {e.section==='nature'?<NaturePanel sheet={s} nature={e.nature} warnings={e.library.book.warnings}/>:<div className={css.body} key={e.section}>
+      {shortcut&&<button id={'nature-from-'+e.section} className={css.shortcut}
+        disabled={e.drawing||e.path.dirty&&(!e.path.result||!!e.path.error)}
+        onClick={()=>{
+          if(e.path.dirty&&!e.path.apply())return
+          e.nature.switchMode(false)
+          e.go('nature')
+        }}><Sparkles size={15}/>{shortcut}</button>}
       {e.section==='path'?<PathPanel path={e.path}/>:
         e.section==='select'?<SelectionPanel selection={e.selection}/>:
         e.section==='protect'?<ProtectionPanel sheet={s} commit={edit} notify={notify} show={e.show} setShow={e.setShow}

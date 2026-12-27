@@ -1,7 +1,12 @@
 import { engine, type Candidate, type Result, type Variant, type World } from './engine'
 import type { Settings } from './settings/types'
 
+import { rebuild } from './rebuild/generate'
+import { assess } from './rebuild/score'
+import { controlsOf, type Request, type Review } from './rebuild/plan'
+
 export type Task =
+  | Request
   | {kind:'generate'|'candidate', settings:Settings}
   | {kind:'restore', snapshot:unknown}
 
@@ -18,13 +23,18 @@ function project(v: Variant): Variant {
     cross,crossLand,landBlock,shipBlock,edits,suppressed,threshold,analysis,identical,score,penalty,reasons}
 }
 
-export type Display = World & {plan?:unknown, source?:unknown, survey:boolean}
+export type Display = World & {review?:Review,plan?:unknown, source?:unknown, survey:boolean}
 
 function display(result: Result, selected: Variant): Display {
   const snapshot = engine.generate.snapshot(result, selected)
   const {w,h,s,skeleton,outline,regions,excluded,gate} = result.b
   const plans=result.b.plans?.map(({coast,mountain,plain,runoff})=>({coast,mountain,plain,runoff}))
   const list = result.list.map(project)
+  if(result.c.terrain){
+    const report=assess(controlsOf({result,snapshot},null),result.b,selected)
+    list[0].report=report
+    if(result.c.rebuild)list[0].reasons=report.reasons
+  }
   const pick = list.find(v => v.id === result.pick.id)!
   return {snapshot, plan:result.divisions?.savePlan(),source:result.sourcePlan?.savePlan(),survey:!!result.pick.survey,
     result:{c:snapshot.settings,b:{w,h,s,skeleton,outline,regions,plans,excluded,gate:gate && {points:gate.points}},
@@ -65,6 +75,12 @@ function transfers(object: unknown) {
 self.onmessage = (e: MessageEvent<Task>) => {
   try {
     const task = e.data
+    if(task.kind==='rebuild'){
+      const {result,selected,review}=rebuild(task)
+      const output={...display(result,selected),review}
+      self.postMessage({output},{transfer:transfers(output)})
+      return
+    }
     const {generate} = engine
     const {result,selected} = task.kind === 'restore' ? generate.restore(task.snapshot)
       : {result:generate.run(task.settings),selected:null}

@@ -9,6 +9,13 @@ export function QuickBrush({editor:e}:{editor:Editor}) {
   const {brush:b,busy}=useStudio()
   const lib=e.library,p=b.precision
   const n=e.nature
+  if(n.active&&!n.advanced)return n.marking?<fieldset className={css.bar} disabled={n.busy||e.drawing} aria-label="快速引導">
+    <button aria-pressed={n.brush==='keep'} onClick={()=>n.select('keep')}>保留這裡</button>
+    <button aria-pressed={n.brush==='erase'} onClick={()=>n.select('erase')}>解除</button>
+    <label>直徑<input type="number" aria-label="保留筆刷直徑" min={1} max={257} value={n.size}
+      onChange={ev=>n.resize(Math.max(1,Math.min(257,Math.round(+ev.target.value))))}/></label>
+    <button onClick={()=>n.view('result')}>完成標記</button>
+  </fieldset>:null
   if(n.active&&n.mode!=='split')return <fieldset className={css.bar} disabled={n.busy||e.drawing} aria-label="快速引導">
     {([['guide','引導'],['keep','固定'],['free','自由'],['erase','解除']] as const).map(([key,name])=>
       <button key={key} aria-pressed={n.brush===key} onClick={()=>n.select(key)}>{name}</button>)}

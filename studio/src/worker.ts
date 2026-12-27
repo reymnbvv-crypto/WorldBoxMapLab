@@ -1,3 +1,4 @@
+import type { Request, Trial } from './rebuild/plan'
 import type { Task, Display } from './generation.worker'
 import { engine, type World, type Candidate } from './engine'
 
@@ -14,9 +15,10 @@ function resume({snapshot,result,plan,source,survey}:Display):World {
   return {snapshot,result}
 }
 
+export function run(task:Request, signal:AbortSignal): Promise<Trial>
 export function run(task: {kind:'candidate',settings:World['result']['c']}, signal:AbortSignal): Promise<Candidate>
 export function run(task: Task, signal:AbortSignal): Promise<World>
-export function run(task: Task, signal:AbortSignal): Promise<World|Candidate> {
+export function run(task: Task, signal:AbortSignal): Promise<World|Candidate|Trial> {
   return new Promise((resolve,reject) => {
     signal.throwIfAborted()
     const worker = new Worker(new URL('./generation.worker.ts', import.meta.url),{type:'module'})
@@ -30,7 +32,8 @@ export function run(task: Task, signal:AbortSignal): Promise<World|Candidate> {
       stop()
       if (data.error) reject(new Error(data.error))
       else try {
-        resolve(task.kind==='candidate' ? data.output : resume(data.output))
+        resolve(task.kind==='candidate' ? data.output : task.kind==='rebuild' ?
+          {...data.output.review,world:resume(data.output)} : resume(data.output))
       } catch (error) { reject(error) }
     }
     worker.onerror = e => {

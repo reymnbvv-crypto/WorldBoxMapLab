@@ -141,6 +141,8 @@ async function main() {
     await p.fill('#worldSeed','西岸保護 5B')
     await click('generate')
     await ready()
+    await click('applyWorld')
+    await ready()
     await click('mode-edit')
     const changed=await image()
     let outside=0

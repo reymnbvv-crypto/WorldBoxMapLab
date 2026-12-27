@@ -1,6 +1,7 @@
 import { remap, type Recipe } from './nature/recipe'
 import { type Detail, type Zone, type Cell, block, getMask, plain, readLayer } from './area'
 import type { GameMap, Variant } from '../engine'
+import type { Reconstruction } from '../settings/types'
 import { measure, type Measured } from '../saves/codec'
 
 import { inks } from './catalog'
@@ -39,6 +40,8 @@ export interface Sheet {
   cut?:Rect
   padding?:Tiles
   retained?:Layer
+  // 另建生成圖層時，仍須保留原始底圖的快照與參數。
+  generation?:Pick<Reconstruction,'mode'|'keep'|'controls'> & {water:boolean,lakes:number}
 }
 export interface Brush {
   tool:'paint'|'erase'|'release'|'sample'

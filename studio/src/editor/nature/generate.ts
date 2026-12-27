@@ -169,7 +169,7 @@ export function generate(job:Request,index:number,progress:(v:Progress)=>void):P
       const hint=recipe.sketch&&getMask(recipe.sketch,i,w)
       let cell=raw
       // 山脊草稿可以跨河引導山勢，但在造山模組判斷保留水系之前不能先塗掉河湖。
-      const keepWater=recipe.version===2&&o.enabled.mountain&&o.keepWater&&hint===8&&raw.wet
+      const keepWater=recipe.version>=2&&o.enabled.mountain&&o.keepWater&&hint===8&&raw.wet
       if(hint&&o.strength&&!keepWater){
         const draft:Cell={ink:hint>=95?3:hint,wet:hint>=95?hint-94:0,plant:false,ice:false,
           z:hint===1?null:hint>=95?Math.min(raw.z??1200,1200):estimatedZ[hint]}
@@ -189,6 +189,8 @@ export function generate(job:Request,index:number,progress:(v:Progress)=>void):P
   }
   let stage:Step='coast',rigid:Uint8Array|undefined
   const exact=o.enabled.river&&o.riverMode==='exact'?wet.slice():undefined
+  // 完整輪廓保留的是山地範圍，允許內部峰谷與積雪改變。其餘模組也須遵守同一界線。
+  const outline=o.enabled.mountain&&o.mountainGuide==='outline'?ink.map(k=>Number(!!materials[k].mountain)):null
   function fixedAt(i:number) {
     return protection[i]|(stage!=='mountain'&&rigid?.[i]?rigid[i]:0)|(exact?.[i]?255:0)
   }
@@ -202,6 +204,7 @@ export function generate(job:Request,index:number,progress:(v:Progress)=>void):P
       cell.z!==null&&(!Number.isInteger(cell.z)||cell.z<0||cell.z>topZ))return false
     if(ink[i]===cell.ink&&details[i]===pack(cell))return true
     if(!strength[i]||!o.strength)return false
+    if(outline&&!!outline[i]!==!!materials[cell.ink].mountain)return false
     const fixed=fixedAt(i)
     if(fixed&&conflicts(get(i),cell,fixed))return deny(i,5)
     if(cell.plant&&!(details[i]&1)&&plants>=180000)return deny(i,6)

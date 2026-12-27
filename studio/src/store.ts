@@ -6,6 +6,7 @@ import { defaultBrush, usesSource, type Sheet, type Brush, type View } from './e
 import { type Frame, readProject, verifyBase, format as projectFormat } from './editor/project'
 import { preserve } from './editor/constraints'
 import { pushHistory } from './editor/history'
+import { controlsOf, type Plan, type Trial } from './rebuild/plan'
 import { original } from './importer/original'
 import { unpackProject } from './editor/storage'
 
@@ -14,6 +15,10 @@ type Commit = 'edit'|'undo'|'redo'|'init'
 interface Workspace {
   current: World|null
   preview: World|null
+  trial:Trial|null
+  previewWorld:(plan:Plan,controls:Settings)=>Promise<boolean>
+  cancelWorld:()=>void
+  applyWorld:()=>boolean
   seaChange?: Uint8Array
   past: Frame[]
   future: Frame[]
@@ -45,23 +50,6 @@ interface Workspace {
 }
 const defaults = engine.generate.defaults
 const same = (a:unknown,b:unknown) => JSON.stringify(a) === JSON.stringify(b)
-
-export function randomSettings(draft:Settings, old?:Settings) {
-  const input = {...draft}
-  delete input.workshop
-  delete input.adjust
-  if (old && !old.terrain && input.seed===old.seed && input.width===old.width &&
-      input.height===old.height && input.version===old.version) {
-    if (old.workshop) input.workshop = old.workshop
-    if (old.adjust) {
-      const crossing = ['count','distribution','focus','bridge','bay','lock','depth','coastSeed',
-        'detail','shape','arms','land','boundary','style'] as const
-      const keep = crossing.every(k => same(old[k],input[k]))
-      input.adjust = {...old.adjust,bridgeLine:keep ? old.adjust.bridgeLine : 0}
-    }
-  }
-  return input
-}
 
 // 舊版在只改評分，或只改水文下游的生態時會沿用現有方案。
 // Worker 不共用原先的物件，改以相同的設定依賴判斷。
@@ -118,7 +106,7 @@ export const useStudio = create<Workspace>((set,get) => {
     set({
       past:history,
       future:kind==='undo'?[...future,frame()]:kind==='redo'?future.slice(0,-1):changed?[]:future,
-      current:next,preview:null,seaChange:undefined,dirty:false,draft:c.terrain ? defaults : c,
+      current:next,preview:null,seaChange:undefined,dirty:false,draft:controlsOf(next,sheet),trial:null,
       sheet,lastAction:label,revision:revision?revision+1:0,savedView:undefined,
       resetKey:resetKey+Number(reset),layer:reset||layer==='seaDiff' ? 'terrain' : layer,
     })
@@ -129,23 +117,22 @@ export const useStudio = create<Workspace>((set,get) => {
     const {present,past,future,view,brush,picture,base}=await readProject(value)
     const world=await run({kind:'restore',snapshot:present.snapshot},signal)
     verifyBase(selectedOf(world).data,base)
-    const c=world.result.c
     const canonical=(f:Frame)=>f.snapshot===present.snapshot?{...f,snapshot:world.snapshot}:f
     original.current=picture
     set({current:world,sheet:present.sheet,brush,past:past.map(canonical),future:future.map(canonical),
       lastAction:present.label,revision:get().revision+1,savedView:view,preview:null,seaChange:undefined,
-      dirty:false,draft:c.terrain?defaults:c,resetKey:get().resetKey+1,layer:'terrain'})
+      dirty:false,draft:controlsOf(world,present.sheet),trial:null,resetKey:get().resetKey+1,layer:'terrain'})
     get().notify('已還原工程、操作歷史與視角。')
   }
 
   return {
-    sheet:null,brush:defaultBrush,revision:0,lastAction:'初始世界',
+    sheet:null,trial:null,brush:defaultBrush,revision:0,lastAction:'初始世界',
     edit(sheet,label) {
       if (!get().current||get().busy||get().preview||get().dirty) return false
       const {current,revision}=get()
       try {
         const past=push({snapshot:current!.snapshot,sheet,label})
-        set({sheet,past,future:[],revision:revision+1,lastAction:label,layer:'terrain',savedView:undefined})
+        set({sheet,draft:controlsOf(current!,sheet),past,future:[],revision:revision+1,lastAction:label,layer:'terrain',savedView:undefined})
         return true
       } catch(err) {get().notify((err as Error).message,true);return false}
     },
@@ -156,12 +143,12 @@ export const useStudio = create<Workspace>((set,get) => {
     notice:null,layer:'terrain',resetKey:0,
     notify:(text,error=false)=>set({notice:{text,error}}),
     change(draft) {
-      const c=get().current?.result.c
-      set({draft,dirty:!same(draft,{...defaults,...(c?.terrain ? {} : c)})})
+      const {current,sheet}=get()
+      set({draft,dirty:!same(draft,current?controlsOf(current,sheet):defaults)})
     },
     revert() {
-      const c=get().current?.result.c
-      set({draft:c && !c.terrain ? c : defaults, dirty:false})
+      const {current,sheet}=get()
+      set({draft:current?controlsOf(current,sheet):defaults,dirty:false})
     },
     accept(result,selected) {
       commit({result,snapshot:engine.generate.snapshot(result,selected)})
@@ -219,7 +206,7 @@ export const useStudio = create<Workspace>((set,get) => {
       if (!record||!current||get().busy||get().preview||get().dirty) return false
       const {snapshot,sheet,label}=record
       if (snapshot===current.snapshot) {
-        set({sheet,revision:revision+1,lastAction:label,savedView:undefined,layer:'terrain',
+        set({sheet,draft:controlsOf(current,sheet),revision:revision+1,lastAction:label,savedView:undefined,layer:'terrain',
           past:direction==='undo'?past.slice(0,-1):[...past,frame()],
           future:direction==='undo'?[...future,frame()]:future.slice(0,-1)})
         return true
@@ -229,6 +216,41 @@ export const useStudio = create<Workspace>((set,get) => {
         // 還原後沿用同一底圖的參照，下一筆復原不必重跑生成器。
         commit({...world,snapshot},direction,record)
       })
+    },
+    previewWorld(plan,settings) {
+      const {current,sheet}=get()
+      if(!current||get().trial)return Promise.resolve(false)
+      const {land,z,wet,data,terrain}=selectedOf(current)
+      const forms=current.result.forms as {locked:boolean,body:number[]}[]|undefined
+      return job('計算世界預覽',async signal=>{
+        const trial=await run({kind:'rebuild',settings,plan,previous:current.snapshot.settings,sheet,
+          current:{land,z,wet,data,terrain:terrain&&{depth:terrain.depth}},variant:current.snapshot.variant,
+          baseline:controlsOf(current,sheet),lockedIslands:forms?.filter(i=>i.locked).map(i=>i.body)},signal)
+        // Worker 會複製輸入。相同尺寸的手繪與選區可沿用先前物件，避免每次預覽都增加整份歷史。
+        const next=trial.sheet
+        if(next&&sheet&&sheet.w===next.w&&sheet.h===next.h){
+          if(plan.target==='layer')trial.sheet={...sheet,layers:[next.layers[0],...sheet.layers],
+            active:next.active,generation:next.generation}
+          else{
+            if(plan.policy!=='rebuild')next.layers=sheet.layers
+            next.selection=sheet.selection
+            next.named=sheet.named
+            if(next.zones?.length===sheet.zones?.length)next.zones=sheet.zones
+          }
+        }
+        set({trial,layer:'terrain'})
+      })
+    },
+    cancelWorld:()=>set({trial:null,layer:'terrain'}),
+    applyWorld(){
+      const {current,trial}=get()
+      if(!trial||!current||get().busy)return false
+      const extra=trial.plan.target==='layer'
+      const next=extra?current:trial.world
+      const label=extra?'新增世界生成圖層':trial.plan.fresh?'建立全新世界':'重建目前世界'
+      const did=commit(next,'edit',{snapshot:next.snapshot,sheet:trial.sheet,label})
+      if(did)get().notify('已'+label+'，可復原或重做。')
+      return did
     },
     async trySea(settings) {
       const {current} = get()

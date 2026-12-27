@@ -7,6 +7,8 @@
 .title button {margin-left:auto;padding:4px 0 4px 4px;color:#c1cfda;font-size:12px;font-weight:400;gap:5px}
 .title button svg,.bottom button svg {width:16px;height:16px}
 .body {overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;flex:1}
+.body .shortcut {margin:10px var(--edge) 0;min-height:33px;gap:6px;width:calc(100% - 2 * var(--edge));font-size:12px;
+  background:#1d3535;color:var(--mint);border:1px solid #38615c}
 .part {padding:13px var(--edge);border-bottom:1px solid var(--line)}
 .heading strong {font-size:14px}
 .detail,.history small {margin-left:auto;font-size:12px;color:var(--dim);white-space:nowrap}

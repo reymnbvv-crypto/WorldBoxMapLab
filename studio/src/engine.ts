@@ -52,6 +52,7 @@ interface Traffic {
 }
 type Field = ArrayLike<number>
 export interface Variant {
+  report?:import('./rebuild/plan').Report
   id: VariantId
   data: GameMap
   ratio: number
@@ -146,6 +147,7 @@ interface Engine {
   workshop: {remap: (source:DivisionPlan,actual:DivisionPlan)=>void}
   contourSurvey: {build: (b:{w:number,h:number,contour:{plan:DivisionPlan}},v:Variant)=>unknown}
   generate: {
+    baseSettings:(input:Settings)=>Settings
     defaults: Settings
     names: Record<VariantId,string>
     run: (input: Settings) => Result
