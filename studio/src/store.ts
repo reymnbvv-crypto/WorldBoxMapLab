@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { engine, selectedOf, type World, type Snapshot, type VariantId } from './engine'
+import { engine, selectedOf, type Result, type Variant, type World, type Snapshot, type VariantId } from './engine'
 import type { Settings } from './settings/types'
 import { run } from './worker'
 
@@ -8,6 +8,7 @@ type Commit = 'edit'|'undo'|'redo'|'init'
 interface Workspace {
   current: World|null
   preview: World|null
+  seaChange?: Uint8Array
   past: Snapshot[]
   future: Snapshot[]
   draft: Settings
@@ -19,6 +20,7 @@ interface Workspace {
   notify: (text:string,error?:boolean)=>void
   change: (draft:Settings)=>void
   revert: ()=>void
+  accept: (result:Result,selected:Variant)=>void
   choose: (variant:VariantId)=>void
   weights: (weights:number[]|null)=>void
   generate: (settings:Settings,initial?:boolean)=>Promise<boolean>
@@ -58,6 +60,16 @@ export function randomSettings(draft:Settings, old?:Settings) {
   return input
 }
 
+// 舊版在只改評分，或只改水文下游的生態時會沿用現有方案。
+// Worker 不共用原先的物件，改以相同的設定依賴判斷。
+function preserveVariant(previous:Settings,next:Settings) {
+  if (previous.terrain||next.terrain||previous.workshop||next.workshop) return false
+  const terrain=({mode,style,...rest}:Settings)=>[rest,{...style,weights:null}]
+  const upstream=({environment:e,latitude,...base}:Settings)=>[base,e.wind,e.rainfall,e.shadow]
+  return previous.style&&next.style&&same(terrain(previous),terrain(next))||
+    previous.environment&&next.environment&&same(upstream(previous),upstream(next))
+}
+
 export const useStudio = create<Workspace>((set,get) => {
   async function job(title:string, execute:(signal:AbortSignal)=>Promise<void>) {
     if (get().busy) return false
@@ -83,7 +95,7 @@ export const useStudio = create<Workspace>((set,get) => {
     set({
       past: kind==='undo' ? past.slice(0,-1) : changed ? push(past,old) : past,
       future: kind==='undo' && old ? push(future,old) : kind==='redo' ? future.slice(0,-1) : changed ? [] : future,
-      current:next,preview:null,dirty:false,draft:c.terrain ? defaults : c,
+      current:next,preview:null,seaChange:undefined,dirty:false,draft:c.terrain ? defaults : c,
       resetKey:resetKey+Number(reset),layer:reset||layer==='seaDiff' ? 'terrain' : layer,
     })
   }
@@ -99,6 +111,9 @@ export const useStudio = create<Workspace>((set,get) => {
     revert() {
       const c=get().current?.result.c
       set({draft:c && !c.terrain ? c : defaults, dirty:false})
+    },
+    accept(result,selected) {
+      commit({result,snapshot:engine.generate.snapshot(result,selected)})
     },
     choose(variant) {
       const {current} = get()
@@ -117,6 +132,9 @@ export const useStudio = create<Workspace>((set,get) => {
     generate(settings,initial=false) {
       return job(settings.terrain ? '依圖片建立世界' : '生成世界與分析地形',async signal => {
         const world = await run({kind:'generate',settings},signal)
+        const previous=get().current?.snapshot
+        if (previous&&preserveVariant(previous.settings,world.result.c)&&world.result.list.some(v=>v.id===previous.variant))
+          world.snapshot.variant=previous.variant
         commit(world,initial ? 'init' : 'edit')
         const reasons=selectedOf(world).reasons
         if (reasons.length) get().notify('目前方案無法匯出。'+reasons.join('、')+'，請檢查分析評分。',true)
@@ -152,14 +170,17 @@ export const useStudio = create<Workspace>((set,get) => {
         if (!selectedOf(current).land.includes(0)) throw Error('這張地圖沒有可調整的海域。')
         const preview=await run({kind:'generate',settings},signal)
         preview.snapshot.variant=current.snapshot.variant
-        set({preview})
+        set({preview,layer:'ocean'})
       })
     },
     cancelSea:()=>set(s=>({preview:null,layer:s.layer==='seaDiff'?'terrain':s.layer})),
     applySea() {
-      const {preview} = get()
-      if (!preview) return
+      const {preview,current} = get()
+      if (!preview||!current) return
+      const from=selectedOf(current),to=selectedOf(preview)
+      const seaChange=to.land.map((t,i)=>Number(!t&&from.types[i]!==to.types[i]))
       commit(preview)
+      set({seaChange,layer:'terrain'})
       get().notify('已套用水深，可用復原回到調整前。')
     },
   }

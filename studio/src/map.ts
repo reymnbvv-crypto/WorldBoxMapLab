@@ -7,7 +7,7 @@ const options = {
   land:'河湖前海陸',height:'連續高度',flow:'流量與河湖',
   rain:'降雨分布',temperature:'溫度',humidity:'土壤濕度',biomes:'群系分布',plants:'植被與冰雪',
   routes:'陸路與水路',regions:'腹地與隘口',diff:'與原貌差異',
-  evidence:'原始灰階／色帶',elevation:'海拔',gradient:'局部坡度',mountains:'山地分布',quality:'高度可信度',
+  evidence:'原始灰階／色帶',elevation:'海拔',gradient:'局部坡度',mountains:'山地分布',quality:'高度可信度',deviation:'來源高度偏差',
 }
 
 export function layersFor(world:World) {
@@ -21,6 +21,7 @@ export function layersFor(world:World) {
   if (v.analysis) layers.push('regions')
   if (result.list.length>1) layers.push('diff')
   if (v.terrain?.alt) layers.push('evidence','elevation','gradient','mountains','quality')
+  if (v.terrain?.alt?.reference) layers.push('deviation')
   return layers.map(id=>({id,label:options[id]}))
 }
 
@@ -46,10 +47,27 @@ export function describe(world:World, layer:string, x:number,y:number) {
   }
   if (layer==='routes' && v.t.port.ports[i]) return '通海候選岸格'
   if (layer==='diff') return name+(v.types[i]!==world.result.list[0].types[i]?' · 與原貌相異':' · 未改變')
-  if (terrain?.alt) {
-    if (layer==='quality') return '可信度 '+terrain.alt.quality[i]+'%'
-    if (layer==='gradient') return '坡度指標 '+terrain.alt.slope[i]
-    if (layer==='elevation') return '高度值 '+terrain.alt.heights[i].toFixed(2)
+  if (terrain?.alt&&['terrain','relief','evidence','elevation','gradient','mountains','quality','deviation','heightDelta'].includes(layer)) {
+    const {heights,quality,values,slope,reference,lower,upper}=terrain.alt
+    const {config:c}=world.result.c.elevation as {config:{
+      unit:string,palette:{type:string,min:number,max:number}[],ramps?:Record<string,unknown>
+    }}
+    const value=values[i],band=c.palette[value-1],q=quality[i]
+    const number=(n:number)=>Number(n.toFixed(c.unit==='m'?1:5))
+    const scale=c.unit==='m'?' m':'（相對）'
+    if (layer==='deviation'&&v.land[i]) {
+      const d=number(heights[i]-reference[i])
+      return '偏差 '+(d>0?'+':'')+d+scale+' · 參考 '+number(reference[i])+' · 允許 '+number(lower[i])+'～'+number(upper[i])
+    }
+    const source=!q?(v.land[i]?'推估':v.seaCounts?'海底推估':'依距岸推估'):c.ramps?.[band?.type]?'漸層 · 鄰近第 '+value+' 色':
+      band?'色帶 '+value+' · '+band.min+'～'+band.max:'灰碼 '+value
+    const amount=(v.land[i]?'海拔 ':'水深 ')+number(v.land[i]?heights[i]:-heights[i])+scale
+    if (layer==='mountains') {
+      const kind=!v.land[i]?'原圖水域':v.wet[i]?'河湖':v.types[i]===8?'山峰':v.types[i]===7?'山地':'可通行陸地'
+      return kind+' · '+source+' · '+amount
+    }
+    const extra=layer==='gradient'&&v.land[i]?' · 坡度指標 '+slope[i]:layer==='quality'?' · 可信度 '+q+'%':''
+    return source+' · '+amount+extra
   }
   if (!v.land[i] && terrain?.depth) return engine.view.seaDetail(v,i)
   return name
@@ -63,10 +81,19 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, world:World, v:Varian
   if (layer==='biomes' && zones.length) {
     ctx.save()
     for (const z of zones) {
+      const {color,label}=engine.palette.info(engine.biomes.codes[z.id][0])
+      const cx=x+(z.x+.5)*scale,cy=y+(v.data.h-.5-z.y)*scale
       ctx.beginPath()
-      ctx.arc(x+(z.x+.5)*scale,y+(v.data.h-.5-z.y)*scale,z.r*scale,0,Math.PI*2)
+      ctx.arc(cx,cy,z.r*scale,0,Math.PI*2)
+      ctx.fillStyle=color+'55';ctx.fill()
+      ctx.setLineDash([5,3])
       ctx.strokeStyle='#0c1924';ctx.lineWidth=4;ctx.stroke()
       ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke()
+      const name=label.split(' · ')[0]
+      ctx.font='12px sans-serif';ctx.textAlign='center'
+      const width=ctx.measureText(name).width+10
+      ctx.fillStyle='#0a192c';ctx.fillRect(cx-width/2,cy-10,width,20)
+      ctx.fillStyle='#fff';ctx.fillText(name,cx,cy+4)
     }
     ctx.restore()
   }

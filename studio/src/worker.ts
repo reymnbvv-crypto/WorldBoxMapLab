@@ -1,5 +1,18 @@
-import type { Task } from './generation.worker'
-import type { World, Candidate } from './engine'
+import type { Task, Display } from './generation.worker'
+import { engine, type World, type Candidate } from './engine'
+
+function resume({snapshot,result,plan,source,survey}:Display):World {
+  if (plan) {
+    const divisions = result.divisions = engine.divisions.resume(plan)
+    if (source) {
+      result.sourcePlan = engine.divisions.resume(source)
+      engine.workshop.remap(result.sourcePlan,divisions)
+    }
+    const {w,h} = result.b
+    if (survey) result.pick.survey = engine.contourSurvey.build({w,h,contour:{plan:divisions}},result.pick)
+  }
+  return {snapshot,result}
+}
 
 export function run(task: {kind:'candidate',settings:World['result']['c']}, signal:AbortSignal): Promise<Candidate>
 export function run(task: Task, signal:AbortSignal): Promise<World>
@@ -16,7 +29,9 @@ export function run(task: Task, signal:AbortSignal): Promise<World|Candidate> {
     worker.onmessage = ({data}) => {
       stop()
       if (data.error) reject(new Error(data.error))
-      else resolve(data.output)
+      else try {
+        resolve(task.kind==='candidate' ? data.output : resume(data.output))
+      } catch (error) { reject(error) }
     }
     worker.onerror = e => {
       e.preventDefault()

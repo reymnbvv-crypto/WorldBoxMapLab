@@ -22,3 +22,10 @@
 .row {display:flex;align-items:baseline;justify-content:space-between;gap:5px;font-size:13px;color:#bdcbd9;line-height:1.95}
 .row b {font-weight:500;color:#e2ebf5}
 .mark {font-size:13px;gap:2px;color:var(--mint)}
+.plans {border-collapse:collapse;font-size:12px;text-align:center;color:#d8e3ee}
+.plans th,.plans td {padding:7px 2px;border-bottom:1px solid var(--line)}
+.plans th {font-weight:500;color:#a6b7c8}
+.plans th[scope=row] {color:var(--mint)}
+.row b,.row span+span {text-align:right}
+.row .mark {white-space:normal}
+.analysis .mark {min-height:24px}

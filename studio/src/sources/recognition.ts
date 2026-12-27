@@ -1,5 +1,6 @@
 /** 圖片工作只持有本機的解碼結果。設定檔只保存取樣參數、來源尺寸與校驗值。 */
 export interface Decoded {
+  blob: Blob
   bitmap: ImageBitmap
   pixels: ImageData
   source: { w: number; h: number; size: number; crc: number }

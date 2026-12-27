@@ -55,6 +55,19 @@ export interface Variant {
   id: VariantId
   data: GameMap
   ratio: number
+  protect?: Uint8Array
+  bareLand?: Uint8Array
+  sourceLand?: Uint8Array
+  remodelLand?: Uint8Array
+  bridgeLine?: unknown
+  coastStats?: unknown
+  remodelStats?: unknown
+  seaCounts?: unknown
+  seaEdit?: unknown
+  passes?: number[]
+  before?: Field
+  drain?: unknown
+  survey?: unknown
   land: Uint8Array
   walk: Field
   types: Field
@@ -63,9 +76,9 @@ export interface Variant {
   q: Field
   rain: Field
   climate?: { bank: Field, temperature: Field, humidity: Field }
-  vegetation?: {missing:Map<string,number>}
+  vegetation?: {missing:Map<string,number>,count:number,ice:Set<number>}
   area?: {goals?:number[]|null, field: Field, lock: Field, counts: number[], warnings: string[], total: number}
-  terrain?: { depth?: Field, alt?: {heights: Field, quality: Field, slope: Field} }
+  terrain?: { depth?: Field, alt?: {heights: Field, quality: Field, slope: Field, movable?:Uint8Array, values:Field, reference:Field,lower:Field,upper:Field} }
   t: Traffic
   points?: number[]
   pre?: Route
@@ -76,6 +89,7 @@ export interface Variant {
   shipBlock?: number
   edits?: number
   suppressed: number
+  lakeDepth?:number
   threshold: number
   form?: {
     riverAt:number,straight:number,mouthAt?:number,diagonalAt:number,diagonal:number,
@@ -97,9 +111,17 @@ export interface Variant {
   penalty?: number
   reasons: string[]
 }
+export interface DivisionPlan {
+  savePlan: ()=>unknown
+  overrides: ()=>{key:number,count:number}[]
+}
 export interface Result {
+  forms?: unknown[]
+  divisions?: DivisionPlan
+  sourcePlan?: DivisionPlan
   c: Settings
-  b: { w: number, h: number, s: number, skeleton?: Field, outline?: Field, regions?: unknown[] }
+  b: { w: number, h: number, s: number, skeleton?: Field, outline?: Field, regions?: unknown[],
+    plans?: {coast:number,mountain:number,plain:number,runoff:number}[], excluded?: Field, gate?: {points?:number[]} }
   shore: Field
   pick: Variant
   list: Variant[]
@@ -119,6 +141,10 @@ export type ExportInfo = {name: string, slot: string|null, prefix: string, filen
 type Overlay<T> = (ctx: CanvasRenderingContext2D, object: T, x: number, y: number, scale: number) => void
 
 interface Engine {
+  elevation: {top:number}
+  divisions: {resume: (record:unknown)=>DivisionPlan}
+  workshop: {remap: (source:DivisionPlan,actual:DivisionPlan)=>void}
+  contourSurvey: {build: (b:{w:number,h:number,contour:{plan:DivisionPlan}},v:Variant)=>unknown}
   generate: {
     defaults: Settings
     names: Record<VariantId,string>
@@ -128,7 +154,7 @@ interface Engine {
   }
   strategy: {rank: (c: Settings, list: Variant[]) => Pick<Result,'pick'|'list'>}
   view: {
-    render: (result: Result, v: Variant, layer: string, changes?:Uint8Array) => HTMLCanvasElement
+    render: (result: Result, v: Variant, layer: string, changes?:Uint8Array,delta?:Int16Array) => HTMLCanvasElement
     legends: Record<string,string>
     seaDetail: (v: Variant, index: number) => string
     overlay: Overlay<Variant>

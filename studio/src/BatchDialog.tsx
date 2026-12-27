@@ -58,7 +58,8 @@ export function BatchDialog({settings,close,onSelect}:{
     controller.current=queue
     const extra=rows.slice(count).filter(row=>row.keep)
     const slots=Array.from({length:count},(_,i)=>rows[i]?.keep ? rows[i] : extra.shift()??{})
-    update(slots)
+    const used=new Set([settings.seed,...rows.map(row=>row.candidate?.snapshot.settings.seed)])
+    update(slots.slice())
     expand(-1)
     const time=performance.now()
     for (let i=0;i<count;i++) {
@@ -66,14 +67,19 @@ export function BatchDialog({settings,close,onSelect}:{
       setActive(i)
       report('正在生成第 '+(i+1)+' 張，共 '+count+' 張。')
       try {
-        const candidate=await run({kind:'candidate',settings:{...base,seed:randomSeed()}},queue.signal)
+        let seed=randomSeed()
+        while (used.has(seed)) seed=randomSeed()
+        used.add(seed)
+        const candidate=await run({kind:'candidate',settings:{...base,seed}},queue.signal)
         if (queue.signal.aborted) return
         slots[i]={candidate}
       } catch(e) {
         if (queue.signal.aborted) return
         slots[i]={error:e instanceof Error ? e.message : String(e)}
       }
-      update([...slots])
+      // 等待下一張期間，保留玩家剛勾選或取消的候選。
+      const latest=useCollection.getState().rows
+      update(slots.map((row,j)=>j!==i&&latest[j]?.candidate?latest[j]:row))
     }
     setActive(-1)
     report('完成 '+slots.filter(s=>s.candidate).length+' / '+count+' 張 · '+((performance.now()-time)/1000).toFixed(1)+' 秒')
@@ -108,7 +114,7 @@ export function BatchDialog({settings,close,onSelect}:{
         <article key={i} className={expanded===i?css.large:''} data-index={i} data-kept={!!keep}>
           <div className={css.row}>
             <strong>{i+1}　{v.snapshot.settings.seed}</strong>
-            <button className={css.keep} aria-pressed={!!keep} disabled={running||(!keep&&kept>=count)}
+            <button className={css.keep} aria-pressed={!!keep} disabled={!keep&&kept>=count}
               onClick={()=>update(rows.map((row,j)=>i===j?{...row,keep:!keep}:row))}>
               <Star size={14} fill={keep?'currentColor':'none'}/>{keep?'已保留':'保留'}</button>
           </div>

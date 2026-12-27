@@ -17,16 +17,19 @@ function list(dir) {
 async function release() {
   const files=list(dist)
   const old=list(dirname)
-  assert.deepEqual(files.filter(file=>!file.startsWith('studio/')),old)
+  assert.deepEqual(files.filter(file=>file.startsWith('classic/')),old.map(name=>'classic/'+name))
+  const main=files.filter(file=>!file.startsWith('studio/')&&!file.startsWith('classic/'))
+  assert.deepEqual(files.filter(file=>file.startsWith('studio/')),main.map(name=>'studio/'+name))
   const zip=new JSZip()
   for (const name of files) {
     const bytes=fs.readFileSync(path.join(dist,name))
-    if (old.includes(name)) assert(bytes.equals(fs.readFileSync(path.join(dirname,name))),name)
-    else assert(/^studio\/(index\.html|assets\/[\w.-]+\.(?:js|css|svg))$/.test(name),name)
+    if (name.startsWith('classic/')) assert(bytes.equals(fs.readFileSync(path.join(dirname,name.slice(8)))),name)
+    else if (name.startsWith('studio/')) assert(bytes.equals(fs.readFileSync(path.join(dist,name.slice(7)))),name)
+    else assert(/^(index\.html|assets\/[\w.-]+\.(?:js|css|svg))$/.test(name),name)
     zip.file(dirname+'/'+name,bytes)
   }
   const html=fs.readFileSync(path.join(dist,'studio/index.html'),'utf8')
-  assert(html.includes('WorldBox 地圖工坊'))
+  assert(html.includes('WorldBox 地圖工坊 · Studio 4.5B'))
   const references=[...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m=>m[1])
   assert(references.length && references.every(r=>r.startsWith('./')&&files.includes('studio/'+r.slice(2))))
   for(const worker of ['generation.worker-','image-worker-'])

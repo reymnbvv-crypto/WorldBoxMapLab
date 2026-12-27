@@ -4,3 +4,4 @@ declare module '*generated/engine.js' {
   export default engine
 }
 declare module '*generated/browser.js'
+declare module '*generated/terrain.js'

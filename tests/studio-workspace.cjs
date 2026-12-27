@@ -70,7 +70,10 @@ async function run() {
     await p.click('#redo')
     assert.deepEqual(await snapshot(),generated)
     await load({...generated,stages:{...generated.stages,layout:200}})
-    await p.locator('[role=alert]').waitFor()
+    // 對話框也各有自己的錯誤欄，這裡只應該出現一個可見且指出版本錯誤的警告。
+    const warning=p.getByRole('alert')
+    await warning.waitFor()
+    assert.match(await warning.innerText(),/階段版本不相容/)
     assert.deepEqual(await snapshot(),generated)
 
     await p.click('#openBatch')
@@ -108,6 +111,25 @@ async function run() {
     await ready()
     await p.click('#reset')
     assert.deepEqual(await snapshot(),picked)
+
+    // 沒有草稿時可直接換種子；調整預設值可先回到已儲存的世界。
+    assert.match(await p.innerText('#generate'),/換種子/)
+    await p.click('#generate')
+    const again=await snapshot()
+    assert.notEqual(again.settings.seed,picked.settings.seed)
+    await p.click('#undo')
+    assert.deepEqual(await snapshot(),picked)
+    await p.click('#editMenu')
+    await p.click('#resetConfig')
+    assert.equal(await p.inputValue('#worldSeed'),expected.settings.seed)
+    await p.click('#reset')
+    assert.deepEqual(await snapshot(),picked)
+    await p.click('[title="操作說明與快速鍵"]')
+    assert.equal(await p.locator('dialog[open] details').count(),23)
+    assert(new URL(await p.locator('dialog[open] a').getAttribute('href')).pathname.endsWith('/WorldBoxMapLab/classic/'))
+    await p.click('#guidePrompts')
+    await p.locator('#promptText').waitFor()
+    await p.click('#closePrompts')
 
     // 早期快照缺少樣式、環境、島嶼等新欄位，不可把表單預設值寫回。
     const legacy=Object.values(require('../fixtures/replays.json')['0.6.5'])[0].snapshot

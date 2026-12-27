@@ -2,6 +2,14 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CheckCircle2, Download, ExternalLink, X } from 'lucide-react'
 import { engine, format, type ExportInfo, type GameMap, type Snapshot } from './engine'
 import css from './Dialogs.module.css'
+import guide from './generated/guide.json'
+
+const install=<div className={css.install}><p>Windows 存檔目錄</p>
+  <code>{String.raw`%USERPROFILE%\AppData\LocalLow\mkarpenko\WorldBox\saves`}</code>
+  <p>先備份，解壓至空的存檔槽資料夾。確認 map.wbox 直接位於該資料夾，請勿合併或覆寫其他世界。</p>
+</div>
+
+export const classicUrl=new URL(/\/studio\/(index\.html)?$/.test(location.pathname)?'../classic/':'./classic/',location.href).href
 
 function download(file:Blob,filename:string) {
   const href=URL.createObjectURL(file)
@@ -12,7 +20,11 @@ function download(file:Blob,filename:string) {
   setTimeout(()=>URL.revokeObjectURL(href),30000)
 }
 export function saveSettings(snapshot:Snapshot,name:string) {
-  download(new Blob([JSON.stringify(snapshot,null,2)+'\n'],{type:'application/json'}),name+'.json')
+  const limit=snapshot.settings.terrain||snapshot.settings.workshop?engine.terrain.fileLimit:65536
+  let file=new Blob([JSON.stringify(snapshot,null,2)+'\n'],{type:'application/json'})
+  if (file.size>limit) file=new Blob([JSON.stringify(snapshot)],{type:'application/json'})
+  if (file.size>limit) throw Error('設定超過讀取上限，請減少自訂分區或個別重算紀錄後再儲存。')
+  download(file,name+'.json')
 }
 
 export function Dialog({title,children,close,wide=false,locked=false}: {
@@ -65,6 +77,7 @@ export function ExportDialog({target,close}: {target:GameMap,close:()=>void}) {
       <h3><CheckCircle2 size={18}/> 五個檔案已核對並封裝</h3>
       <p id="mapHint">{format(target.tiles.length)} 格地形一致 · 凍結 {format(target.ice.size)} 格 · 植被 {format(target.plantCount??0)} 筆</p>
       <p>{done.filename}</p>
+      {install}
       <button className="primary" onClick={()=>download(done.zip,done.filename)}><Download size={16}/>再次下載</button>
     </div> : <form className={css.form} onSubmit={e=>{e.preventDefault();if(info&&!busy)void submit(info)}}>
       <p>WorldBox v17 · {target.w} × {target.h} 格 · {format(target.plantCount??0)} 筆植被</p>
@@ -76,7 +89,12 @@ export function ExportDialog({target,close}: {target:GameMap,close:()=>void}) {
       </div>
       <label>空白範本<select id="saveTemplate" value={local?'local':'builtin'} onChange={e=>setLocal(e.target.value==='local')}>
         <option value="builtin">內建 v17 空白範本</option><option value="local">自選空白範本</option></select></label>
-      {local&&<label>選擇一個 ZIP 或完整五個檔案<input type="file" multiple onChange={e=>setFiles(Array.from(e.target.files??[]))}/></label>}
+      {local&&<>
+        <label>選擇一個 ZIP 或完整五個檔案<input type="file" id="templateFiles" multiple onChange={e=>setFiles(Array.from(e.target.files??[]))}/></label>
+        <label>或選擇完整存檔資料夾<input type="file" id="templateDirectory" multiple ref={el=>{el?.setAttribute('webkitdirectory','')}}
+          onChange={e=>setFiles(Array.from(e.target.files??[]))}/></label>
+        <p>請使用沒有生物、建築或文明的 v17 空白存檔。{files.length?'已選取 '+files.length+' 個檔案。':''}</p>
+      </>}
       <p>{warning || (info?.prefix || 'ZIP 根目錄')+' · '+info?.filename}<br/>請先備份同名資料夾，解壓縮後再安裝存檔。</p>
       {error&&<p role="alert">{error}</p>}
       <button className="primary" id="confirmExport" disabled={busy||!info||(local&&!files.length)}>
@@ -85,18 +103,26 @@ export function ExportDialog({target,close}: {target:GameMap,close:()=>void}) {
   </Dialog>
 }
 
-export function HelpDialog({close}:{close:()=>void}) {
+export function HelpDialog({close,prompts}:{close:()=>void,prompts?:(()=>void)}) {
   return <Dialog title={'WorldBox 地圖工坊　v'+__STUDIO_VERSION__} close={close}>
     <div className={css.form}>
-      <h3>4.5A 試用版</h3>
+      <h3>4.5B · 網頁版</h3>
       <p>可生成世界、比較方案、用圖片建立地形，或預覽和套用水深。資料只在這個分頁運算。離開前請儲存設定檔，之後可從「檔案」重建地圖。</p>
       <dl className={css.keys}>{[
         ['任意倍率平移','直接拖曳'],['以游標為中心縮放','滾輪'],['適合視窗','0'],['格線','G'],
         ['鎖定地格／解除','點按／Esc'],['查詢／平移工具','V／H'],['專注模式','F'],['工作區','1／2／3'],
         ['儲存／載入設定','Ctrl + S／O'],['復原／重做','Ctrl + Z／Shift + Z'],
       ].map(([name,key])=><div key={key}><dt>{name}</dt><dd>{key}</dd></div>)}</dl>
-      <p>高度校準、分區、其他地圖調整和讀取遊戲存檔，請使用 v0.16.0。試用版需透過網站開啟。</p>
-      <a className="secondary" target="_blank" rel="noopener" href="../">開啟 v0.16.0 正式版<ExternalLink size={15}/></a>
+      <p>在「檔案」讀取與比較存檔、查看統計或製作範例。「圖片匯入」的進階匯入支援高度和圖例。生成後在「地圖調整」選取分區、重算地形或保護已完成的區域。</p>
+      {prompts&&<button className="secondary" id="guidePrompts" onClick={prompts}>開啟 AI 圖片提示詞</button>}
+      <div className={css.guide}>
+        {guide.map(({title,lines})=><details key={title}>
+          <summary>{title}</summary>
+          {lines.map((line,i)=><p key={i}>{line}</p>)}
+          {title.includes('Windows')&&install}
+        </details>)}
+      </div>
+      <a className="secondary" target="_blank" rel="noopener" href={classicUrl}>開啟 v0.16.0 舊版<ExternalLink size={15}/></a>
     </div>
   </Dialog>
 }

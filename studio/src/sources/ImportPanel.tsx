@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, FileImage, ImageUp, Pipette, Replace, ScanSearch, X } from 'lucide-react'
 import type { Settings } from '../settings/types'
+import { original } from '../importer/original'
 import { api, imageWorld, type Build } from './sourceEngine'
 import {
   hex, initialSampling, previewMask, previewSource, scanParams,
@@ -22,7 +23,7 @@ interface ImportPreview {
 interface ImportProps {
   initial: Settings
   onPreview: (preview: ImportPreview | null) => void
-  onGenerate: (settings: Settings) => Promise<void>
+  onGenerate: (settings: Settings) => Promise<boolean>
 }
 
 interface Upload {
@@ -222,7 +223,10 @@ export function ImportPanel({initial, onPreview, onGenerate}: ImportProps) {
     setGenerating(true)
     setError('')
     try {
-      await onGenerate(imageWorld(upload.image, result.grid, sampling, build, lock, quality))
+      if (await onGenerate(imageWorld(upload.image, result.grid, sampling, build, lock, quality))) {
+        const {blob, source} = upload.image
+        original.current = {blob, source}
+      }
     } catch (err) {
       setError(message(err))
     } finally {

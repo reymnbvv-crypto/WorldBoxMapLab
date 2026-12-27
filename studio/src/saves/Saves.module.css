@@ -1,0 +1,72 @@
+.workspace {
+  margin:0;padding:0;border:0;width:100vw;max-width:none;height:100dvh;max-height:none;
+  background:var(--bg);color:var(--text);overflow:hidden
+}
+.workspace[open],.workspace aside,.map,.workspace aside section,.stack {display:flex;flex-direction:column}
+.workspace>header,.workspace>header>div,.heading,.balance,.dimensions,.status,.heading h2,.check,.drop>div {
+  display:flex;align-items:center;gap:10px
+}
+.workspace>header {
+  height:var(--header);flex:none;border-bottom:1px solid var(--line);
+  background:var(--sheet);padding:0 var(--edge);justify-content:space-between
+}
+.workspace>header>div {flex:1;min-width:0;padding-left:var(--edge);border-left:1px solid var(--line)}
+.workspace>header strong,.status>span:last-of-type,.status code {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.workspace>header button {height:34px;padding:0 8px;font-size:var(--label);flex:none}
+.badge {font-size:12px;padding:2px 7px;border-radius:4px;background:var(--line);color:#cbd6e0;flex:none}
+.body {display:flex;flex:1;min-height:0}
+.map {min-height:0;min-width:0;flex:1}
+.workspace aside {
+  width:var(--side);overflow:auto;overscroll-behavior:contain;flex:none;
+  border-left:1px solid var(--line);background:var(--sheet);font-size:var(--label)
+}
+.workspace aside section {padding:var(--edge);gap:12px}
+.workspace aside section + section {border-top:1px solid var(--line)}
+.workspace aside p {margin:0;color:#b3c1cf;line-height:1.65;overflow-wrap:anywhere}
+.workspace aside label {display:flex;align-items:center;gap:10px}
+.workspace aside select {
+  flex:1;height:var(--h);padding:0 7px;min-width:0;border-radius:6px;border:1px solid #3d4854;background:var(--control)
+}
+.workspace h2,.workspace h3 {font-size:14px;margin:0;color:var(--text)}
+.workspace h2 svg,.workspace .link,.heading button,.heading .ready,.check svg {color:var(--mint)}
+.heading button {gap:3px}
+.heading,.balance {justify-content:space-between;color:var(--dim)}
+.dimensions {margin:4px 0;gap:20px;color:var(--dim)}
+.dimensions span {flex:1}
+.dimensions strong {display:block;font-weight:600;font-size:17px;color:var(--text);margin-top:3px}
+.balance {font-size:12px;color:#bed3e3}
+.bar {background:#4a91d9;height:6px;border-radius:8px;margin:8px 0 6px;overflow:hidden}
+.bar i {display:block;height:100%;background:#7fc187}
+.status {
+  height:34px;flex:none;border-top:1px solid var(--line);padding:0 var(--edge);
+  font-size:12px;gap:16px;color:#c5d0dc
+}
+.status span:nth-child(-n+2) {flex:none;min-width:42px}
+.status code {color:var(--dim);margin-left:auto}
+.stack {gap:14px;font-size:13px}
+.stack code,.stack pre {padding:10px;border-radius:6px;background:#11171d;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.stack pre {max-height:32dvh;overflow:auto}
+.stack .warning {color:#ffc98f}
+.check {padding:5px 0}
+.drop {padding:20px 8px;border-radius:8px;border:1px dashed #526273;text-align:center;background:#121a20}
+.drop>div {margin-top:14px;justify-content:center;flex-wrap:wrap}
+.list {overflow:auto;max-height:54dvh;overscroll-behavior:contain}
+.stat {display:grid;grid-template-columns:12px minmax(0,1fr) auto 55px;align-items:center;gap:8px;padding:4px 0}
+.stat i {width:11px;height:11px;border-radius:2px}
+.stat span:first-of-type {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stat span:last-child {color:var(--dim);text-align:right}
+.stat small {display:block;color:var(--dim);white-space:normal;overflow-wrap:anywhere;font-size:12px}
+.list .stat {padding:9px 0;border-bottom:1px solid var(--line)}
+@media(max-width:720px) {
+  .workspace>header {gap:3px;padding:0 7px}
+  .workspace>header button span,.status code {display:none}
+  .workspace>header>div {padding-left:8px;gap:6px}
+  .body {flex-direction:column}
+  .workspace aside {width:100%;height:min(39dvh,340px);border-left:0;border-top:1px solid var(--line)}
+  .status {padding:0 9px;gap:8px;height:27px}
+}
+@media(max-width:720px) and (max-height:500px) {
+  .body {flex-direction:row}
+  .workspace aside {width:min(45vw,280px);height:100%;border-left:1px solid var(--line)}
+  .workspace aside section {padding:10px}
+}

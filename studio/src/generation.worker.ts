@@ -10,18 +10,25 @@ function project(v: Variant): Variant {
   const {id,data,ratio,land,walk,types,z,wet,q,rain,climate,area,terrain,t,points,
     pre,cut,cross,crossLand,landBlock,shipBlock,edits,suppressed,threshold,
     analysis,identical,score,penalty,reasons} = v
-  return {form:v.form,id,data,ratio,land,walk,types,z,wet,q,rain,climate,area,
-    vegetation:v.vegetation && {missing:v.vegetation.missing},
+  return {protect:v.protect,bareLand:v.bareLand,sourceLand:v.sourceLand,remodelLand:v.remodelLand,
+    bridgeLine:v.bridgeLine,coastStats:v.coastStats,remodelStats:v.remodelStats,seaCounts:v.seaCounts,seaEdit:v.seaEdit,
+    passes:v.passes,before:v.before,drain:v.drain,lakeDepth:v.lakeDepth,form:v.form,id,data,ratio,land,walk,types,z,wet,q,rain,climate,area,
+    vegetation:v.vegetation && {missing:v.vegetation.missing,count:v.vegetation.count,ice:v.vegetation.ice},
     terrain: terrain && {alt:terrain.alt, depth:terrain.depth},t,points,pre,cut,
     cross,crossLand,landBlock,shipBlock,edits,suppressed,threshold,analysis,identical,score,penalty,reasons}
 }
 
-function display(result: Result, selected: Variant): World {
+export type Display = World & {plan?:unknown, source?:unknown, survey:boolean}
+
+function display(result: Result, selected: Variant): Display {
   const snapshot = engine.generate.snapshot(result, selected)
-  const {w,h,s,skeleton,outline,regions} = result.b
+  const {w,h,s,skeleton,outline,regions,excluded,gate} = result.b
+  const plans=result.b.plans?.map(({coast,mountain,plain,runoff})=>({coast,mountain,plain,runoff}))
   const list = result.list.map(project)
   const pick = list.find(v => v.id === result.pick.id)!
-  return {snapshot, result:{c:snapshot.settings, b:{w,h,s,skeleton,outline,regions}, shore:result.shore, list, pick}}
+  return {snapshot, plan:result.divisions?.savePlan(),source:result.sourcePlan?.savePlan(),survey:!!result.pick.survey,
+    result:{c:snapshot.settings,b:{w,h,s,skeleton,outline,regions,plans,excluded,gate:gate && {points:gate.points}},
+      forms:result.forms,shore:result.shore,list,pick}}
 }
 
 function candidate(r: Result): Candidate {
@@ -49,6 +56,7 @@ function transfers(object: unknown) {
     if (ArrayBuffer.isView(value)) {
       if (value.buffer instanceof ArrayBuffer) buffers.add(value.buffer)
     } else if (value instanceof ImageData) walk(value.data)
+    else if (value instanceof Map) value.forEach(walk)
     else if (!(value instanceof Set)) Object.values(value).forEach(walk)
   }
   walk(object)

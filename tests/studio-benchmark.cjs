@@ -21,7 +21,7 @@ async function sample(studio) {
         return draw.call(this,image,...args)
       }
     })
-    await page.goto(studio?url:new URL('../',url).href)
+    await page.goto(studio?url:new URL('../classic/',url).href)
     await page.locator('#map').waitFor()
     await page.locator('#busy').waitFor({state:'hidden'})
     const session=await browser.newBrowserCDPSession()

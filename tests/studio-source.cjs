@@ -108,6 +108,9 @@ async function run() {
       assert.equal(before.land[i],+!sea.has(original.data.readUInt32BE(src)))
     }
 
+    assert.match(await p.innerText('#currentSeaStats'),/淺海.*近海.*深海/)
+    await p.click('#seeSea')
+    assert.equal(await p.inputValue('#view'),'ocean')
     await p.selectOption('#workSeaMode','natural')
     await p.selectOption('#workSeaPreset','islands')
     assert.equal(await p.inputValue('#workSeaLink'),'95')
@@ -127,6 +130,10 @@ async function run() {
     await preview('#tryOcean')
     await p.click('#commitCoast')
     const changed = await save()
+    await p.click('#seaChanges')
+    assert.equal(await p.inputValue('#view'),'seaDiff')
+    assert((await pixels()).data.equals(delta.data))
+    await p.selectOption('#view','terrain')
     assert.equal(changed.settings.workshop.sea.seed,731)
     assert.equal(changed.settings.workshop.sea.link,95)
     assert.equal(changed.stages.workshop,2)

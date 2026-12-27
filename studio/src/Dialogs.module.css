@@ -34,3 +34,10 @@
 .keys {margin:0}
 .keys div {display:flex;justify-content:space-between;line-height:1.7;border-bottom:1px solid var(--line);padding:6px 0;font-size:13px}
 .keys dd {margin:0;color:#b8c8d8}
+.guide {font-size:13px;line-height:1.7}
+.guide details {border-top:1px solid var(--line)}
+.guide summary {padding:10px 0;cursor:pointer;color:var(--text)}
+.guide details[open] summary {color:var(--mint)}
+.guide p {margin:0 0 12px}
+.install {line-height:1.65;overflow-wrap:anywhere}
+.install code {color:var(--mint);font-size:13px}

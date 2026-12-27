@@ -157,3 +157,17 @@
   .tabs>button {font-size:12px}
   .tabs .actions>button:not(:global(.primary),:global(.secondary)) {min-width:28px}
 }
+
+.rail[data-mode=ocean] {scrollbar-width:thin;scrollbar-color:#394552 transparent;gap:2px;padding:8px 5px}
+.rail[data-mode=ocean] button:has(span) {height:clamp(46px,calc((100dvh - var(--header) - var(--nav) - 205px)/8),61px)}
+.importer {display:flex;flex-direction:column}
+.sourceActions {flex:none;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:14px var(--edge);border-bottom:1px solid var(--line)}
+.sourceActions button {padding:0 6px;min-height:34px}
+.sourceActions span {grid-column:1/-1;color:var(--dim);font-size:12px}
+.reopen {order:-1;flex:none;min-height:38px;font-size:13px;border-bottom:1px solid var(--line);color:var(--mint)}
+@media(max-width:850px){
+  .sourceActions {padding:8px var(--edge);padding-right:42px}
+  .sourceActions button {font-size:12px;gap:3px}
+  .sourceActions span {font-size:11px}
+  .reopen {padding-right:32px}
+}

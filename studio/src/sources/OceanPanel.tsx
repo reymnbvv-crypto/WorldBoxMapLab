@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Check, ChevronDown, Dice5, Eye, RotateCcw, Waves } from 'lucide-react'
+import { useStudio } from '../store'
 import { format, type Variant } from '../engine'
 import type { Settings } from '../settings/types'
 import { api, currentSea, savedSea, withSea, type Sea } from './sourceEngine'
@@ -63,11 +64,15 @@ export function OceanPanel({settings, current, trial, previewing, onPreview, onA
   const [pending, setPending] = useState(false)
   const [restoring, setRestoring] = useState(false)
   const summary = useMemo(() => current && trial && seaSummary(current, trial), [current, trial])
+  const hasChange=useStudio(state=>!!state.seaChange)
+  const now=useMemo(()=>current&&seaSummary(current,current),[current])
+  const view=(layer:string)=>useStudio.setState({layer})
   const dry = current && !current.land.includes(0)
   const complete = useMemo(() => {
     const quality = current?.terrain?.alt?.quality
-    return !!quality && current.land.every((t, i) => t || quality[i])
-  }, [current])
+    const depth=(settings.terrain as {layers:{depth?:unknown}}|undefined)?.layers.depth
+    return !!current && current.land.every((t, i) => t || (quality?quality[i]:depth&&!current.sourceLand?.[i]))
+  }, [current,settings.terrain])
   useEffect(() => {
     const sea = currentSea(settings)
     setDraft(sea)
@@ -125,6 +130,11 @@ export function OceanPanel({settings, current, trial, previewing, onPreview, onA
     onReset={pending ? undefined : () => change(defaults, String(defaults.seed))}>
     <fieldset className={s.fields} disabled={pending}>
       <Section title="水深來源" id="seaSource">
+        {now&&<p className={s.note} id="currentSeaStats">目前淺海 {format(now.shallow)} 格、近海 {format(now.near)} 格、深海 {format(now.deep)} 格。</p>}
+        <div className={shared.row}>
+          <button className={shared.action} type="button" id="seeSea" onClick={()=>view('ocean')}>查看水深圖</button>
+          {(previewing||hasChange)&&<button className={shared.action} type="button" id="seaChanges" onClick={()=>view('seaDiff')}>查看差異</button>}
+        </div>
         <div className={shared.grid}>
           <Select id="workSeaMode" label="生成方式" value={draft.mode} options={modes}
             onChange={mode => change({mode}, valid ? seed : '0')}/>
@@ -164,6 +174,7 @@ export function OceanPanel({settings, current, trial, previewing, onPreview, onA
           其中 {format(summary.changed)} 格改變水深級別。可切換至「水深差異」查看。</p>}
       </div>}
       {!fixed && <Section title="海底形態" id="seaSliders">
+        <p className={s.note}>島群連結會加寬島間淺海，島嶼仍彼此分開。遠洋地形頻率設為 0 即可關閉。</p>
         {ranges.map(([key, label]) => <Slider key={key}
           id={'workSea' + key[0].toUpperCase() + key.slice(1)} label={label} value={draft[key]}
           onChange={value => change({[key]: value})}/>)}

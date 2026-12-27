@@ -1,0 +1,61 @@
+#sourcePanel {
+  --accent:var(--mint);--muted:var(--dim);--soft:#afbdca;
+  min-height:0;min-width:0;flex:1;display:flex;flex-direction:column;
+  font-size:13px;
+  #scrollArea {flex:1;min-height:0;padding:var(--edge);overflow:auto;scrollbar-width:thin;scrollbar-color:#505c68 transparent}
+  #sourceActions {padding:10px var(--edge);border-top:1px solid var(--line)}
+  #sourceActions:has(#submitMap[hidden]) {display:none}
+  #sourceActions .row {margin-top:0}
+  #warning {color:#ffd693;line-height:1.6}
+  #contourTabs button {min-height:40px}
+  #divisionDock {display:block;padding:0 0 16px}
+  #divisionDock .switch,.heightLinks {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  #divisionDock .switch,.switch {background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:3px}
+  #divisionDock button,.heightLinks button {padding:5px 0;font-size:12px;white-space:normal}
+  #divisionKey {display:block;text-align:left;margin-top:7px;line-height:1.6}
+  .row,.switch,.tick {display:flex;align-items:center;gap:7px}
+  .row {justify-content:space-between;margin-top:10px}
+  .row>label {flex:1;min-width:0}
+  h2,h3 {display:flex;align-items:center;gap:6px;margin:0;font-size:15px}
+  h3 {font-size:14px}
+  label:not(.tick) {display:block;color:#cdd8e3;margin-top:12px}
+  select,input:not([type=checkbox],[type=range],[type=radio]) {width:100%;margin-top:5px;padding:5px 8px;min-height:35px;
+    border:1px solid #394451;border-radius:5px;background:var(--control);color:var(--text)}
+  .slider span {display:flex;justify-content:space-between;align-items:center}
+  .slider output,.link {color:var(--mint)}
+  input {accent-color:var(--mint)}
+  input[type=range] {width:100%;cursor:pointer;display:block}
+  input[type=checkbox] {width:16px;height:16px}
+  .tick {cursor:pointer;margin:10px 0}
+  button {min-height:30px}
+  button:not(.link,.primary,[aria-pressed=true]):hover:enabled {background:#35414b}
+  button:not(.link,.primary,[aria-pressed=true]) {background:#252e37}
+  button[aria-pressed=true] {color:var(--mint);background:#203e3d}
+  .link {font-size:12px;padding:4px}
+  .wide {width:100%;min-height:37px}
+  .tag {color:var(--dim);font-size:12px}
+  .muted,details {color:var(--dim);margin:6px 0 10px;font-size:12px;line-height:1.65}
+  summary {cursor:pointer;color:var(--mint);padding:5px 0;font-size:13px}
+  .line {border-bottom:1px solid var(--line);padding:3px 0}
+  #source-editWeights,#contourDice {margin-top:14px;align-self:end;padding:6px 8px;border:1px solid var(--line)}
+  #sourceModal {color:var(--text);border:1px solid var(--line);border-radius:10px;background:var(--sheet);padding:14px 20px 20px;
+    width:min(550px,94vw);max-height:90dvh;overflow:auto}
+  #sourceModal::backdrop {background:#05090eb3}
+  #weightGrid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+  #weightGrid label {display:flex;align-items:center;justify-content:space-between;gap:4px}
+  #weightGrid input[type=number] {width:64px}
+  #weightNote {margin:10px 0}
+  .swatch {display:inline-block;width:12px;height:12px;margin-right:5px}
+  table {width:100%;text-align:right}
+  td:first-child,th:first-child {text-align:left}
+}
+#sourcePanel #scrollArea :is(input[type=number],select) {
+  display:block;min-width:0;width:100%;max-width:100%;box-sizing:border-box
+}
+#sourcePanel #scrollArea .heightPair {grid-template-columns:repeat(2,minmax(0,1fr))}
+#sourcePanel #scrollArea .heightPair label {min-width:0}
+@media (max-width:850px) {
+  #sourcePanel #contourTabs {padding:0 42px 0 4px;grid-template-columns:repeat(5,minmax(0,1fr))}
+  #sourcePanel #contourTabs button {font-size:13px}
+  #sourcePanel:has(#contourTabs[hidden]) #divisionDock {padding-right:28px}
+}

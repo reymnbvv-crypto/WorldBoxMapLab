@@ -6,6 +6,7 @@ import { gridStep, paint, thumbnail, type Overlay } from './paint'
 import css from './Viewport.module.css'
 
 export interface ViewportProps {
+  idPrefix?: string
   source: HTMLCanvasElement
   before?: HTMLCanvasElement
   comparisonLabels?: [string, string]
@@ -19,8 +20,8 @@ export interface ViewportProps {
   onInspect: (x: number | null, y: number | null, detail: string) => void
   pan: boolean
   resetKey: number
-  focusCell?: Point
-  onPlace?: (x: number, y: number) => void
+  focusCell?: Point & { frame?: Point & { width: number, height: number } }
+  onPlace?: (x: number, y: number) => void | boolean
 }
 
 function local(e: MouseEvent | ReactPointerEvent, element: Element): Point {
@@ -41,6 +42,7 @@ export function Viewport(props: ViewportProps) {
 
 function MapView(props: ViewportProps) {
   const { source, before, overlay, describe, beforeDescribe, pan, onPlace, onInspect, focusCell } = props
+  const id = (name: string) => (props.idPrefix ?? '') + name
   const map = useRef<HTMLCanvasElement>(null)
   const mini = useRef<HTMLCanvasElement>(null)
   const drag = useRef<Drag | null>(null)
@@ -121,13 +123,22 @@ function MapView(props: ViewportProps) {
     }
   }, [move])
 
-  const focusX = focusCell?.x, focusY = focusCell?.y
+  // 各工作區只在發出定位指令時建立新物件。相同座標也能在平移後重新定位。
   useLayoutEffect(() => {
-    if (focusX == null || focusY == null) return
+    if (!focusCell) return
+    const { x: focusX, y: focusY, frame } = focusCell
     setPin({ x: focusX, y: focusY })
-    move(c => { c.zoom = Math.max(c.zoom, 5); c.center(focusX + .5, c.height - focusY - .5) })
+    move(c => {
+      if (frame && c.scale) {
+        c.zoom = Math.min(c.viewportWidth / frame.width, c.viewportHeight / frame.height) / (c.scale / c.zoom)
+        c.center(frame.x + .5, c.height - frame.y - .5)
+      } else {
+        c.zoom = Math.max(c.zoom, 5)
+        c.center(focusX + .5, c.height - focusY - .5)
+      }
+    })
     map.current?.focus({ preventScroll: true })
-  }, [focusX, focusY, move])
+  }, [focusCell, move])
 
   useLayoutEffect(() => {
     paint(map.current!, camera, { source, before, boundary, overlay, grid, pin })
@@ -135,8 +146,7 @@ function MapView(props: ViewportProps) {
   }, [camera, source, before, boundary, overlay, grid, pin, mode, showMini])
 
   function select(point: Point | null) {
-    if (onPlace && point) {
-      onPlace(point.x, point.y)
+    if (onPlace && point && onPlace(point.x, point.y) !== false) {
       setPin(null)
       return
     }
@@ -176,9 +186,9 @@ function MapView(props: ViewportProps) {
 
   useEffect(() => {
     function keydown(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
       const canvas = map.current
-      if (e.target !== canvas && e.target !== document.body) return
+      if (e.target !== canvas && (e.target !== document.body || document.querySelector('dialog[open]'))) return
       const delta = arrows[e.key]
       if (delta && e.target === canvas) {
         const next = {
@@ -231,11 +241,11 @@ function MapView(props: ViewportProps) {
     <div className={css.bar}>
       <div className={css.controls}>
         <label className={css.layer}><Layers size={16} />{label}<ChevronDown size={14} />
-          <select id="view" aria-label="地圖圖層" value={props.layer} onChange={e => props.onLayer(e.target.value)}>
+          <select id={id('view')} aria-label="地圖圖層" value={props.layer} onChange={e => props.onLayer(e.target.value)}>
             {props.layers.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
           </select>
         </label>
-        <button type="button" id="grid" title={gridHint} aria-label="格線" aria-pressed={grid} onClick={() => setGrid(!grid)}><Grid3X3 /></button>
+        <button type="button" id={id('grid')} title={gridHint} aria-label="格線" aria-pressed={grid} onClick={() => setGrid(!grid)}><Grid3X3 /></button>
         <button type="button" className={css.miniButton} title="縮放或平移時顯示小地圖" aria-label="小地圖" aria-pressed={overview} onClick={() => setOverview(!overview)}><MapIcon /></button>
       </div>
       {before && <div className={css.compare} role="group" aria-label="切換比對顯示">
@@ -244,15 +254,15 @@ function MapView(props: ViewportProps) {
         <button type="button" aria-pressed={mode === 'after'} onClick={() => setComparison('after')}>{rightLabel}</button>
       </div>}
       <div className={css.controls}>
-        <button type="button" id="minus" title="縮小 (-)" aria-label="縮小" onClick={() => zoom(1 / 1.4)}><Minus /></button>
-        <button type="button" className={css.zoom} id="scale" title="還原取景 (0)" onClick={fit}>{Math.round(camera.zoom * 100)}%</button>
-        <button type="button" id="plus" title="放大 (+)" aria-label="放大" onClick={() => zoom(1.4)}><Plus /></button>
+        <button type="button" id={id('minus')} title="縮小 (-)" aria-label="縮小" onClick={() => zoom(1 / 1.4)}><Minus /></button>
+        <button type="button" className={css.zoom} id={id('scale')} title="還原取景 (0)" onClick={fit}>{Math.round(camera.zoom * 100)}%</button>
+        <button type="button" id={id('plus')} title="放大 (+)" aria-label="放大" onClick={() => zoom(1.4)}><Plus /></button>
         <span className={css.rule} />
-        <button type="button" id="fit" title="適合視窗 (0)" aria-label="適合視窗" onClick={fit}><Scan /></button>
+        <button type="button" id={id('fit')} title="適合視窗 (0)" aria-label="適合視窗" onClick={fit}><Scan /></button>
       </div>
     </div>
     <div className={css.surface}>
-      <canvas id="map" ref={map} tabIndex={0} aria-label="世界地圖，可拖曳平移、捲動縮放、點選鎖定地格、方向鍵逐格定位"
+      <canvas id={id('map')} ref={map} tabIndex={0} aria-label="世界地圖，可拖曳平移、捲動縮放、點選鎖定地格、方向鍵逐格定位"
         style={{cursor: dragging ? 'grabbing' : space || pan ? 'grab' : 'crosshair'}}
         onPointerDown={start} onPointerMove={travel} onPointerUp={stop} onPointerCancel={stop}
         onLostPointerCapture={stop} onPointerLeave={() => setCursor(null)} />
@@ -273,7 +283,7 @@ function MapView(props: ViewportProps) {
       {showMini && <canvas ref={mini} className={css.mini} aria-label="小地圖，點按或拖曳定位"
         style={{aspectRatio: width / height}} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); navigate(e) }}
         onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) navigate(e) }} />}
-      {showTip && <output id="pointerTip" className={css.tip}
+      {showTip && <output id={id('pointerTip')} className={css.tip}
         style={{left: clamp(focus.x + scale / 2 + 10, 5, sw - Math.min(208, sw - 5)), top: clamp(focus.y - 47, 5, sh - 45)}}>
         {x}, {y}　{detail}
       </output>}

@@ -10,6 +10,7 @@ type Placement = Pick<BiomeZone, 'id' | 'r'>
 export interface EnvironmentControls {
   result?: Variant
   zone?: Placement | null
+  onRain?: () => void
   onZone?: (zone: Placement | null) => void
 }
 
@@ -24,7 +25,7 @@ const biomes = () => engine.biomes.codes.map(([code]) => {
   return { label: label.split(' · ')[0], color }
 })
 
-export function EnvironmentFields({ value: c, update, result, zone, onZone }: PageProps & EnvironmentControls) {
+export function EnvironmentFields({ value: c, update, result, zone, onZone, onRain }: PageProps & EnvironmentControls) {
   const env = c.environment
   const set = (patch: Partial<Environment>) => update({ environment: { ...env, ...patch } })
   const count = env.weights.filter(Boolean).length
@@ -41,6 +42,7 @@ export function EnvironmentFields({ value: c, update, result, zone, onZone }: Pa
             north: '北半球溫帶', south: '南半球溫帶', tropic: '熱帶', polar: '北方寒帶' }} />}
       <Select label="盛行風向" value={env.wind} onChange={wind => set({ wind })}
         options={{ W: '西風　西 → 東', E: '東風　東 → 西', N: '北風　北 → 南', S: '南風　南 → 北' }} />
+      {onRain&&<button className={css.action} type="button" onClick={onRain}>查看降雨</button>}
       <Slider label="相對降雨量" min={10} max={200} value={env.rainfall} onChange={rainfall => set({ rainfall })} />
       <Slider label="雨影強度" value={env.shadow} onChange={shadow => set({ shadow })} />
       <Slider label="氣候暖度" value={env.heat} onChange={heat => set({ heat })} />
