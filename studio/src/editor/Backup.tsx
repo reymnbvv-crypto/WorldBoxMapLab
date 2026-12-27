@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { Archive, Clock3, Download, HardDrive, RotateCcw, Save, Trash2 } from 'lucide-react'
 import { Dialog, download } from '../Dialogs'
 import { addBackup, deleteBackup, listBackups, packProject, readBackup, unpackProject, type Version } from './storage'
@@ -91,7 +91,8 @@ export function Backup({revision,create,restore,name,notify,visible,onClose,enab
     const timer = window.setInterval(automatic,180000)
     return ()=>{active = false; window.clearInterval(timer)}
   },[])
-  useEffect(()=>{
+  // 在對話框第一次顯示前標記讀取中，避免把尚未讀取的清單顯示成零份備份。
+  useLayoutEffect(()=>{
     if (visible) void run(refresh)
   },[visible])
 
@@ -132,7 +133,7 @@ export function Backup({revision,create,restore,name,notify,visible,onClose,enab
       {status && <span role="status">{status}</span>}
       <div className={css.summary}>
         <h3><HardDrive size={17}/>本機備份</h3>
-        <span id="backupUsage">{versions.length} 份 · {bytes(total)}</span>
+        <span id="backupUsage">{busy && !versions.length ? '讀取中…' : versions.length+' 份 · '+bytes(total)}</span>
       </div>
       {versions.length ? <ul id="backupList">
         {versions.map(v=><li key={v.id} data-kind={v.kind}>

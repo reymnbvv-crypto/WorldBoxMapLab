@@ -93,7 +93,19 @@ async function main() {
     await p.clock.fastForward(181000)
     await p.reload()
     await ready()
+    // 已有備份時，重新整理後不能在讀取完成前短暫顯示為空清單。
+    await p.evaluate(()=>{
+      window.emptyBeforeRead=false
+      const watch=new MutationObserver(()=>{
+        const panel=document.querySelector('dialog[open] [aria-busy="false"]')
+        if (!panel) return
+        window.emptyBeforeRead=!panel.querySelector('#backupList')
+        watch.disconnect()
+      })
+      watch.observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['open','aria-busy']})
+    })
     await open()
+    assert.equal(await p.evaluate(()=>window.emptyBeforeRead),false)
     assert.equal(await auto.count(),5)
     assert.equal(await auto.first().innerText(),latest)
     assert.match(await dialog.innerText(),/保留副本/)
