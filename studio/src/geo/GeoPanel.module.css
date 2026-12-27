@@ -1,0 +1,35 @@
+.scroll,.bar {font-size:13px;line-height:1.55;min-width:0;padding:13px var(--edge);display:flex;flex-direction:column;gap:10px}
+.scroll {flex:1;min-height:0;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.scroll>* {flex-shrink:0}
+.bar {border-top:1px solid var(--line);background:var(--bg)}
+.scroll h3,.scroll p,.bar p {margin:0}
+.scroll h3 {font-size:15px}
+.scroll p,.bar p {font-size:12px;color:var(--dim);line-height:1.65;overflow-wrap:anywhere}
+.scroll p[role=alert],.bar p[role=alert],.scroll .warn,.bar .warn {color:#ffc37c}
+.scroll button,.bar button {display:flex;align-items:center;justify-content:center;font-size:12px;gap:5px;min-height:33px;border-radius:6px;padding:4px 9px}
+.scroll button:not(:global(.primary)),.bar button:not(:global(.primary)) {background:var(--control);border:1px solid var(--line)}
+.scroll button[aria-pressed=true] {border-color:#4c8b7d;background:#1b3936;color:var(--mint)}
+.scroll button:hover:not(:disabled),.bar button:hover:not(:disabled) {border-color:var(--mint)}
+.row,.line,.summary,.actions {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.row>select,.line>select,.scroll>input,.row>input:not([type=checkbox]) {background:var(--control);border:1px solid var(--line);border-radius:5px;min-height:31px;color:var(--text);padding:4px 6px;font-size:12px;min-width:0}
+.row>select,.row>input {max-width:68%}
+.line {margin:-3px 0;font-size:12px}
+.line>select {max-width:43%;padding:3px}
+.actions>button {flex:1;white-space:nowrap;padding-inline:4px}
+.actions>button:global(.primary) {flex:auto}
+.summary {background:#19322f;border-radius:6px;padding:9px;color:var(--mint);flex-wrap:wrap}
+.summary span {font-size:12px}
+.score {border-block:1px solid var(--line);padding:9px 0}
+.score summary {cursor:pointer;display:flex;gap:6px;align-items:center;color:var(--mint)}
+.score .row,.score p {margin-top:7px;font-size:12px}
+.score meter {margin-left:auto;width:42%;accent-color:var(--mint)}
+.score b {min-width:18px;text-align:right}
+.scroll input[type=checkbox],.bar input {accent-color:var(--mint);margin-right:6px;vertical-align:middle}
+.grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.grid button {justify-content:space-between;padding-inline:7px}
+.grid b,.row b {color:var(--mint);font-variant-numeric:tabular-nums}
+.grid label,.line label,.bar label {cursor:pointer;padding-block:3px}
+.scroll progress {width:100%;accent-color:var(--mint)}
+@media(max-width:420px){.scroll button,.bar button {min-height:37px}.actions {gap:4px}}
+.scroll label>span>select {appearance:none;width:100%;padding:6px 32px 6px 10px;min-height:32px;border-radius:6px;background:#151a20;border:1px solid #394451;color:var(--text);font-size:13px;cursor:pointer;text-overflow:ellipsis}
+.scroll select:focus-visible,.scroll input:focus-visible {outline:1px solid var(--mint)}

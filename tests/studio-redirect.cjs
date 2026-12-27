@@ -20,7 +20,7 @@ async function run() {
       await p.waitForURL(url+suffix)
       await p.locator('#map').waitFor()
       await p.locator('#busy').waitFor({state:'hidden'})
-      assert.match(await p.title(),/Studio 5E/)
+      assert.match(await p.title(),/Studio 5F/)
       await p.goBack()
       assert.equal(await p.title(),'Before')
     }

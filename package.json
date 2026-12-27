@@ -1,6 +1,6 @@
 {
   "name": "worldbox-map-lab",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "private": true,
   "description": "WorldBox 地圖工坊與遊戲地格回歸測試",
   "engines": {
@@ -15,7 +15,7 @@
     "preview:coast": "node tests/review611.cjs",
     "release:zip": "npm --prefix studio run build && node tests/studio-release.cjs --pack",
     "dev": "npm --prefix studio run dev",
-    "build": "npm --prefix studio run build && node tests/studio-release.cjs && node tests/rebuild.cjs",
+    "build": "npm --prefix studio run build && node tests/studio-release.cjs && node tests/rebuild.cjs && node tests/geo.cjs && node tests/seams.cjs && node tests/extension.cjs && node tests/smart.cjs",
     "preview": "npm --prefix studio run preview",
     "test:studio": "npm run build && npm run test:browser",
     "test:legacy": "node tests/export612.cjs && node tests/release66.cjs && node tests/workshop70.cjs && node tests/source-browser.cjs && node tests/image-browser.cjs && node tests/division-browser.cjs && node tests/contour-browser.cjs && node tests/preview-browser.cjs && node tests/prompts-browser.cjs && node tests/height-browser.cjs && node tests/legend-browser.cjs && node tests/ramp-browser.cjs && node tests/workshop-browser.cjs && node tests/islands-browser.cjs && node tests/reimport-browser.cjs && node tests/ocean-browser.cjs && node tests/remodel-browser.cjs"

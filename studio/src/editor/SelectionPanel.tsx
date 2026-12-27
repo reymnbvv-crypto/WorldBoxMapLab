@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { Brush, CircleDashed, Lasso, Pentagon, SquareDashed, WandSparkles, Move, Layers, Minus, Plus, Square,
-  Pencil, Trash2, Save, RefreshCcw, Scan, Bookmark, SlidersHorizontal, SquareDashedMousePointer, Combine } from 'lucide-react'
+  Compass, LocateFixed, Pencil, Trash2, Save, RefreshCcw, Scan, Bookmark, SlidersHorizontal, SquareDashedMousePointer, Combine } from 'lucide-react'
 import { engine } from '../engine'
 import { count } from './model'
 import type { Interval, Wand } from './selection'
 import type { Selection } from './useSelection'
+import { SmartControls, SmartPreview } from './smartControls'
+import { titles } from './smartTypes'
 import css from './Selection.module.css'
 
 const tools=[
@@ -70,30 +72,39 @@ function WandControls({q}:{q:Selection}) {
 
 function Saved({q}:{q:Selection}) {
   const [name,setName]=useState('')
+  const [dynamic,setDynamic]=useState(false)
   const [edit,setEdit]=useState<Selection['named'][number]>()
   const index=edit?q.named.indexOf(edit):-1
-  function clear() {setName('');setEdit(undefined)}
+  function clear() {setName('');setEdit(undefined);setDynamic(false)}
   return <section>
     <h3><Bookmark size={16}/>命名選區<small>{q.named.length} 個</small></h3>
-    <form className={css.save} onSubmit={e=>{e.preventDefault();if(q.save(name,index)) clear()}}>
+    {index<0&&q.smart.anchor&&<label className={css.dynamic}>
+      <input id="saveDynamic" type="checkbox" checked={dynamic} onChange={e=>setDynamic(e.target.checked)}/>
+      動態選區 · {titles[q.smart.anchor.kind]}
+    </label>}
+    <form className={css.save} onSubmit={e=>{e.preventDefault();if(q.save(name,index,false,dynamic)) clear()}}>
       <input id="selectionName" aria-label="選區名稱" placeholder="輸入選區名稱" maxLength={48} value={name}
         onChange={e=>setName(e.target.value)} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();clear()}}}/>
       <button id="saveSelection" type="submit" disabled={!name.trim()||(!q.total&&index<0)}><Save size={14}/>{index<0?'儲存':'改名'}</button>
       {index>=0&&<button type="button" onClick={clear}>取消</button>}
     </form>
     {q.named.length>0&&<div id="namedSelections" className={css.list}>
-      {q.named.map(({name:label,mask},i)=><div key={label} className={css.item}>
+      {q.named.map(({name:label,mask,anchor},i)=><div key={label} className={css.item}>
         <button data-load="" title={'載入「'+label+'」'} className={css.load} onClick={()=>q.load(i)}>
-          <Scan size={15}/><span>{label}</span><small>{count(mask).toLocaleString()} 格</small></button>
+          {anchor?<LocateFixed size={15} aria-label="動態選區"/>:<Scan size={15}/>}<span>{label}</span><small>{count(mask).toLocaleString()} 格</small></button>
         <button data-rename="" title="重新命名" aria-label={'重新命名 '+label} onClick={()=>{
           setEdit(q.named[i]);setName(label);document.getElementById('selectionName')?.focus()
         }}><Pencil size={14}/></button>
+        {anchor?<button data-refresh="" title={'重新辨識'+titles[anchor.kind]+'，比較增減'}
+          disabled={q.smart.busy} aria-label={'重新辨識 '+label} onClick={()=>q.smart.refresh(i)}><RefreshCcw size={14}/></button>:
         <button data-update="" title="以目前選區更新" aria-label={'更新範圍 '+label} disabled={!q.total}
-          onClick={()=>{if(q.save(label,i,true))clear()}}><RefreshCcw size={14}/></button>
+          onClick={()=>{if(q.save(label,i,true))clear()}}><RefreshCcw size={14}/></button>}
         <button data-remove="" title="刪除選區" aria-label={'刪除選區 '+label} onClick={()=>{q.remove(i);clear()}}><Trash2 size={14}/></button>
       </div>)}
     </div>}
-    <p>隨工程保存。點名稱即可依上方的組合方式載入。</p>
+    <SmartPreview q={q}/>
+    <p>點名稱依上方組合方式載入。{q.smart.anchor||q.named.some(n=>n.anchor)?
+      '動態選區保留上次範圍，按重新辨識可比較增減。':q.tool==='smart'?'用新建方式辨識單一地理單元，即可另存為動態選區。':'選區隨工程保存。'}</p>
   </section>
 }
 
@@ -107,12 +118,14 @@ export function SelectionPanel({selection:q}:{selection:Selection}) {
       <div className={css.tools} role="group" aria-label="選取工具">
         {tools.map(([key,title,Icon])=><button id={'select-'+key} key={key} aria-pressed={q.tool===key}
           onClick={()=>q.setTool(key)}><Icon size={15}/>{title}</button>)}
+        <button id="select-smart" className={css.smart} aria-pressed={q.tool==='smart'} onClick={()=>q.setTool('smart')}>
+          <Compass size={15}/>智慧選取</button>
       </div>
       <div className={css.modes} role="group" aria-label="選區組合方式">
         {modes.map(([key,title,Icon,hint])=><button key={key} id={'combine-'+key} title={title+' ('+hint+')'}
           disabled={!!q.vertices} aria-pressed={q.mode===key} onClick={()=>q.setMode(key)}><Icon size={13}/>{title}</button>)}
       </div>
-      {q.tool==='wand'?<WandControls q={q}/>:q.tool==='polygon'?<>
+      {q.tool==='smart'?<SmartControls q={q}/>:q.tool==='wand'?<WandControls q={q}/>:q.tool==='polygon'?<>
         <div className={css.inline}><span>已放置 {q.vertices} 個頂點</span>
           <button id="finishPolygon" disabled={q.vertices<3} onClick={q.enter}>完成</button>
           <button disabled={!q.vertices} onClick={q.escape}>取消</button>

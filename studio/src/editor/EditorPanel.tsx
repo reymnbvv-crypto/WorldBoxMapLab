@@ -1,3 +1,4 @@
+import { GeoPanel } from '../geo/GeoPanel'
 import { NaturePanel } from './nature/NaturePanel'
 import { useState } from 'react'
 import { Brush as BrushIcon, SwatchBook, Circle, Diamond, Square, ChevronDown, PenTool, FilePlus2, Scaling,
@@ -29,7 +30,7 @@ export function EditorPanel({editor:e,action}:{editor:Editor,action:(v:ProjectAc
   const {edit,brush:b,notify,lastAction,past,future,history,layer}=useStudio()
   const s=e.sheet!
   const [expanded,expand]=useState(true)
-  const pending=!!(e.clip.active||e.path.dirty||e.nature.pending)
+  const pending=!!(e.clip.active||e.path.dirty||e.nature.pending||e.geo.pending)
   const l=activeLayer(s)
   const shortcut=e.section==='path'?e.path.dirty?'套用路徑並自然化':l.path?'自然化這條路徑':'':
     e.section==='select'&&s.selection?'自然化選區':
@@ -42,7 +43,7 @@ export function EditorPanel({editor:e,action}:{editor:Editor,action:(v:ProjectAc
       <button id="newBlank" disabled={pending} onClick={()=>action('blank')}><FilePlus2/>空白世界</button>
     </header>
     <nav className={css.sections} aria-label="編輯面板">
-      {([['draw','筆刷'],['path','路徑'],['nature','自然化'],['select','選區'],['protect','保護'],['clip','剪貼']] as const).map(([key,name])=>
+      {([['draw','筆刷'],['path','路徑'],['nature','自然化'],['geo','地理'],['select','選區'],['protect','保護'],['clip','剪貼']] as const).map(([key,name])=>
         <button key={key} id={'tab-'+key} aria-pressed={e.section===key} disabled={pending&&key!==e.section}
           onClick={()=>e.go(key)}>{name}</button>)}
     </nav>
@@ -51,7 +52,7 @@ export function EditorPanel({editor:e,action}:{editor:Editor,action:(v:ProjectAc
         <button id="clearRange" disabled={pending} onClick={e.selection.clear} title="解除選取 (Ctrl+D)">解除</button></>}
       {e.ignore&&<button id="restoreZones" disabled={pending} onClick={()=>e.setIgnore(false)}>已忽略保護 · 恢復</button>}
     </div>}
-    {e.section==='nature'?<NaturePanel sheet={s} nature={e.nature} warnings={e.library.book.warnings}/>:<div className={css.body} key={e.section}>
+    {e.section==='geo'?<GeoPanel editor={e}/>:e.section==='nature'?<NaturePanel sheet={s} nature={e.nature} warnings={e.library.book.warnings}/>:<div className={css.body} key={e.section}>
       {shortcut&&<button id={'nature-from-'+e.section} className={css.shortcut}
         disabled={e.drawing||e.path.dirty&&(!e.path.result||!!e.path.error)}
         onClick={()=>{
@@ -135,7 +136,7 @@ export function EditorPanel({editor:e,action}:{editor:Editor,action:(v:ProjectAc
         </details>}
       </div>}
     </div>}
-    {!pending&&!e.nature.active&&<div className={css.bottom}>
+    {!pending&&!e.nature.active&&!e.geo.active&&<div className={css.bottom}>
       <button id="expandWorld" onClick={()=>action('expand')}><Scaling/>擴充</button>
       <button id="openEditor" onClick={()=>action('open')}><FolderOpen/>開啟工程</button>
       <button id="editBackups" onClick={()=>action('backups')}><Archive/>備份</button>

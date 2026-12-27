@@ -2,6 +2,7 @@ import { remap, sketches, validate } from './nature/recipe'
 import { samePalette } from './catalog'
 import { parsePath } from './path'
 import { parseBrush } from './presets'
+import { parseAnchor } from './smartTypes'
 import { engine, type Snapshot, type GameMap } from '../engine'
 import { original } from '../importer/original'
 import { api } from '../sources/sourceEngine'
@@ -84,8 +85,8 @@ export async function writeProject(t:Timeline,source:GameMap,compact=false) {
     detail:l.detail&&Object.entries(l.detail).map(([k,a])=>[+k,attributes.ref(a)])}))
   const fills=pool((f:number[])=>f)
   const frames=pool((s:Sheet)=>({...s,fill:fills.ref(s.fill),layers:s.layers.map(layers.ref),
-    retained:s.retained&&layers.ref(s.retained),padding:mask(s.padding),selection:mask(s.selection),
-    named:s.named?.map(n=>({name:n.name,mask:masks.ref(n.mask)})),
+    retained:s.retained&&layers.ref(s.retained),padding:mask(s.padding),trace:mask(s.trace),selection:mask(s.selection),
+    named:s.named?.map(n=>({name:n.name,mask:masks.ref(n.mask),anchor:n.anchor})),
     zones:s.zones?.map(z=>({...z,mask:masks.ref(z.mask)}))}))
   const record=(f:Frame)=>({snapshot:snapshots.ref(f.snapshot),sheet:f.sheet?frames.ref(f.sheet):null,label:f.label})
   const present=record(t.present),past=compact?[]:t.past.map(record),future=compact?[]:t.future.map(record)
@@ -223,7 +224,7 @@ export async function readProject(raw:unknown) {
     }
     const named=s.named?.map(n=>{
       check(title(n.name,96),'選區名稱')
-      return {name:n.name,mask:mask(n.mask)}
+      return {name:n.name,mask:mask(n.mask),anchor:parseAnchor(n.anchor,s.w,s.h)}
     })
     const zones:Zone[]|undefined=s.zones?.map(z=>{
       check(title(z.name,96)&&integer(z.fields,1,255)&&typeof z.enabled==='boolean'&&
@@ -231,6 +232,11 @@ export async function readProject(raw:unknown) {
       return {name:z.name,mask:mask(z.mask),fields:z.fields,enabled:z.enabled,manual:z.manual,generation:z.generation}
     })
     const selection=s.selection===undefined?undefined:mask(s.selection)
+    const trace=s.trace===undefined?undefined:mask(s.trace)
+    const {origin,lastKind}=s
+    if(origin!==undefined)check(origin&&[origin.x,origin.y].every(v=>integer(v,-1e9,1e9))&&
+      [origin.w,origin.h].every(v=>integer(v,1,1e9))&&title(origin.seed,128),'地理原點')
+    if(lastKind!==undefined)check(['ridge','river','shore','terrain','plants'].includes(lastKind),'連動來源')
     const padding=s.padding===undefined?undefined:mask(s.padding)
     if(padding)check(Object.values(padding).every(page=>page.every(v=>v<p.inks.length)),'裁切填色')
     const retained=s.retained===undefined?undefined:ref(layers,s.retained)
@@ -243,7 +249,7 @@ export async function readProject(raw:unknown) {
         '世界生成設定')
       generation={mode,keep,controls:engine.generate.baseSettings(controls),water,lakes}
     }
-    return {w:s.w,h:s.h,ox:s.ox,oy:s.oy,name:s.name,active:s.active,layers:list,fill,
+    return {origin,trace,lastKind,w:s.w,h:s.h,ox:s.ox,oy:s.oy,name:s.name,active:s.active,layers:list,fill,
       cut:s.cut,retained,padding,selection,named,zones,generation}
   })
   const frame=(item:typeof p.present):Frame=>{

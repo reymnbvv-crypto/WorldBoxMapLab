@@ -55,3 +55,15 @@
 @media (max-height:740px) {
   .panel section {padding-block:10px}
 }
+.smart {grid-column:1/-1}
+.result {padding:8px 10px;background:#17282b;border:1px solid #325651;border-radius:6px;font-size:12px;overflow-wrap:anywhere;margin-top:8px}
+.result .line,.result .inline {margin:0}
+.result p {margin-top:5px}
+.result .line:last-child {margin-top:8px}
+.result .line button {flex:1}
+.dynamic {display:flex;align-items:center;font-size:12px;gap:6px;cursor:pointer;color:var(--mint)}
+.panel .dynamic input[type=checkbox] {accent-color:var(--mint);height:15px;width:15px;padding:0;margin:0}
+.plus,.item button[data-refresh] {color:var(--mint)}
+.minus {color:#ff9ca1}
+.panel .line input[type=range] {min-width:0}
+.panel .line output {min-width:3ch;text-align:right}

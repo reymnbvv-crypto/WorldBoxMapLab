@@ -3,7 +3,7 @@ import { getMask, setMask, type Cell } from './area'
 import { activeLayer, count, inks, type Sheet, type Tiles } from './model'
 import type { Point } from '../viewport/camera'
 
-export type Tool='rect'|'ellipse'|'lasso'|'polygon'|'brush'|'wand'|'move'
+export type Tool='rect'|'ellipse'|'lasso'|'polygon'|'brush'|'wand'|'move'|'smart'
 export type Combine='replace'|'add'|'subtract'|'intersect'
 export type Adjustment='grow'|'shrink'|'smooth'|'edge'|'holes'|'feather'
 export type Wand='surface'|'land'|'water'|'ink'|'biome'|'height'|'depth'
@@ -131,7 +131,7 @@ export function byIndex(w:number,indices:Uint32Array) {
   for(const i of indices) setMask(mask,i,w)
   return mask
 }
-const biome=inks.map((s,i)=>catalog[i].standardBiome?s.split(':')[1]?.replace(/_(high|low)$/,''):undefined)
+export const biome=inks.map((s,i)=>catalog[i].standardBiome?s.split(':')[1]?.replace(/_(high|low)$/,''):undefined)
 const isLand=(c:Cell)=>!isSea(c.ink)&&!c.wet
 export function connected(s:Sheet,p:Point,read:(i:number)=>Cell,kind:Wand,range:Interval) {
   const start=p.y*s.w+p.x, seed=read(start)

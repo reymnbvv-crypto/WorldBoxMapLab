@@ -59,7 +59,12 @@ export function crop(s:Sheet,rect:Rect,ink:number) {
   const cut=right<0?undefined:{x:left,y:bottom,w:right-left+1,h:top-bottom+1}
   const remap=<T extends {mask:Tiles}>(list?:T[])=>list?.map(item=>({...item,mask:mask(item.mask)}))
     .filter(item=>Object.keys(item.mask).length)
-  return {...s,w,h,cut,fill,padding:Object.keys(padding).length?padding:undefined,
+  const origin=s.origin&&{...s.origin,x:s.origin.x-x,y:s.origin.y-y}
+  const traced=s.trace&&mask(s.trace)
+  const trace=traced&&Object.keys(traced).length?traced:undefined
+  return {...s,origin,trace,lastKind:trace?s.lastKind:undefined,w,h,cut,fill,padding:Object.keys(padding).length?padding:undefined,
     ox:cut?s.ox-x:0,oy:cut?s.oy-y:0,layers:s.layers.map(shift),retained:s.retained&&shift(s.retained),
-    selection:undefined,named:remap(s.named),zones:remap(s.zones)}
+    selection:undefined,named:remap(s.named)?.map(n=>({...n,
+      anchor:n.anchor&&contains(area,n.anchor.x,n.anchor.y)?{...n.anchor,x:n.anchor.x-x,y:n.anchor.y-y}:undefined})),
+    zones:remap(s.zones)}
 }

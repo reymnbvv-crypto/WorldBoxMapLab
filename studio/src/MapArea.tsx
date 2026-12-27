@@ -1,3 +1,4 @@
+import { GeoViewport } from './geo/GeoViewport'
 import { getMask } from './editor/area'
 import { visit } from './editor/constraints'
 import { inks } from './editor/catalog'
@@ -30,7 +31,11 @@ interface MapProps {
   zones:BiomeZone[]
   onPlace?:(x:number,y:number)=>void
 }
-export function MapArea({world,image,pan,focusCell,zones,onPlace,tools,editor,showFinal,detached}:MapProps) {
+export function MapArea(props:MapProps) {
+  if(props.editor.geo.active)return <GeoViewport editor={props.editor}/>
+  return <StandardMap {...props}/>
+}
+function StandardMap({world,image,pan,focusCell,zones,onPlace,tools,editor,showFinal,detached}:MapProps) {
   const {preview,trial,seaChange,layer:active,resetKey,savedView,dirty}=useStudio()
   const displayed=trial?.world??preview??world
   const v=selectedOf(displayed)
@@ -113,7 +118,7 @@ export function MapArea({world,image,pan,focusCell,zones,onPlace,tools,editor,sh
   const [cell,inspect]=useState<{x:number|null,y:number|null,detail:string}>({x:null,y:null,detail:''})
   return <>
     <Viewport topTools={editing?<QuickBrush editor={editor}/>:undefined} brush={editing?editor.input:undefined}
-      savedView={final&&!trial?savedView:undefined} onView={view=>{if (!trial&&!image&&(final||!editor.composed)) editor.view.current=view}}
+      savedView={final&&!trial?savedView??(editing&&editor.geo.returnView.current?.sheet===editor.sheet?editor.geo.returnView.current.view:undefined):undefined} onView={view=>{if (!trial&&!image&&(final||!editor.composed)) editor.view.current=view}}
       source={source} before={before} layer={key} layers={layers} resetKey={resetKey}
       comparisonLabels={trial?['套用前','生成結果']:nature.active?['原圖','候選']:image ? ['原始圖片',image.label] : ['套用前','調整預覽']}
       describe={projectMap?(x,y)=>{

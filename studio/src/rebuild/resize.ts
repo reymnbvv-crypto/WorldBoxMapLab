@@ -20,6 +20,11 @@ export function resizeSheet(s:Sheet,w:number,h:number,method:'scale'|'frame',dx:
   const next:Sheet={...s,w,h,ox:0,oy:0,cut:undefined,padding:undefined,
     fill:same&&s.fill.every(v=>!v)?s.fill:Array(w*h/4096).fill(0)}
   if(same)return next
+  const o=s.origin
+  if(o)next.origin=scale?{...o,x:Math.round(o.x*w/s.w),y:Math.round(o.y*h/s.h),
+    w:Math.max(1,Math.round(o.w*w/s.w)),h:Math.max(1,Math.round(o.h*h/s.h))}:{...o,x:o.x+dx,y:o.y+dy}
+  next.trace=undefined
+  next.lastKind=undefined
 
   const xs=intervals(s.w,w,scale,dx),ys=intervals(s.h,h,scale,dy)
   const sx=scale?w/s.w:1,sy=scale?h/s.h:1
@@ -89,7 +94,11 @@ export function resizeSheet(s:Sheet,w:number,h:number,method:'scale'|'frame',dx:
     .filter(v=>Object.keys(v.mask).length)
   next.layers=s.layers.map(shift)
   next.retained=s.retained&&shift(s.retained)
-  next.named=relocate(s.named)
+  next.named=relocate(s.named)?.map(item=>{
+    if(!item.anchor)return item
+    const a=item.anchor,x=scale?projected(a.x,sx):a.x+dx,y=scale?projected(a.y,sy):a.y+dy
+    return {...item,anchor:x>=0&&x<w&&y>=0&&y<h?{...a,x,y}:undefined}
+  })
   next.zones=relocate(s.zones)
   const selection=s.selection&&mask(s.selection)
   next.selection=selection&&Object.keys(selection).length?selection:undefined

@@ -1,3 +1,4 @@
+import { useGeo } from '../geo/useGeo'
 import { useNature } from './nature/useNature'
 import { rememberStroke } from './nature/recommend'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -17,7 +18,7 @@ import { type Sheet, reader, activeLayer, composite, fresh, initialView, inkInfo
 import { writeProject } from './project'
 import { packProject } from './storage'
 
-export type Section='draw'|'select'|'protect'|'clip'|'path'|'nature'
+export type Section='draw'|'select'|'protect'|'clip'|'path'|'nature'|'geo'
 export function useEditor(active:boolean,pan:boolean,setPan:(pan:boolean)=>void,showPanel:()=>void) {
   const state=useStudio()
   const {current,sheet:stored,notify,brush,revision}=state
@@ -42,7 +43,8 @@ export function useEditor(active:boolean,pan:boolean,setPan:(pan:boolean)=>void,
   const mask=useMemo(()=>active&&sheet&&show&&sheet.zones?.some(z=>z.enabled)?zoneImage(sheet):null,
     [active,sheet?.zones,sheet?.w,sheet?.h,show])
   const conflict=useMemo(()=>!ignore&&sheet&&variant?blockedCells(sheet,variant,brush):undefined,[ignore,sheet,variant,brush])
-  const selection=useSelection(sheet,read,state.edit,notify)
+  const selection=useSelection(sheet,read,state.edit,notify,variant??undefined,active)
+  const geo=useGeo(sheet,current,active&&section==='geo',target?.plantCount??0)
   const clip=useClipboard({sheet,read,readBase,commit:state.edit,notify,ignore,show:()=>{
     selection.escape()
     switchSection('clip');setPan(false);showPanel();useStudio.setState({layer:'terrain'})
@@ -53,10 +55,11 @@ export function useEditor(active:boolean,pan:boolean,setPan:(pan:boolean)=>void,
   const nature=useNature({sheet,variant:variant??undefined,seed:current?.snapshot.settings.seed??'731',
     active:active&&section==='nature',notify,commit:state.edit,back:()=>{switchSection('draw');setPan(false)}})
   function go(page:Section) {
+    if(geo.pending&&page!=='geo')return
     if(nature.pending&&page!=='nature')return
     if(clip.active && page!=='clip')clip.cancel()
     if(page!==section||page==='draw')selection.escape()
-    if(page==='nature')setIgnore(false)
+    if(page==='nature'||page==='geo')setIgnore(false)
     switchSection(page)
     setPan(false)
     useStudio.setState({layer:'terrain'})
@@ -82,7 +85,7 @@ export function useEditor(active:boolean,pan:boolean,setPan:(pan:boolean)=>void,
   const interaction:BrushInput['interaction']=clip.active?{
     key:'floating',cursor:'move',start:p=>{origin.current=p},move:drag,
     end:p=>{drag(p);origin.current=null},cancel:()=>{origin.current=null},
-  }:section==='path'?path.interaction:section==='nature'?undefined:section!=='draw'?selection.interaction:undefined
+  }:section==='path'?path.interaction:section==='nature'||section==='geo'?undefined:section!=='draw'?selection.interaction:undefined
   const title=target?.name??''
   const filename=title.replace(/[\\/:*?"<>|]/g,'_')
   const selected=sheet&&activeLayer(sheet)
@@ -170,7 +173,7 @@ export function useEditor(active:boolean,pan:boolean,setPan:(pan:boolean)=>void,
     finally {setSaving(false)}
   }
   return {active,sheet,source,target,title,input,pan,composed,selected,unlocked,drawing,saving,revision,view,
-    opacity,setOpacity,create,save,pick,setBrush,section,go,selection,clip,library,precision,path,nature,ignore,setIgnore,show,setShow,
+    opacity,setOpacity,create,save,pick,setBrush,section,go,selection,clip,library,precision,path,nature,geo,ignore,setIgnore,show,setShow,
     strength,setStrength,resetTools,changeLayers,read,readBase}
 }
 export type Editor = ReturnType<typeof useEditor>

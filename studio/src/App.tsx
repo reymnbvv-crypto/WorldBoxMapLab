@@ -98,7 +98,7 @@ export function App() {
   const [panel,setPanel]=useState(()=>!compact())
   const [full,setFull]=useState(false)
   const editor=useEditor(editing,pan,setPan,()=>{setFull(false);setPanel(true)})
-  const {clip,selection,path,nature}=editor
+  const {clip,selection,path,nature,geo}=editor
   function area(page:typeof editor.section) {
     editor.go(page);setFull(false);setPanel(true)
   }
@@ -135,8 +135,8 @@ export function App() {
   const sourceActive=mode==='ocean'&&!analysis&&adjust==='divisions'&&!!c?.terrain
   const workshopTab=mode==='ocean'&&!analysis&&adjust!=='water'&&adjust!=='divisions'?adjust:null
   const tool=sourceActive?terrainMap:workshopTab?workMap:null
-  const blocked=!!(trial||recording||nature.pending||path.dirty||clip.active||editor.saving||editor.drawing||busy||dirty||preview||showingImage||!current||tool?.locked||tool?.busy)
-  const locked=!!(recording||nature.pending||path.dirty||clip.active||editor.drawing||editor.saving||busy||tool?.busy)
+  const blocked=!!(trial||recording||geo.pending||nature.pending||path.dirty||clip.active||editor.saving||editor.drawing||busy||dirty||preview||showingImage||!current||tool?.locked||tool?.busy)
+  const locked=!!(recording||geo.pending||nature.pending||path.dirty||clip.active||editor.drawing||editor.saving||busy||tool?.busy)
   const returnImage=()=>importing({kind:'reopen',recipe:c?.imageImport})
   useEffect(()=>{
     if (tool?.placing) {setPan(false);if(compact())setPanel(false)}
@@ -257,7 +257,7 @@ export function App() {
   }
   function toggleAnalysis() {
     if (analysis&&panel) {analyse(false);return}
-    if (detached) {notify('請在世界生成預覽並更新底圖，再分析目前的地形。');return}
+    if (!blocked&&state.sheet&&mode!=='ocean') {switchMode('edit');area('geo');geo.open('inspect');return}
     if (blocked) {notify('請先完成目前的設定或預覽。');return}
     setPanel(true);analyse(true);setFull(false);setZone(null)
   }
@@ -336,7 +336,10 @@ export function App() {
       const k=e.key.toLowerCase()
       const typing=(e.target as HTMLElement).closest('input,select,textarea,[contenteditable]')
       const mod=e.metaKey||e.ctrlKey
-      if(editing&&!menu&&nature.active) {
+      if(editing&&!menu&&geo.active) {
+        if(!typing&&k==='escape'){e.preventDefault();if(geo.pending)geo.cancel();else area('draw');return}
+        if(geo.pending){if(!typing&&mod)e.preventDefault();return}
+      } else if(editing&&!menu&&nature.active) {
         if(!typing&&k==='escape'){e.preventDefault();if(nature.pending)nature.cancel();else area('draw');return}
         if(!typing&&k==='enter'&&(e.target as HTMLElement).tagName!=='BUTTON'){
           e.preventDefault();if(nature.preview)nature.apply();else nature.run();return
@@ -469,6 +472,7 @@ export function App() {
   const editMenu:MenuItem[]=[
     ['復原',Undo2,undo,'Ctrl Z',noUndo],['重做',Redo2,redo,'Ctrl Y',noRedo],
     ...(editing?([
+      ['地理連動與診斷',ChartNoAxesCombined,()=>area('geo'),'',locked],
       ['自然化',Sparkles,()=>area('nature'),'',locked],
       ['選取範圍',SquareDashed,()=>area('select'),'M',locked],
       ['管理保護區',ShieldCheck,()=>area('protect'),'',locked],
@@ -504,7 +508,7 @@ export function App() {
       onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f) void load(f)}}/>
     <header className={css.header}>
       <div className={css.brand}><img src={icon} alt=""/><strong>WorldBox <span>地圖工坊</span></strong>
-        <button onClick={()=>open('help')} title={'Studio v'+__STUDIO_VERSION__}>5E</button></div>
+        <button onClick={()=>open('help')} title={'Studio v'+__STUDIO_VERSION__}>5F</button></div>
       <nav className={css.menus} aria-label="主選單">
         {fly('fileMenu','檔案',fileMenu)}{fly('editMenu','編輯',editMenu)}{fly('viewMenu','檢視',viewMenu)}{fly('helpMenu','說明',helpMenu)}
       </nav>
@@ -548,10 +552,12 @@ export function App() {
           <Tool id="area-protect" title="區域保護" label="保護" Icon={ShieldCheck}
             active={!pan&&editor.section==='protect'} disabled={locked} onClick={()=>area('protect')}/>
           <Tool id="area-clip" title="剪貼簿、移動與變形" label="剪貼" Icon={Clipboard}
-            disabled={path.dirty||nature.pending} active={!pan&&editor.section==='clip'} onClick={()=>area('clip')}/>
+            disabled={path.dirty||nature.pending||geo.pending} active={!pan&&editor.section==='clip'} onClick={()=>area('clip')}/>
           <Tool id="area-crop" title="依選區裁切世界" label="裁切" Icon={Crop} disabled={blocked}
             onClick={()=>open('crop')}/>
           <hr/>
+          <Tool id="geo-open" title="地理連動與診斷" label="地理" Icon={ChartNoAxesCombined}
+            disabled={locked&&!geo.pending} active={geo.active} onClick={()=>area('geo')}/>
           <Tool id="nature-open" title="自然化" label="自然化" Icon={Sparkles}
             disabled={locked&&!nature.pending} active={!pan&&nature.active} onClick={()=>area('nature')}/>
           <Tool id="paint-land"  title="切換至陸地筆刷" label="陸地" Icon={LandPlot}
@@ -600,7 +606,7 @@ export function App() {
         zones={mode==='world'&&tab==='environment'&&draft.environment?.mode!=='natural'?draft.environment?.zones??emptyZones:emptyZones}
         onPlace={zone&&(layer==='biomes'||layer==='terrain')?place:undefined}/>}
       {showPanel&&<button aria-label="收合面板" className={css.scrim} onClick={()=>setPanel(false)}/>}
-      <aside className={css.side} hidden={!showPanel} inert={locked&&!clip.active&&!path.dirty&&!nature.pending}>
+      <aside className={css.side} hidden={!showPanel} inert={locked&&!clip.active&&!path.dirty&&!nature.pending&&!geo.pending}>
         <div className={css.resize} title="拖曳調整面板寬度，雙擊重設" onDoubleClick={()=>setSide(undefined)}
           onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
           onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)) setSide(Math.min(525,Math.max(292,innerWidth-e.clientX)))}}/>
@@ -663,11 +669,12 @@ export function App() {
     {tool?.busy&&<div id="toolBusy" role="status" className={css.toast}><LoaderCircle className={css.spin}/>{tool.busy}</div>}
     {busy&&<div id="busy"  role="status" className={css.toast}><LoaderCircle className={css.spin}/>{busy.title}…
       {current&&<button onClick={()=>busy.controller.abort()}><Ban/>停止</button>}</div>}
-    {notice&&(!locked||clip.active||path.dirty||nature.pending)&&<div role={notice.error?'alert':'status'} className={css.toast}>
+    {notice&&(!locked||clip.active||path.dirty||nature.pending||geo.pending)&&<div role={notice.error?'alert':'status'} className={css.toast}>
       {notice.error?<Info/>:<Check/>}{notice.text}<button onClick={()=>useStudio.setState({notice:null})} aria-label="關閉訊息"><X/></button></div>}
     <Backup visible={modal==='backups'} name={editor.title} revision={state.revision}
       create={editor.create} enabled={!blocked&&(!!state.revision||editing||modal==='backups')} restore={restore} onClose={close} notify={notify}/>
     {(modal==='blank'||modal==='expand')&&editor.sheet&&<CanvasDialog kind={modal} sheet={editor.sheet}
+      onExtend={edges=>{enterEditor();area('geo');geo.open('expand',edges)}}
       close={changed=>{close();if(changed){enterEditor();useStudio.setState({resetKey:state.resetKey+1})}}}/>}
     {modal==='crop'&&editor.sheet&&editor.target&&<CropDialog sheet={editor.sheet} image={editor.target}
       ignore={editor.ignore} close={changed=>{close();if(changed){enterEditor();useStudio.setState({resetKey:state.resetKey+1})}}}/>}

@@ -2,6 +2,7 @@ import { remap, type Recipe } from './nature/recipe'
 import { type Detail, type Zone, type Cell, block, getMask, plain, readLayer } from './area'
 import type { GameMap, Variant } from '../engine'
 import type { Reconstruction } from '../settings/types'
+import type { Anchor } from './smartTypes'
 import { measure, type Measured } from '../saves/codec'
 
 import { inks } from './catalog'
@@ -25,6 +26,9 @@ export interface Layer {
 }
 export interface Rect {x:number,y:number,w:number,h:number}
 export interface Sheet {
+  origin?:{x:number,y:number,w:number,h:number,seed:string}
+  trace?:Tiles
+  lastKind?:import('../geo/trace').EditKind
   name:string
   w:number
   h:number
@@ -34,7 +38,7 @@ export interface Sheet {
   layers:Layer[]
   active:string
   selection?:Tiles
-  named?:{name:string,mask:Tiles}[]
+  named?:{name:string,mask:Tiles,anchor?:Anchor}[]
   zones?:Zone[]
   // 裁切後，生成底圖可只剩下不對齊區塊的長方形，其餘是固定填色。
   cut?:Rect
@@ -126,9 +130,11 @@ export function extend(s:Sheet,n:number,e:number,south:number,west:number,ink:nu
   }
   const relocate=(l:Layer)=>({...l,tiles:shift(l.tiles),detail:l.detail&&shift(l.detail),
     recipe:l.recipe&&remap(l.recipe,shift),path:l.path&&shiftPath(l.path,west*64,south*64)})
-  return {...s,w:w*64,h:h*64,ox:s.ox+west*64,oy:s.oy+south*64,fill,layers:s.layers.map(relocate),
+  const origin=s.origin&&{...s.origin,x:s.origin.x+west*64,y:s.origin.y+south*64}
+  return {...s,origin,trace:s.trace&&shift(s.trace),w:w*64,h:h*64,ox:s.ox+west*64,oy:s.oy+south*64,fill,layers:s.layers.map(relocate),
     selection:s.selection&&shift(s.selection),
-    named:s.named?.map(n=>({...n,mask:shift(n.mask)})),
+    named:s.named?.map(n=>({...n,mask:shift(n.mask),anchor:n.anchor&&{
+      ...n.anchor,x:n.anchor.x+west*64,y:n.anchor.y+south*64}})),
     zones:s.zones?.map(z=>({...z,mask:shift(z.mask)})),
     retained:s.retained&&relocate(s.retained),padding:s.padding&&shift(s.padding),
     cut:s.cut&&{...s.cut,x:s.cut.x+west*64,y:s.cut.y+south*64}}

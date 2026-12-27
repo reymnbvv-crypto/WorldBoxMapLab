@@ -1,3 +1,4 @@
+import { traced } from './geo/trace'
 import { create } from 'zustand'
 import { engine, selectedOf, type Result, type Variant, type World, type Snapshot, type VariantId } from './engine'
 import type { Settings } from './settings/types'
@@ -131,6 +132,7 @@ export const useStudio = create<Workspace>((set,get) => {
       if (!get().current||get().busy||get().preview||get().dirty) return false
       const {current,revision}=get()
       try {
+        if(sheet)sheet=traced(get().sheet,sheet,label)
         const past=push({snapshot:current!.snapshot,sheet,label})
         set({sheet,draft:controlsOf(current!,sheet),past,future:[],revision:revision+1,lastAction:label,layer:'terrain',savedView:undefined})
         return true

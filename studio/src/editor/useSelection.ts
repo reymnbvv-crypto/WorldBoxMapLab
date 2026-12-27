@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { engine } from '../engine'
+import { engine, type Variant } from '../engine'
+import { useSmart } from './smartHook'
 import { drawTip, Stroke, type Interaction } from '../viewport/brush'
 import { clamp, type Camera, type Point } from '../viewport/camera'
 import { outline } from '../viewport/SelectionOutline'
@@ -40,7 +41,7 @@ function drawOutline(ctx:CanvasRenderingContext2D,c:Camera,points:Point[],vertic
 }
 
 export function useSelection(s:Sheet|null,read:(i:number)=>Cell,commit:(s:Sheet,label:string)=>boolean,
-  notify:(msg:string,error?:boolean)=>void) {
+  notify:(msg:string,error?:boolean)=>void,variant?:Variant,active=true) {
   const [tool,setTool]=useState<Tool>('rect')
   const [mode,setMode]=useState<Combine>('replace')
   const [wand,setWand]=useState<Wand>('surface')
@@ -51,6 +52,7 @@ export function useSelection(s:Sheet|null,read:(i:number)=>Cell,commit:(s:Sheet,
   const [radius,setRadius]=useState(1)
   const [draft,setDraft]=useState<Polygon>()
   const drag=useRef<Drag|null>(null)
+  const smart=useSmart(s,variant,active,tool,commit,notify)
   const mask=s?.selection
   const named=s?.named??[]
   const total=mask?count(mask):0
@@ -86,7 +88,7 @@ export function useSelection(s:Sheet|null,read:(i:number)=>Cell,commit:(s:Sheet,
     change(next,'從圖層選取',mode)
   }
   function load(index:number) {change(named[index].mask,'載入選區',mode)}
-  function save(name:string,index=-1,overwrite=false) {
+  function save(name:string,index=-1,overwrite=false,dynamic=false) {
     if(!s || (!mask && index<0)) return false
     const label=name.trim()
     if(!label || label.length>48 || /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(label)) {
@@ -98,8 +100,8 @@ export function useSelection(s:Sheet|null,read:(i:number)=>Cell,commit:(s:Sheet,
       return false
     }
     const list=named.slice()
-    if(index===-1) list.push({name:label,mask:mask!})
-    else list[index]={name:label,mask:overwrite&&mask?mask:named[index].mask}
+    if(index===-1)list.push({name:label,mask:mask!,anchor:dynamic?smart.anchor:undefined})
+    else list[index]={...named[index],name:label,mask:overwrite&&mask&&!named[index].anchor?mask:named[index].mask}
     return commit({...s,named:list},index<0?'儲存選區':overwrite?'更新選區範圍':'選區重新命名')
   }
   function remove(index:number) {
@@ -122,6 +124,7 @@ export function useSelection(s:Sheet|null,read:(i:number)=>Cell,commit:(s:Sheet,
     return true
   }
   function escape() {
+    if(smart.cancel())return true
     if(!draft)return false
     setDraft(undefined)
     return true
@@ -168,6 +171,7 @@ export function useSelection(s:Sheet|null,read:(i:number)=>Cell,commit:(s:Sheet,
           else setDraft({points:[...points,p],operation:draft?.operation??d.operation})
           break
         }
+        case 'smart':smart.pick(p,d.operation);break
         case 'wand':{
           try {
             change(connected(s,p,read,wand,wand==='depth'?depth:height),'魔術棒選取',d.operation)
@@ -178,6 +182,7 @@ export function useSelection(s:Sheet|null,read:(i:number)=>Cell,commit:(s:Sheet,
       }
     },
     draw:(ctx,c,hover)=>{
+      smart.draw(ctx,c)
       const d=drag.current
       if (tool==='polygon'&&draft) {
         const p=d?.end??hover
@@ -212,7 +217,7 @@ export function useSelection(s:Sheet|null,read:(i:number)=>Cell,commit:(s:Sheet,
       }
     }
   }
-  return {tool,setTool,mode,setMode,wand,setWand,height,setHeight,depth,setDepth,shape,setShape,radius,setRadius,size,setSize,
+  return {smart,tool,setTool,mode,setMode,wand,setWand,height,setHeight,depth,setDepth,shape,setShape,radius,setRadius,size,setSize,
     box,total,feathered,named,load,save,remove,layer,adjust,vertices:draft?.points.length??0,
     selectAll,clear,invert,escape,enter,nudge,interaction}
 }
